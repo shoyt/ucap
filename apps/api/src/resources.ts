@@ -75,6 +75,31 @@ export class Resources {
     correlationId: string,
   ) {
     const { organizationId, userId } = actor;
+    if (operation === "reviewQueue") {
+      // Only return discovery metadata. Reports still require verified evidence reads.
+      const { rows } = await this.pool.query(
+        `SELECT a.id AS "assessmentId", CASE WHEN rights.show_name THEN s.name ELSE 'Restricted asset' END AS "assetName", r.collected_at AS "collectedAt",
+          a.requested_by=$2 AS "requestedByMe", v.assessment_id IS NOT NULL AS approved
+        FROM assessments a JOIN jobs j ON j.id=a.id
+        JOIN assets s ON s.organization_id=a.organization_id AND s.id=a.asset_id
+        JOIN reports r ON r.assessment_id=a.id
+        LEFT JOIN assessment_approvals v ON v.assessment_id=a.id
+        JOIN users u ON u.id=$2 AND u.organization_id=a.organization_id
+        CROSS JOIN LATERAL (
+          SELECT bool_or(p.permission='asset.read') AS show_name,
+            count(DISTINCT p.permission) FILTER (WHERE p.permission IN
+              ('assessment.read','evidence.read','assessment.approve'))=3 AS can_review
+          FROM effective_grants g JOIN role_permissions p ON p.role_id=g.role_id
+          WHERE g.organization_id=a.organization_id AND g.user_id=u.id
+            AND (g.asset_id IS NULL OR g.asset_id=a.asset_id)
+        ) rights
+        WHERE a.organization_id=$1 AND j.status='completed' AND u.provider='local'
+          AND NOT u.disabled AND rights.can_review
+        ORDER BY r.collected_at DESC,a.id DESC LIMIT 50`,
+        [organizationId, userId],
+      );
+      return rows.map((row) => ({ ...row, collectedAt: row.collectedAt.toISOString() }));
+    }
     if (operation === "asset" && params.assetId) {
       await this.identity.require(actor, "asset.read", params.assetId);
       return this.asset(actor, params.assetId);

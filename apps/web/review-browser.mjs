@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const [, , base, out] = process.argv;
+if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(base) || !out) throw Error("Disposable host required");
+const { username, password } = JSON.parse(await new Response(process.stdin).text());
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({
+  ...(process.env.UCAP_CHROMIUM
+    ? { executablePath: process.env.UCAP_CHROMIUM }
+    : { channel: "chrome" }),
+  headless: true,
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.name));
+  const button = (name) => page.getByRole("button", { name });
+  const sign = button("Approve assessment");
+  await page.goto(new URL(base).origin);
+  await page.getByLabel("Workspace").selectOption("review");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await button("Sign in").click();
+  await page.getByRole("heading", { name: "Assessment review", exact: true }).waitFor();
+  const list = page.getByRole("group", { name: "Completed assessments" });
+  const choose = async (name) => {
+    await list.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+    await page.getByRole("heading", { name, exact: true }).waitFor();
+  };
+  await choose("bad");
+  assert.equal(await list.getByRole("button").count(), 3);
+  await page.getByText("Gate blocked").waitFor();
+  assert.equal(await sign.count(), 0);
+  await choose("good");
+  await page.getByText(/Signed off · QA-123/).waitFor();
+  await page.getByText("Gate blocked").waitFor();
+  assert.equal(await sign.count(), 0);
+  await choose("ucap");
+  await page.getByText("Gate pass").waitFor();
+  await page.getByText("Observation · LOCAL-01").click();
+  await page.getByText(/Dockerfile line/).waitFor();
+  await page.getByText("Evidence source").click();
+  await page.getByText(/Snapshot SHA-256/).waitFor();
+  await page.screenshot({ path: `${out}/review.png`, fullPage: true });
+  await page.getByLabel("Review ticket").fill("QA-456");
+  await sign.click();
+  await page.getByText(/Signed off · QA-456/).waitFor();
+  await button("Refresh reviews").click();
+  await list.getByRole("button", { name: /^ucap.*Signed off/ }).waitFor();
+  await page.getByText(/Signed off · QA-456/).waitFor();
+  assert.equal(await sign.count(), 0);
+  await button("Toggle color theme").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: `${out}/review-mobile.png`, fullPage: true });
+  await button("Sign out").click();
+  await page.getByLabel("Workspace").waitFor();
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS review browser",
+    browser.version(),
+    "scoped list, blocked and stale reports, observation, ticketed approval, refresh, narrow layout and logout",
+  );
+} finally {
+  await browser.close();
+}

@@ -19,10 +19,11 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Access, type Account, ApiError, api, failure, type Login, labels } from "./client";
 import { type Edit, Editor } from "./Editor";
+import { Reviewer } from "./Reviewer";
 import "./style.css";
 
 const pages = [
@@ -55,9 +56,16 @@ function Brand() {
     </div>
   );
 }
-function Credentials({ start, notice }: { start: (l: Login, d: Access) => void; notice: string }) {
+function Credentials({
+  start,
+  notice,
+}: {
+  start: (l: Login, d: Access | null) => void;
+  notice: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice);
+  const [review, setReview] = useState(false);
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -70,7 +78,7 @@ function Credentials({ start, notice }: { start: (l: Login, d: Access) => void; 
         username: data.get("username"),
         password: data.get("password"),
       });
-      const access = await api<Access>("admin/access", session.token);
+      const access = review ? null : await api<Access>("admin/access", session.token);
       start(session, access);
     } catch (e) {
       setError(failure(e));
@@ -84,20 +92,34 @@ function Credentials({ start, notice }: { start: (l: Login, d: Access) => void; 
       <section>
         <Brand />
         <div className="intro">
-          <div className="kicker">Identity & access</div>
-          <h1>
-            Access
-            <br />
-            administration
-          </h1>
-          <p>Control who can inspect assets, run assessments and read evidence.</p>
+          <div className="kicker">Engineering assurance</div>
+          <h1>{review ? "Assessment review" : "Access administration"}</h1>
+          <p>
+            {review
+              ? "Inspect findings and their evidence before signing off on a passing report."
+              : "Control who can inspect assets, run assessments and read evidence."}
+          </p>
         </div>
         <small>Uniform Compliance and Assurance Platform</small>
       </section>
       <form onSubmit={login}>
         <LockKeyhole size={29} />
-        <h2>Administrator sign-in</h2>
-        <p>Use your local UCAP administrator account.</p>
+        <h2>Sign in to UCAP</h2>
+        <p>Use your local account.</p>
+        <label>
+          Workspace
+          <select
+            disabled={busy}
+            value={review ? "review" : "admin"}
+            onChange={(e) => {
+              setReview(e.target.value === "review");
+              setError("");
+            }}
+          >
+            <option value="admin">Access administration</option>
+            <option value="review">Assessment review</option>
+          </select>
+        </label>
         {error && <Alert severity="error">{error}</Alert>}
         <label>
           Username
@@ -562,7 +584,7 @@ function Console({
   );
 }
 function App() {
-  const [session, setSession] = useState<Session>();
+  const [session, setSession] = useState<{ login: Login; access: Access | null }>();
   const [notice, setNotice] = useState("");
   const [dark, setDark] = useState(false);
   const theme = useMemo(
@@ -578,14 +600,17 @@ function App() {
       }),
     [dark],
   );
-  function exit(reason: string) {
-    setNotice(reason);
-    setSession(undefined);
-    if (session)
-      void api("session", session.login.token, "DELETE").catch(() =>
-        setNotice("Signed out here. Server revocation could not be confirmed."),
-      );
-  }
+  const exit = useCallback(
+    (reason: string) => {
+      setNotice(reason);
+      setSession(undefined);
+      if (session)
+        void api("session", session.login.token, "DELETE").catch(() =>
+          setNotice("Signed out here. Server revocation could not be confirmed."),
+        );
+    },
+    [session],
+  );
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
@@ -603,7 +628,21 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       {session ? (
-        <Console session={session} exit={exit} dark={dark} toggle={() => setDark(!dark)} />
+        session.access ? (
+          <Console
+            session={{ login: session.login, access: session.access }}
+            exit={exit}
+            dark={dark}
+            toggle={() => setDark(!dark)}
+          />
+        ) : (
+          <Reviewer
+            token={session.login.token}
+            exit={exit}
+            dark={dark}
+            toggle={() => setDark(!dark)}
+          />
+        )
       ) : (
         <Credentials
           notice={notice}

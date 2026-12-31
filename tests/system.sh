@@ -129,6 +129,9 @@ PY
     bad=$run
     badAsset=$selected
     badVersion=$(result=$report field version)
+  elif [[ "$fixture" == ucap ]]; then
+    ucapAsset=$selected
+    ucapRun=$run
   fi
 done
 request 401 GET "evidence/$goodEvidence"
@@ -165,6 +168,14 @@ reviewer=$(field id)
 unset key
 request 200 POST session "$reviewLogin"
 reviewToken=$(field token)
+request 401 GET reviews
+request 200 GET reviews '' "$otherToken"
+[[ $result == '[]' ]]
+request 200 GET reviews '' "$token"
+python3 -c 'import sys,json; rows=json.load(sys.stdin); assert len(rows)==1 and rows[0]["requestedByMe"] and rows[0]["assessmentId"]==sys.argv[1]' "$good" <<<"$result"
+request 200 GET reviews '' "$reviewToken"
+python3 -c 'import sys,json; rows=json.load(sys.stdin); assert {r["assessmentId"] for r in rows}==set(sys.argv[1:]) and all(r["assetName"]=="Restricted asset" and not r["requestedByMe"] and not r["approved"] for r in rows)' "$good" "$bad" <<<"$result"
+echo 'PASS scoped review queue, anonymous denial, organization isolation and requester identity'
 approval="assessments/$good/approval"
 decision=$(printf '{"expectedVersion":%s,"ticket":"QA-123"}' "$goodVersion")
 request 404 GET "$approval" '' "$reviewToken"
@@ -200,6 +211,16 @@ unset key
 request 200 GET "$approval" '' "$reviewToken"
 [[ $result == "$record" ]]
 echo 'PASS historical approval retained without overriding stale gate'
+# Extend the reviewer's scope for a second, independent browser approval.
+sql "INSERT INTO role_permissions VALUES('$reviewRole','asset.read');
+     INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$ucapAsset' FROM users WHERE id='$reviewer'"
+runner=node
+if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
+  runner='/mnt/c/Program Files/nodejs/node.exe'
+fi
+printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP_RESULTS:-.local/review}"
+request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
+[[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
 object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
 dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
 request 409 GET "evidence/$goodEvidence" '' "$token"

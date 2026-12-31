@@ -71,6 +71,10 @@ export const labels: Record<string, string> = {
 const messages: Record<string, string> = {
   UNAUTHORIZED: "Sign-in failed or the session expired. Check your credentials and try again.",
   FORBIDDEN: "Only an authorized local administrator can manage access.",
+  EVIDENCE_UNAVAILABLE: "Evidence could not be verified. Review is unavailable.",
+  GATE_BLOCKED: "The current gate is blocked. Refresh to review the findings.",
+  ALREADY_APPROVED: "This assessment already has an approval. Refresh to see it.",
+  VERSION_OR_STATE_CONFLICT: "The assessment changed. Refresh before reviewing again.",
   DUPLICATE: "That name or grant already exists. Choose another.",
   VERSION_CONFLICT:
     "Someone else saved a change. Close the editor and refresh before trying again.",

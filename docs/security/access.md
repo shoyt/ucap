@@ -39,8 +39,16 @@ The initial console supports up to 500 each of accounts, teams, roles and assets
 
 Create a reviewer role with **Read assessments**, **Read evidence** and **Approve assessments (local reviewers)**. Grant it on the relevant asset to a separate local user. No account receives approval authority by default. Keep reviewer credentials under separate control. UCAP checks distinct account IDs and cannot establish that different people control those accounts.
 
+### Browser review
+
+Sign out of administration. Select **Assessment review** under **Workspace** and sign in as the local reviewer. The list uses `GET /v1/reviews` and includes up to 50 recently collected completed assessments across assets with all three permissions. Add **Read assets** to show asset names. Without it, the list displays **Restricted asset** and a short assessment ID. Refresh to pick up changes.
+
+Choose a report. Read the profile, scope limitations, gate, score and coverage. Expand **Observation** under each control and **Evidence source** to inspect the evaluator, evidence ID and snapshot digest. For an eligible passing assessment, enter a synthetic review ticket such as `QA-456` and select **Approve assessment**. After a connection error, refresh to check for an existing record before retrying. A previous approval stays visible when the current gate is blocked by age. If evidence fails verification, the report cannot be opened.
+
+### API review
+
 1. As the reviewer, inspect the current report with `GET /v1/assessments/{assessmentId}` and the referenced evidence. Use the assessment's version for the next request.
 2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"expectedVersion":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval.
 3. An identical retry returns the original record while the report and permissions remain eligible. A second approval or changed request conflicts. After an uncertain response, use `GET /v1/assessments/{assessmentId}/approval` with assessment and evidence read access to check the recorded reviewer, evidence, ticket, job version and time.
 
-Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment. Sign-off is API-only.
+Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment.

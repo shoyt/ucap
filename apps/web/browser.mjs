@@ -112,6 +112,11 @@ try {
   await click("Sign out");
   await signIn("audit-user", pw);
   await page.getByText(/Only an authorized local administrator/).waitFor();
+  await page.getByLabel("Workspace").selectOption("review");
+  await signIn("audit-user", pw);
+  await page.getByText("No completed assessments in your review scope.").waitFor();
+  await click("Sign out");
+  await page.getByLabel("Workspace").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "PASS browser",

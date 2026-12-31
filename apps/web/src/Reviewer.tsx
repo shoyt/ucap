@@ -1,0 +1,319 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import { ClipboardCheck, Moon, RefreshCw, Sun } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { ApiError, api, failure } from "./client";
+import "./review.css";
+
+type Item = {
+  assessmentId: string;
+  assetName: string;
+  collectedAt: string;
+  requestedByMe: boolean;
+  approved: boolean;
+};
+type Approval = { ticket: string; approvedAt: string; reviewerId: string };
+type Assessment = {
+  version: number;
+  report: {
+    gate: "pass" | "blocked";
+    score: number | null;
+    coverage: number | null;
+    method: string;
+    evidenceId: string;
+    manifest: { profile: string; snapshotDigest: string; evaluator: string; limitations: string };
+    findings: {
+      procedure: string;
+      controlId: string;
+      state: string;
+      requirement: string;
+      limitation: string;
+      relatedTask: string;
+    }[];
+  };
+};
+type Evidence = { result: { observations: { procedure: string; detail: string }[] } };
+type Props = { token: string; exit: (notice: string) => void; dark: boolean; toggle: () => void };
+function message(error: unknown) {
+  if (error instanceof ApiError && error.status === 403)
+    return "Access denied. Refresh your review list to check current permissions.";
+  return failure(error);
+}
+function Report({
+  item,
+  token,
+  expired,
+  onApproved,
+}: {
+  item: Item;
+  token: string;
+  expired: () => void;
+  onApproved: () => void;
+}) {
+  const [detail, setDetail] = useState<{ assessment: Assessment; evidence: Evidence }>();
+  const [approval, setApproval] = useState<Approval>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [ticket, setTicket] = useState("");
+  const [key] = useState(() => crypto.randomUUID());
+  const path = `assessments/${item.assessmentId}`;
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const assessment = await api<Assessment>(path, token);
+      const evidence = await api<Evidence>(`evidence/${assessment.report.evidenceId}`, token);
+      const record = await api<Approval>(`${path}/approval`, token).catch((e) => {
+        if (e instanceof ApiError && e.status === 404) return undefined;
+        throw e;
+      });
+      if (active) {
+        setDetail({ assessment, evidence });
+        setApproval(record);
+      }
+    }
+    load().catch((e) => {
+      if (!active) return;
+      if (e instanceof ApiError && e.status === 401) expired();
+      else setError(message(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, [path, token, expired]);
+  async function sign(e: FormEvent) {
+    e.preventDefault();
+    if (
+      !detail ||
+      busy ||
+      error ||
+      approval ||
+      item.requestedByMe ||
+      detail.assessment.report.gate !== "pass"
+    )
+      return;
+    setBusy(true);
+    try {
+      const record = await api<Approval>(
+        `${path}/approval`,
+        token,
+        "POST",
+        { ticket, expectedVersion: detail.assessment.version },
+        key,
+      );
+      setApproval(record);
+      onApproved();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expired();
+      else setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!detail)
+    return error ? (
+      <Alert severity="error">{error}</Alert>
+    ) : (
+      <p role="status">Verifying evidence…</p>
+    );
+  const {
+    assessment: { report },
+    evidence,
+  } = detail;
+  const pass = report.gate === "pass";
+  return (
+    <article className="review-report">
+      <div className="line">
+        <h2>{item.assetName}</h2>
+        <strong className={pass ? "review-pass" : "review-blocked"}>Gate {report.gate}</strong>
+      </div>
+      <small>
+        {item.assessmentId} · {new Date(item.collectedAt).toLocaleString()}
+      </small>
+      <div className="review-metrics">
+        <div>
+          <small>Score · {report.method}</small>
+          <b>{report.score === null ? "Unrated" : `${report.score} / 10`}</b>
+        </div>
+        <div>
+          <small>Coverage</small>
+          <b>{report.coverage === null ? "Unknown" : `${Math.round(report.coverage * 100)}%`}</b>
+        </div>
+        <div>
+          <small>Profile</small>
+          <b>{report.manifest.profile}</b>
+        </div>
+      </div>
+      <p>{report.manifest.limitations}</p>
+      <h3>Findings and evidence</h3>
+      {report.findings.map((f) => (
+        <section key={f.controlId}>
+          <div className="line">
+            <b>
+              {f.controlId} · {f.procedure}
+            </b>
+            <strong>{f.state}</strong>
+          </div>
+          <p>{f.requirement}</p>
+          <details>
+            <summary>Observation · {f.controlId}</summary>
+            <p>
+              {evidence.result.observations.find((o) => o.procedure === f.procedure)?.detail ??
+                "No matching observation"}
+            </p>
+            <small>
+              {f.relatedTask} · {f.limitation}
+            </small>
+          </details>
+        </section>
+      ))}
+      <details>
+        <summary>Evidence source</summary>
+        <p>Evaluator · {report.manifest.evaluator}</p>
+        <small>Evidence ID · {report.evidenceId}</small>
+        <small>Snapshot SHA-256 · {report.manifest.snapshotDigest}</small>
+      </details>
+      <h3>Independent sign-off</h3>
+      {!pass && <Alert severity="warning">The current gate blocks approval.</Alert>}
+      {approval ? (
+        <Alert severity="info">
+          Signed off · {approval.ticket}
+          <br />
+          Reviewer {approval.reviewerId} · {new Date(approval.approvedAt).toLocaleString()}
+        </Alert>
+      ) : item.requestedByMe ? (
+        <p>Another reviewer must sign off on your assessment.</p>
+      ) : (
+        pass &&
+        !error && (
+          <form onSubmit={sign}>
+            <p>This records your review of the evidence. Release authorization is separate.</p>
+            <div className="review-action">
+              <label>
+                Review ticket
+                <input
+                  required
+                  disabled={busy}
+                  placeholder="QA-123"
+                  pattern="[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}"
+                  maxLength={29}
+                  value={ticket}
+                  onChange={(e) => setTicket(e.target.value)}
+                />
+              </label>
+              <Button type="submit" variant="contained" disabled={busy}>
+                {busy ? "Saving…" : "Approve assessment"}
+              </Button>
+            </div>
+          </form>
+        )
+      )}
+      {error && <Alert severity="error">{error} Refresh before retrying.</Alert>}
+    </article>
+  );
+}
+export function Reviewer({ token, exit, dark, toggle }: Props) {
+  const [items, setItems] = useState<Item[]>();
+  const [selected, select] = useState("");
+  const [error, setError] = useState("");
+  const [request, refresh] = useState({ preserve: "" });
+  useEffect(() => {
+    let active = true;
+    api<Item[]>("reviews", token)
+      .then((rows) => {
+        if (active) {
+          setItems(rows);
+          select(
+            rows.some((r) => r.assessmentId === request.preserve)
+              ? request.preserve
+              : (rows[0]?.assessmentId ?? ""),
+          );
+        }
+      })
+      .catch((e) => {
+        if (!active) return;
+        if (e instanceof ApiError && e.status === 401) exit("Session expired. Sign in again.");
+        else setError(message(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, request, exit]);
+  const expireSession = useCallback(() => exit("Session expired. Sign in again."), [exit]);
+  const item = items?.find((r) => r.assessmentId === selected);
+  return (
+    <div className="reviews">
+      <header>
+        <ClipboardCheck />
+        <b>UCAP</b>
+        <span>Assessment review</span>
+        <div className="tools">
+          <button
+            type="button"
+            className="icon"
+            aria-label="Refresh reviews"
+            onClick={() => {
+              setItems(undefined);
+              setError("");
+              refresh({ preserve: selected });
+            }}
+          >
+            <RefreshCw size={18} />
+          </button>
+          <button type="button" className="icon" aria-label="Toggle color theme" onClick={toggle}>
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <Button onClick={() => exit("Signed out.")}>Sign out</Button>
+        </div>
+      </header>
+      <main className="body">
+        <h1>Assessment review</h1>
+        <p>Latest 50 completed assessments in your review scope · Synthetic data only</p>
+        {error ? (
+          <Alert severity="error">{error}</Alert>
+        ) : !items ? (
+          <p role="status">Loading reviews…</p>
+        ) : !items.length ? (
+          <Alert severity="info">No completed assessments in your review scope.</Alert>
+        ) : (
+          <div className="review-grid">
+            <fieldset className="review-list" aria-label="Completed assessments">
+              {items.map((row) => (
+                <button
+                  type="button"
+                  key={row.assessmentId}
+                  aria-pressed={row.assessmentId === selected}
+                  onClick={() => select(row.assessmentId)}
+                >
+                  <b>{row.assetName}</b>
+                  <small>
+                    {row.assessmentId.slice(0, 8)} ·{" "}
+                    {row.approved
+                      ? "Signed off"
+                      : row.requestedByMe
+                        ? "Requested by you"
+                        : "Unsigned"}
+                  </small>
+                </button>
+              ))}
+            </fieldset>
+            {item && (
+              <Report
+                key={item.assessmentId}
+                item={item}
+                token={token}
+                expired={expireSession}
+                onApproved={() =>
+                  setItems((current) =>
+                    current?.map((r) =>
+                      r.assessmentId === item.assessmentId ? { ...r, approved: true } : r,
+                    ),
+                  )
+                }
+              />
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1379,6 +1379,40 @@
             "format": "date-time"
           }
         }
+      },
+      "ReviewQueue": {
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "properties": {
+            "assessmentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "assetName": {
+              "type": "string"
+            },
+            "collectedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "requestedByMe": {
+              "type": "boolean"
+            },
+            "approved": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "assessmentId",
+            "assetName",
+            "collectedAt",
+            "requestedByMe",
+            "approved"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   },
@@ -2442,6 +2476,35 @@
             }
           }
         }
+      }
+    },
+    "/v1/reviews": {
+      "get": {
+        "operationId": "reviewQueue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueue"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Latest 50 completed assessments in the local reviewer's authorized scope"
       }
     }
   }
