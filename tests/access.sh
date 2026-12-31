@@ -121,3 +121,8 @@ for sensitive in "$pw" "$secret" "$first" "$fresh" "$admin"; do
 done
 [[ $result != *"$foreign_role"* ]]
 echo 'PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction'
+runner=node
+if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
+  runner='/mnt/c/Program Files/nodejs/node.exe'
+fi
+printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"

@@ -1,6 +1,13 @@
 {
   "files": {
-    "includes": ["**/*.ts", "**/*.mjs", "!!**/dist", "!!**/node_modules"]
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.mjs",
+      "apps/web/src/*.css",
+      "!!**/dist",
+      "!!**/node_modules"
+    ]
   },
   "formatter": {
     "enabled": true,

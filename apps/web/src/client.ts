@@ -1,0 +1,114 @@
+export type Grant = { roleId: string; assetId: string | null };
+export type Role = {
+  id: string;
+  name: string;
+  locked: boolean;
+  permissions: string[];
+  version: number;
+};
+export type Account = {
+  id: string;
+  username: string;
+  provider: "local" | "ldap" | "service";
+  disabled: boolean;
+  locked: boolean;
+  version: number;
+  grants: Grant[];
+  mappedRoleId: string | null;
+  expiresAt: string | null;
+};
+export type Access = {
+  actorId: string;
+  permissions: string[];
+  roles: Role[];
+  accounts: Account[];
+  assets: { id: string; name: string }[];
+  changes: {
+    action: string;
+    actorId: string;
+    targetId: string;
+    version: number;
+    correlationId: string;
+    occurredAt: string;
+  }[];
+};
+export type Change = {
+  id: string;
+  version: number;
+  replayed: boolean;
+  token?: string;
+  expiresAt?: string;
+};
+export type Login = { token: string; expiresAt: string };
+export const labels: Record<string, string> = {
+  "asset.read": "Read assets",
+  "asset.register": "Register assets",
+  "assessment.start": "Start assessments",
+  "assessment.read": "Read assessments",
+  "assessment.cancel": "Cancel assessments",
+  "evidence.read": "Read evidence",
+  "access.manage": "Manage access",
+  adminCreateRole: "Created role",
+  adminSetRole: "Updated role",
+  adminCreateUser: "Created user",
+  adminSetUser: "Updated user",
+  adminCreateService: "Created service account",
+  adminSetService: "Updated service account",
+  adminRotate: "Issued credential",
+  adminRevoke: "Revoked credential",
+};
+const messages: Record<string, string> = {
+  UNAUTHORIZED: "Sign-in failed or the session expired. Check your credentials and try again.",
+  FORBIDDEN: "Only an authorized local administrator can manage access.",
+  DUPLICATE: "That name or grant already exists. Choose another.",
+  VERSION_CONFLICT:
+    "Someone else saved a change. Close the editor and refresh before trying again.",
+  IDEMPOTENCY_CONFLICT: "This request was already used. Refresh before trying again.",
+  RATE_LIMIT: "Too many requests. Wait one minute before trying again.",
+  INVALID_REQUEST: "Check the required fields, names and password length.",
+  CONSOLE_LIMIT: "The organization exceeds the current console limit. Contact the host operator.",
+  ACCOUNT_DISABLED: "Enable the account before issuing a credential.",
+  SCOPE_REQUIRED: "Assign an asset and role before issuing a credential.",
+};
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    code: string,
+    reference?: string,
+  ) {
+    super(
+      (messages[code] ??
+        "The request could not be completed. Refresh and verify the current state.") +
+        (reference ? ` Reference ${reference}` : ""),
+    );
+  }
+}
+export async function api<T>(
+  path: string,
+  token?: string,
+  method = "GET",
+  body?: unknown,
+  key?: string,
+): Promise<T> {
+  const r = await fetch(`/v1/${path}`, {
+    method,
+    cache: "no-store",
+    redirect: "error",
+    credentials: "omit",
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(key ? { "Idempotency-Key": key } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await r.json();
+  if (!r.ok) throw new ApiError(r.status, result.code, result.correlationId);
+  return result;
+}
+export function failure(e: unknown) {
+  return e instanceof ApiError
+    ? e.message
+    : "Connection interrupted. Refresh to check whether your change was saved.";
+}

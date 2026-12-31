@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { All, Controller, Module, Req, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { createPool, log } from "@ucap/core";
 import { Authenticator, IdentityError } from "@ucap/identity";
 import { Ajv } from "ajv";
@@ -143,12 +144,23 @@ class HttpApi {
 }
 @Module({ controllers: [HttpApi] })
 class AppModule {}
-const app = await NestFactory.create(AppModule, {
+const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   bodyParser: false,
   logger: false,
   abortOnError: false,
 });
 app.getHttpAdapter().getInstance().disable("x-powered-by");
+app.use((_req: Request, res: Response, next: () => void) => {
+  res.set({
+    "Content-Security-Policy":
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+  });
+  next();
+});
+app.useStaticAssets("apps/web/dist", { redirect: false });
 const server = await app.listen(3000, "0.0.0.0");
 server.requestTimeout = 10000;
 server.headersTimeout = 8000;

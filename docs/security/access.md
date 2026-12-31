@@ -2,6 +2,12 @@
 
 Use synthetic identities and assets on a trusted, loopback-only development host. Run `bash scripts/start.sh` in Ubuntu to build the current image and apply migrations. The bootstrap administrator receives the reserved `access.manage` permission through the organization-wide Administrator role. The administration API requires an enabled local operator with this permission and a live session. The API cannot issue this permission or modify a protected grant. Use [host recovery](recovery.md) if the original administrator loses the password.
 
+## Browser workflow
+
+After [local setup and bootstrap](../../README.md#run-locally), open http://127.0.0.1:3710/ on the same host. Sign in with the local administrator. Open **Roles & permissions** and create a role with **Read assets**. In **Users**, create a synthetic user, select **Add grant** and choose the role. Choose a specific asset to narrow access. Organization scope covers all assets.
+
+For a machine identity, register a synthetic asset first. In **Service accounts**, create the account and assign the role and asset. Select **Issue token**, choose the lifetime and save the token before closing the dialog. Rotation invalidates the previous token. Use **Revoke** to stop further requests and check **Activity** for the change. Sign out explicitly to revoke the administrator session. Reloading clears the browser's in-memory token but does not revoke it on the server.
+
 ## API workflow
 
 Sign in through `POST /v1/session` and use the bearer token on every request. The [OpenAPI contract](../../contracts/openapi.json) defines the exact request and response shapes. Each mutation requires a new UUID `Idempotency-Key`. Reuse it only for an identical retry. Updates include the current integer `expectedVersion`. Refresh the snapshot on HTTP 409. The server serializes changes per organization and commits the audit event in the same transaction.

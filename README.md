@@ -1,6 +1,6 @@
 # UCAP · Uniform Compliance and Assurance Platform
 
-UCAP independently inspects approved work product snapshots and links each narrow conclusion to authenticated evidence. Milestone 1a supports two static checks and six pinned snapshots on a single Linux host. Use synthetic data and a throwaway local password only. Milestone 1b adds [optional directory sign-in](docs/security/directory.md) for isolated OpenLDAP tests. This build has no browser interface, hosted assessment processing or arbitrary repository access.
+UCAP independently inspects approved work product snapshots and links each narrow conclusion to authenticated evidence. Milestone 1a supports two static checks and six pinned snapshots on a single Linux host. Use synthetic data and a throwaway local password only. Milestone 1b adds [optional directory sign-in](docs/security/directory.md) for isolated OpenLDAP tests and a [browser console for access administration](docs/security/access.md). Hosted assessment processing and arbitrary repository access remain unavailable.
 
 [Work plan and gate matrix](TODO.md) · [Architecture](docs/architecture.md) · [Threat model](docs/security/threat-model.md) · [HTTP contract](contracts/openapi.json) · [Verification record](docs/assurance/1a/README.md)
 
