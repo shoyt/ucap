@@ -59,9 +59,9 @@
         "properties": {
           "provider": {
             "type": "string",
-            "enum": ["local"],
+            "enum": ["local", "ldap"],
             "default": "local",
-            "description": "Omission selects local for v1 compatibility. Unsupported providers are rejected before credential verification."
+            "description": "Omission selects local for v1 compatibility. LDAP requires explicit server configuration. A failed directory request never selects local login."
           },
           "username": {
             "type": "string",

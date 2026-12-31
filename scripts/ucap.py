@@ -33,6 +33,7 @@ def api(method, path, token=None, body=None, key=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provider", choices=("local", "ldap"), default="local")
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("bootstrap", help="one-time local administrator provisioning")
     submit = commands.add_parser("submit", help="authorize read-only inspection of one pinned snapshot")
@@ -46,10 +47,12 @@ def main():
     cancel.add_argument("version", type=int)
     args = parser.parse_args()
     if sys.stdin.isatty():
-        credentials = {"username": input("Local username: "), "password": getpass.getpass()}
+        credentials = {"username": input(f"{args.provider} username: "), "password": getpass.getpass()}
     else:
         credentials = json.loads(sys.stdin.buffer.read(4097))
     if args.command == "bootstrap":
+        if args.provider != "local":
+            raise SystemExit("Bootstrap requires a local identity.")
         if sys.stdin.isatty() and getpass.getpass("Confirm password: ") != credentials["password"]:
             raise SystemExit("Passwords differ")
         return subprocess.run(
@@ -57,9 +60,9 @@ def main():
             cwd=ROOT, input=json.dumps(credentials).encode(), check=False
         ).returncode
 
-    if not isinstance(credentials, dict) or credentials.get("provider", "local") != "local":
-        raise SystemExit("Only local sign-in is supported.")
-    credentials["provider"] = "local"
+    if not isinstance(credentials, dict) or credentials.get("provider", args.provider) != args.provider:
+        raise SystemExit("Credential provider must match --provider.")
+    credentials["provider"] = args.provider
     token = api("POST", "session", body=credentials)["token"]
     try:
         if args.command == "submit":

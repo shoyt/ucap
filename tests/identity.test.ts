@@ -99,6 +99,19 @@ describe("authentication boundaries", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("rejects ambiguous directory input before using a database or directory", async () => {
+    const query = vi.fn<Query>();
+    const auth = new Authenticator({ query } as unknown as Pool, "ldaps://directory:1636");
+    for (const [name, password] of [
+      ["a*)(uid=*)", secret()],
+      ["admin", ""],
+      ["admin", "a\0b"],
+    ]) {
+      await expect(auth.login(name, password, "ldap")).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("honors the database throttle before user lookup and uses the same key across username casing", async () => {
     const query = vi.fn<Query>().mockResolvedValue({ rows: [], rowCount: 0 });
     const auth = new Authenticator({ query } as unknown as Pool);

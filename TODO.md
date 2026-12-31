@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Implement isolated LDAP authentication and group mapping. Test same-name failed binds, directory outage and local administrator recovery.
+**Next action ·** Add audited local administrator recovery, including session revocation and disabled-account denial. Active Directory remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
@@ -91,7 +91,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1a-08 | Reject wrong keys, context swaps and altered ciphertext. Interrupt and resume rewrap, then recover authorized access using versioned keys. | [Passed](docs/decisions/002-evidence.md) · synthetic key recovery and resumed rewrap only |
 | 1a-09 | Race workers, duplicate delivery, retry, fail, cancel and restart jobs. Verify short claims, stale-worker rejection and one durable result. | [Passed](docs/assurance/1a/vitest.json) · real PostgreSQL, forced lease aging and worker exit |
 | 1a-10 | Block favorable gates on critical failures or mandatory evidence gaps. Verify missing data and risk acceptance earn no credit. | [Passed](docs/assurance/1a/vitest.json) · stale, missing, critical and accepted-risk cases |
-| 1a-11 | Register, start, poll and retrieve findings via the authorized public API or CLI on PostgreSQL. Retain CI and independent assessment artifacts. | [Passed locally](docs/assurance/1a/system.txt) · CLI and API with PostgreSQL, [self-check](docs/assurance/1a/ucap.json). Hosted workflow unrun |
+| 1a-11 | Register, start, poll and retrieve findings via the authorized public API or CLI on PostgreSQL. Retain CI and independent assessment artifacts. | [Passed locally](docs/assurance/1a/system.txt) · CLI and API with PostgreSQL, [self-check](docs/assurance/1a/ucap.json). [Hosted baseline passed](https://github.com/shoyt/ucap/actions/runs/53010854435) |
 | 1a-12 | Compare ADR-001 with actual host enforcement. Verify arbitrary execution stays disabled and disclose any synthetic-only restriction. | [Passed for approved scope](docs/decisions/001-isolation.md) · no target execution, no authorization beyond six snapshots |
 
 ### 1b · Enterprise experience and integration — in progress
@@ -99,7 +99,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
 | 1b-01 | Rerun all 1a checks for their defined scope. | [Passed locally at entry](docs/assurance/1b/README.md) · repeat before closing 1b |
-| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · explicit local and unsupported providers tested. Directory and recovery open. |
+| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · [OpenLDAP and local verified](docs/assurance/1b/ldap-directory.txt). AD and recovery open. |
 | 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | Not run |
 | 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | Not run |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | Not run |
@@ -147,3 +147,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Implementation revision `f90ff2a` passed local verification. [Six snapshot records](docs/assurance/1a/README.md) and machine-readable test artifacts retained. Local administrator provisioning remains unused. | No push, hosted CI, external audit or production approval. Before 1b rerun 1a, then address the isolated directory, key administration and enterprise surface. |
 | 2026-12-31 | Reverified 1a on 4e2693f and added the ADR-001 runtime probe to the pipeline. | [1b entry evidence](docs/assurance/1b/README.md). Keep the six approved pins and synthetic scope. |
 | 2026-12-31 | CLI selects local explicitly. Omitted provider remains local for existing v1 clients. Unsupported selections fail before local lookup. | [System results](docs/assurance/1b/local-system.txt). Keep 1b-02 open for real directory tests and recovery. |
+| 2026-12-31 | Hosted baseline passed on 8985fe8. Added explicit LDAPS sign-in with one preprovisioned group and role per account. Reviewed new lockfile and updated only the UCAP self-snapshot pin. | [Directory verification](docs/assurance/1b/README.md). Test administrator recovery next. |

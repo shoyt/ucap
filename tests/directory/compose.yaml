@@ -1,0 +1,31 @@
+services:
+  directory:
+    image: ucap-test-directory:1b
+    pull_policy: never
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    ulimits:
+      nofile: {soft: 1024, hard: 1024}
+    mem_limit: 256m
+    cpus: 0.5
+    tmpfs: ["/tmp:size=32m,uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev"]
+    networks:
+      ldap:
+        aliases: [wrong-host]
+    volumes: [directory-ca:/public]
+    healthcheck:
+      test: [CMD-SHELL, "LDAPTLS_CACERT=/tmp/cert.pem ldapwhoami -x -H ldaps://directory:1636 -D uid=fixture-admin,dc=example,dc=test -y /tmp/password >/dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  api:
+    environment:
+      UCAP_LDAP_URL: ${UCAP_TEST_DIRECTORY_URL:-ldaps://directory:1636}
+    networks: [ldap]
+    volumes: [directory-ca:/run/directory:ro]
+networks:
+  ldap: {internal: true}
+volumes:
+  directory-ca: {}

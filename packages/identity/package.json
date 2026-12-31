@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@ucap/core": "0.1.0",
+    "ldapts": "9.3.11",
     "pg": "8.23.1"
   }
 }

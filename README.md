@@ -1,6 +1,6 @@
 # UCAP · Uniform Compliance and Assurance Platform
 
-UCAP independently inspects approved work product snapshots and links each narrow conclusion to authenticated evidence. Milestone 1a supports two static checks and six pinned snapshots on a single Linux host. Use synthetic data and a throwaway local password only. This build has no browser interface, LDAP, hosted processing or arbitrary repository access.
+UCAP independently inspects approved work product snapshots and links each narrow conclusion to authenticated evidence. Milestone 1a supports two static checks and six pinned snapshots on a single Linux host. Use synthetic data and a throwaway local password only. Milestone 1b adds [optional directory sign-in](docs/security/directory.md) for isolated OpenLDAP tests. This build has no browser interface, hosted assessment processing or arbitrary repository access.
 
 [Work plan and gate matrix](TODO.md) · [Architecture](docs/architecture.md) · [Threat model](docs/security/threat-model.md) · [HTTP contract](contracts/openapi.json) · [Verification record](docs/assurance/1a/README.md)
 
@@ -24,7 +24,7 @@ python3 -I -B scripts/ucap.py bootstrap
 
 ## Demonstrate an assessment
 
-When upgrading from 1a, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account.
+When upgrading from 1a, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account. The LDAP dependency changed the approved UCAP lockfile digest. Finish any queued self-assessments before upgrading and register the new UCAP snapshot before requesting a new self-assessment.
 
 Submit the contradictory fixture. This records explicit read-only authorization for its exact snapshot. The CLI returns a request ID and an assessment ID. Supply the same request ID with `--request-id` to safely retry the same submission.
 
@@ -45,7 +45,7 @@ All normal client calls use the [OpenAPI 3.1 contract](contracts/openapi.json). 
 | Operation | Behavior |
 | --- | --- |
 | GET /v1/health and /v1/ready | Process liveness and service readiness |
-| POST /v1/session | Send `provider: "local"`, username and password for a 15-minute opaque token. Existing v1 clients may omit provider. Other providers return 400. |
+| POST /v1/session | Send `provider: "local"`, username and password for a 15-minute opaque token. Existing v1 clients may omit provider. Configured directories accept explicit `provider: "ldap"`. |
 | GET or DELETE /v1/session | Inspect or revoke the current session |
 | POST /v1/assets | Register a name, allowed fixture and explicit authorizeReadOnly flag |
 | GET /v1/assets/{assetId} | Inspect authorized name and pinned snapshot digest |
@@ -62,4 +62,4 @@ Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node t
 
 Use `docker compose logs --tail 60 api worker` to inspect sanitized events. Use `docker compose stop` to stop services, then rerun the installer to resume. Preserve the original PostgreSQL, encrypted evidence, password and key volumes together. Deleting volumes destroys data or its recovery dependencies. A partially missing secret set stops provisioning. Keep backups and independent key custody outside the project. [ADR-002](docs/decisions/002-evidence.md) describes publication and recovery limits.
 
-This project is currently local. Publishing, production deployment and real confidential evidence require further review.
+The private repository runs the local and directory suites on GitHub Actions. Publishing, production deployment and real confidential evidence require further review.

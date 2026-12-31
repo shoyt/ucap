@@ -31,3 +31,22 @@ On 2026-12-31 the same host ran the commands above with .local/1b-local/vitest.j
 [43 Windows tests passed](local-vitest.json), with the Linux-only PostgreSQL case covered by the [18 Linux tests](local-evidence-tests.json). TypeScript and Biome passed. The [runtime probe](local-runtime.txt), [10 launcher tests](local-launcher.txt), [six evaluations](local-isolation.ndjson) and [API and CLI system tests](local-system.txt) passed. Compare the [negative](local-bad.json) and [contradictory](local-contradictory.json) reports. The [UCAP report](local-ucap.json) covers only the approved static configuration.
 
 The CLI requests local login explicitly. Omission still means local for existing v1 clients. With valid local credentials, ldap, unknown and LOCAL each returned HTTP 400 and left sessions and login_windows empty. This proves unsupported providers are rejected. Real directory authentication, same-name failed binds, group mapping, directory outage and administrator recovery remain untested.
+
+## 1b-02 · OpenLDAP in an isolated deployment · 2026-12-31
+
+The first [hosted run](https://github.com/shoyt/ucap/actions/runs/53010054834) failed before system verification. The Ubuntu runner lacked a package source for rootless extras. Subsequent attempts exposed a stale rootful socket and an unsupported runtime delegation setting. [8985fe8 passed](https://github.com/shoyt/ucap/actions/runs/53010854435) after configuring Docker's signed repository, stopping socket activation and applying cgroup delegation at user manager startup. These runner changes do not alter the operator's host.
+
+The LDAP checkpoint is the implementation commit adding this section on top of 8985fe8. Same local host and versions as above. The API now uses ldapts 9.3.11 (MIT) with strict-event-emitter-types 2.0.0 (ISC). The reviewed lockfile change required updating the UCAP digest for the same three authorized files. [UCAP result](ldap-ucap.json) remains limited to the two static checks. New directory dependencies are in a workspace and outside the root-pin evaluator.
+
+~~~powershell
+$env:Path = "$env:ProgramFiles\nodejs;$env:Path"
+$env:UCAP_JOB_DB_TEST = '1'
+npm.cmd audit
+npm.cmd run check
+npm.cmd test -- --reporter=default --reporter=json --outputFile.json=.local/1b-directory/vitest.json
+wsl.exe -d Ubuntu-24.04 --exec env COMPOSE_PROGRESS=quiet UCAP_RESULTS=.local/1b-directory bash scripts/check-system.sh
+~~~
+
+[44 Windows cases passed](ldap-vitest.json). The one Linux-only test passed in the 18-case evidence suite. Audit reported zero vulnerabilities and lint and compilation passed. The [system regression](ldap-system.txt) passed on six migrations and all six snapshots. Raw launcher, isolation, evidence and snapshot artifacts are in .local/1b-directory/. The initial disposable slapd process exited 137. Limiting open descriptors to 1024 allowed the server to start under its original memory ceiling.
+
+[OpenLDAP results](ldap-directory.txt) exercise an actual TLS bind with same-name local and directory accounts, group and entryUUID comparisons, role restrictions, mapping invalidation, throttling, disabled access, CLI logout, hostname mismatch, outage and independent local sign-in. [Configuration and limits](../../security/directory.md). Active Directory and local administrator password recovery remain open.

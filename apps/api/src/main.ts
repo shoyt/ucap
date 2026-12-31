@@ -11,7 +11,7 @@ import type { Request, Response } from "express";
 import { Problem, Resources } from "./resources.js";
 
 const pool = createPool();
-const identity = new Authenticator(pool);
+const identity = new Authenticator(pool, process.env.UCAP_LDAP_URL);
 const spec = JSON.parse(readFileSync("contracts/openapi.json", "utf8"));
 const ajv = new Ajv({ allErrors: false });
 formats.default(ajv);

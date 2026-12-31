@@ -9,6 +9,8 @@ import {
   type Verifier,
 } from "./credentials.js";
 
+import { directoryLogin } from "./directory.js";
+
 export { IdentityError };
 
 export type Principal = {
@@ -28,7 +30,7 @@ type Account = Verifier & { id: string; organization_id: string; disabled: boole
 const digest = (text: string) => createHash("sha256").update(text).digest();
 const unauthorized = () => new IdentityError(401, "UNAUTHORIZED");
 const throttled = () => new IdentityError(429, "RATE_LIMIT");
-let inFlight = 0;
+const inFlight = { local: 0, ldap: 0 };
 
 // Serialize attempts per login, including unknown names. Reclaim expired buckets
 // in bounded batches, skipping any held by other concurrent sign-ins.
@@ -48,7 +50,10 @@ WHERE w.attempts < 5 OR w.starts_at <= now() - interval '1 minute'
 RETURNING attempts`;
 
 export class Authenticator {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly directoryUrl?: string,
+  ) {}
 
   async login(
     username: string,
@@ -56,18 +61,30 @@ export class Authenticator {
     provider = "local",
   ): Promise<{ token: string; expiresAt: string }> {
     // Never try a local verifier for an explicitly different provider.
-    if (provider !== "local") throw new IdentityError(400, "INVALID_REQUEST");
+    if (provider !== "local" && provider !== "ldap")
+      throw new IdentityError(400, "INVALID_REQUEST");
     const name = normalizeLogin(username);
-    if (!boundedSecret(password)) throw new IdentityError(400, "INVALID_REQUEST");
-    if (inFlight >= 2) throw throttled();
-    inFlight++;
+    const url = this.directoryUrl;
+    if (provider === "ldap" && !url) throw new IdentityError(400, "INVALID_REQUEST");
+    if (!boundedSecret(password) || !password || (provider === "ldap" && password.includes("\0")))
+      throw new IdentityError(400, "INVALID_REQUEST");
+    if (inFlight[provider] >= 2) throw throttled();
+    inFlight[provider]++;
     try {
-      if (!(await this.pool.query(reserveAttempt, [digest(name)])).rowCount) throw throttled();
+      const bucket = provider === "local" ? name : `ldap:${name}`;
+      if (!(await this.pool.query(reserveAttempt, [digest(bucket)])).rowCount) throw throttled();
+      if (provider === "ldap" && url) {
+        const token = randomBytes(32).toString("base64url");
+        return {
+          token,
+          expiresAt: await directoryLogin(this.pool, url, name, password, digest(token)),
+        };
+      }
       const {
         rows: [account],
       } = await this.pool.query<Account>(
         `SELECT id, organization_id, disabled, password_profile, password_hash, password_salt
-           FROM users WHERE username = $1`,
+           FROM users WHERE username = $1 AND provider='local'`,
         [name],
       );
       if (!(await matches(password, account)) || !account || account.disabled) {
@@ -106,7 +123,7 @@ export class Authenticator {
       });
       return { token, expiresAt };
     } finally {
-      inFlight--;
+      inFlight[provider]--;
     }
   }
 
@@ -118,7 +135,8 @@ export class Authenticator {
     } = await this.pool.query<Principal>(
       `SELECT s.id AS "sessionId", s.organization_id AS "organizationId", s.user_id AS "userId"
        FROM sessions s JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
-       WHERE s.token_digest=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND NOT u.disabled`,
+       WHERE s.directory_version IS NOT DISTINCT FROM u.directory_version
+         AND s.token_digest=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND NOT u.disabled`,
       [digest(token)],
     );
     if (!principal) throw unauthorized();
@@ -131,7 +149,9 @@ export class Authenticator {
        JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
        JOIN role_grants g ON (g.organization_id,g.user_id)=(s.organization_id,s.user_id)
        JOIN role_permissions p ON p.role_id=g.role_id
-       WHERE s.id=$1 AND s.organization_id=$2 AND s.user_id=$3
+       WHERE s.directory_version IS NOT DISTINCT FROM u.directory_version
+         AND (u.directory_role IS NULL OR u.directory_role=g.role_id)
+         AND s.id=$1 AND s.organization_id=$2 AND s.user_id=$3
          AND NOT u.disabled AND s.expires_at>now() AND s.revoked_at IS NULL
          AND p.permission=$4 AND (g.asset_id IS NULL OR (p.permission <> 'asset.register' AND g.asset_id=$5::uuid))
        LIMIT 1`,
@@ -151,8 +171,8 @@ export class Authenticator {
       `WITH revoked AS (
          UPDATE sessions SET revoked_at=now() WHERE id=$1 AND organization_id=$2
            AND user_id=$3 AND revoked_at IS NULL RETURNING organization_id,user_id
-       ) INSERT INTO identity_events(organization_id,user_id,event)
-         SELECT organization_id,user_id,'logout' FROM revoked`,
+       ) INSERT INTO identity_events(organization_id,user_id,event,provider)
+         SELECT r.organization_id,r.user_id,'logout',u.provider FROM revoked r JOIN users u ON u.id=r.user_id`,
       [principal.sessionId, principal.organizationId, principal.userId],
     );
   }

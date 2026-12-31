@@ -1,0 +1,12 @@
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+{"event":"identity.bootstrapped","time":"2026-12-31T17:50:30.983Z"}
+PASS same-name credentials cannot cross providers
+PASS LDAPS bind, immutable subject, mapped reader and denied extra administrator grant
+PASS mapping change invalidates session, nonmember, replaced subject and disabled user denied, throttles separate
+PASS directory CLI authenticated, denied registration and revoked session
+PASS hostname mismatch and directory outage fail closed, local login remains available

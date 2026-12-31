@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Run only on a disposable Compose project with randomly generated credentials.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export COMPOSE_PROJECT_NAME="ucap-ldap-$(cat /proc/sys/kernel/random/uuid)"
+export UCAP_PORT=0
+export COMPOSE_FILE=compose.yaml:tests/directory/compose.yaml
+export UCAP_TEST_DIRECTORY_URL=ldaps://directory:1636
+dc() { docker compose "$@"; }
+sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
+cleanup() { dc down --volumes --timeout 5; }
+trap cleanup EXIT
+dc up -d --wait directory db || { dc logs --tail 6 directory; exit 1; }
+dc exec -T db bash /migrations/migrate.sh
+dc up -d --no-deps --wait worker api
+base="http://$(dc port api 3000)/v1"
+source tests/http.sh
+local_secret=$(openssl rand -hex 24)
+ldap_secret=$(dc exec -T directory cat /tmp/password)
+account() { printf '{"username":"fixture-admin","password":"%s"}' "$1"; }
+account "$local_secret" | dc run --no-deps --rm -T bootstrap
+subject=$(dc exec -T directory env LDAPTLS_CACERT=/tmp/cert.pem ldapsearch -LLL -x \
+  -H ldaps://directory:1636 -D uid=fixture-admin,dc=example,dc=test -y /tmp/password \
+  -b uid=fixture-admin,dc=example,dc=test -s base entryUUID | awk '/^entryUUID: / {print $2}')
+[[ $subject =~ ^[a-f0-9-]{36}$ ]]
+role=$(sql "INSERT INTO roles(organization_id,name) SELECT organization_id,'Reader' FROM users RETURNING id")
+reader=$(sql "INSERT INTO users(organization_id,username,provider,password_profile,directory_dn,
+  directory_subject,directory_role,directory_group)
+  SELECT organization_id,username,'ldap',NULL,'uid=fixture-admin,dc=example,dc=test',
+  '$subject','$role','cn=readers,dc=example,dc=test' FROM users RETURNING id")
+sql "INSERT INTO role_permissions VALUES ('$role','asset.read');
+  INSERT INTO role_grants(organization_id,user_id,role_id)
+  SELECT organization_id,'$reader',id FROM roles"
+# A second grant for the local administrator role must not escape the group mapping.
+login() {
+  request "$1" POST session "$(printf '{"provider":"%s","username":"fixture-admin","password":"%s"}' "$2" "$3")"
+}
+login 401 ldap "$local_secret"
+login 401 local "$ldap_secret"
+[[ $(sql 'SELECT count(*) FROM sessions') == 0 ]]
+[[ $(sql "SELECT count(*) FROM identity_events WHERE event='login.denied' AND provider='ldap'") == 1 ]]
+echo 'PASS same-name credentials cannot cross providers'
+login 200 local "$local_secret"
+admin=$(field token)
+key=$(cat /proc/sys/kernel/random/uuid)
+registration='{"name":"LDAP fixture","fixture":"good","authorizeReadOnly":true}'
+request 200 POST assets "$registration" "$admin"
+asset=$(field id)
+unset key
+login 200 ldap "$ldap_secret"
+token=$(field token)
+request 200 GET session '' "$token"
+[[ $(field userId) == "$reader" ]]
+request 200 GET "assets/$asset" '' "$token"
+key=$(cat /proc/sys/kernel/random/uuid)
+request 403 POST assets "$registration" "$token"
+unset key
+echo 'PASS LDAPS bind, immutable subject, mapped reader and denied extra administrator grant'
+sql "UPDATE users SET directory_group='cn=other,dc=example,dc=test' WHERE id='$reader'"
+request 401 GET session '' "$token"
+login 401 ldap "$ldap_secret"
+sql "UPDATE users SET directory_group='cn=readers,dc=example,dc=test',directory_subject=gen_random_uuid() WHERE id='$reader'"
+login 401 ldap "$ldap_secret"
+sql "UPDATE users SET directory_subject='$subject',disabled=true WHERE id='$reader'"
+login 401 ldap "$ldap_secret"
+sql "UPDATE users SET disabled=false WHERE id='$reader'"
+login 429 ldap "$ldap_secret"
+login 200 local "$local_secret"
+echo 'PASS mapping change invalidates session, nonmember, replaced subject and disabled user denied, throttles separate'
+sql "UPDATE login_windows SET starts_at=now()-interval '2 minutes'"
+# Check the CLI routes the explicit provider and never retries as local.
+export UCAP_PORT=${base#http://127.0.0.1:}
+export UCAP_PORT=${UCAP_PORT%/v1}
+if denied=$(account "$ldap_secret" | python3 -I -B scripts/ucap.py --provider ldap submit good --authorize-read-only 2>&1); then exit 1; fi
+[[ $denied == *"HTTP 403 FORBIDDEN"* ]]
+[[ $(sql "SELECT count(*) FROM identity_events WHERE provider='ldap' AND event='logout'") == 1 ]]
+[[ $(sql "SELECT count(*) FROM assets") == 1 ]]
+echo 'PASS directory CLI authenticated, denied registration and revoked session'
+logs=$(dc logs api)
+if grep -F -e "$ldap_secret" -e "$local_secret" -e "$token" -e "$admin" <<<"$logs" >/dev/null; then exit 1; fi
+export UCAP_PORT=0
+export UCAP_TEST_DIRECTORY_URL=ldaps://wrong-host:1636
+dc up -d --no-deps --wait api
+base="http://$(dc port api 3000)/v1"
+login 503 ldap "$ldap_secret"
+export UCAP_TEST_DIRECTORY_URL=ldaps://directory:1636
+dc stop directory
+dc up -d --no-deps --wait api
+base="http://$(dc port api 3000)/v1"
+login 503 ldap "$local_secret"
+login 200 local "$local_secret"
+echo 'PASS hostname mismatch and directory outage fail closed, local login remains available'
