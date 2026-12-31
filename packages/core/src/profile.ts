@@ -39,7 +39,8 @@ export function validateResult(value: unknown): asserts value is Evaluation {
       typeof item.outcome !== "string" ||
       !["verified", "failed", "unsupported", "insufficient"].includes(item.outcome) ||
       typeof item.detail !== "string" ||
-      !/^[ -~]{1,512}$/.test(item.detail)
+      !/^[ -~]{1,512}$/.test(item.detail) ||
+      !item.detail.trim()
     )
       throw invalid;
   }

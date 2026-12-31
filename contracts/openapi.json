@@ -1211,12 +1211,43 @@
                     "detail": {
                       "type": "string",
                       "maxLength": 512,
-                      "minLength": 1
+                      "minLength": 1,
+                      "pattern": "^(?= *[!-~])[ -~]+$"
                     }
                   }
                 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 2,
+                "allOf": [
+                  {
+                    "type": "array",
+                    "contains": {
+                      "type": "object",
+                      "properties": {
+                        "procedure": {
+                          "const": "container-user"
+                        }
+                      },
+                      "required": [
+                        "procedure"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "contains": {
+                      "type": "object",
+                      "properties": {
+                        "procedure": {
+                          "const": "lock-consistency"
+                        }
+                      },
+                      "required": [
+                        "procedure"
+                      ]
+                    }
+                  }
+                ]
               }
             }
           }

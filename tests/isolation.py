@@ -54,6 +54,17 @@ class Staging(unittest.TestCase):
 
 
 class Transport(unittest.TestCase):
+    def test_evaluator_contract(self):
+        cases = json.loads(Path(__file__).with_name("evaluator-cases.json").read_text())
+        for case in cases:
+            with self.subTest(name=case["name"]):
+                raw = json.dumps(case["result"]).encode()
+                if case["valid"]:
+                    self.assertEqual(launcher.validate(raw), case["result"])
+                else:
+                    with self.assertRaises(launcher.Refused):
+                        launcher.validate(raw)
+
     def test_reject_bad_messages(self):
         obs = {'procedure':'container-user', 'outcome':'verified', 'detail':'text'}
         for bad in [b'\xff', b'{}', b'{"version":1,"version":1}', b'{']:

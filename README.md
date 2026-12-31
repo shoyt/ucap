@@ -13,6 +13,7 @@ Follow the [environment guide](docs/development.md). From the project directory 
 ```bash
 bash scripts/start.sh
 docker compose ps
+bash scripts/diagnose.sh
 curl -fsS http://127.0.0.1:3710/v1/ready
 ```
 
@@ -51,6 +52,7 @@ All normal client calls use the [OpenAPI 3.1 contract](contracts/openapi.json). 
 | GET /v1/health and /v1/ready | Process liveness and service readiness |
 | POST /v1/session | Send `provider: "local"`, username and password for a 15-minute opaque token. Existing v1 clients may omit provider. Configured directories accept explicit `provider: "ldap"`. |
 | GET or DELETE /v1/session | Inspect or revoke the current session |
+| GET /v1/assets | Discover up to 100 authorized assets and their scoped request histories |
 | POST /v1/assets | Register a name, allowed fixture and explicit authorizeReadOnly flag |
 | GET /v1/assets/{assetId} | Inspect authorized name and pinned snapshot digest |
 | POST /v1/assets/{assetId}/assessments | Queue one assessment |
@@ -63,6 +65,8 @@ Registration and submission each require a distinct UUID `Idempotency-Key`. Iden
 ## Verify and operate
 
 Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node toolchain. In restricted Windows PowerShell use `npm.cmd`. Run the [full verification sequence](docs/assurance/1a/README.md) to include disposable PostgreSQL, worker recovery, sandbox, CLI and encrypted evidence tests. The domain suites have separate database opt-ins to prevent accidental use of existing data.
+
+Run `bash scripts/diagnose.sh` from the same Compose project. It checks the running services and loopback health and readiness without credentials. Exit zero means all these checks passed. A live API with failed readiness can indicate a missing worker heartbeat or a database outage. Inspect service status and logs before restarting. Readiness does not certify evaluator isolation or evidence integrity. The full disposable verification also requires GnuPG with gpgconf, Python 3.11 or later, Node with the pinned npm toolchain and Chrome.
 
 Use `docker compose logs --tail 60 api worker` to inspect sanitized events. Use `docker compose stop` to stop services, then rerun the installer to resume. Preserve the original PostgreSQL, encrypted evidence, password and key volumes together. Deleting volumes destroys data or its recovery dependencies. A partially missing secret set stops provisioning. Keep backups and independent key custody outside the project. [ADR-002](docs/decisions/002-evidence.md) describes publication and recovery limits.
 

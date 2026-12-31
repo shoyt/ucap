@@ -10,6 +10,8 @@ cleanup() { dc down --volumes --timeout 5; }
 trap cleanup EXIT
 dc up -d --wait db
 dc exec -T db bash /migrations/migrate.sh
+dc exec -T db psql -Xq -U postgres -d ucap -v ON_ERROR_STOP=1 < tests/verify-framework.sql
+echo "PASS versioned framework provenance, narrow mappings and immutable service access"
 dc up -d --no-deps --wait worker api
 base="http://$(dc port api 3000)/v1"
 source tests/http.sh

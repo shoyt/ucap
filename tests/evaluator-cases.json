@@ -1,0 +1,174 @@
+[
+  {
+    "name": "reversed order",
+    "valid": true,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "Missing manifest"
+        },
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        }
+      ]
+    }
+  },
+  {
+    "name": "explicit limitations",
+    "valid": true,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "unsupported",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "failed",
+          "detail": "Missing manifest"
+        }
+      ]
+    }
+  },
+  {
+    "name": "blank observation",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "   "
+        }
+      ]
+    }
+  },
+  {
+    "name": "embedded newline",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "a\nb"
+        }
+      ]
+    }
+  },
+  {
+    "name": "duplicate procedure",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "container-user",
+          "outcome": "insufficient",
+          "detail": "Missing manifest"
+        }
+      ]
+    }
+  },
+  {
+    "name": "unapproved procedure",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "other",
+          "outcome": "insufficient",
+          "detail": "Missing manifest"
+        }
+      ]
+    }
+  },
+  {
+    "name": "self approval",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "accepted",
+          "detail": "Missing manifest"
+        }
+      ]
+    }
+  },
+  {
+    "name": "injected gate",
+    "valid": false,
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "Missing manifest"
+        }
+      ],
+      "gate": "pass"
+    }
+  },
+  {
+    "name": "unrecognized version",
+    "valid": false,
+    "result": {
+      "version": 2,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "UID 1000"
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "Missing manifest"
+        }
+      ]
+    }
+  }
+]

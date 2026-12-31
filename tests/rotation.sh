@@ -12,6 +12,9 @@ rotation_cases() {
     echo 'FAIL key overwrite allowed'; exit 1
   fi
   dc stop worker
+  if diagnosis=$(bash scripts/diagnose.sh); then echo "FAIL stopped worker reported healthy"; exit 1; fi
+  [[ $diagnosis == *"worker unavailable"* && $diagnosis == *"health ok"* ]]
+  echo "PASS diagnostics distinguish a stopped worker from API liveness"
   count=$(sql "SELECT count(*) FROM evidence_objects WHERE state='verified'")
   request 200 POST "$path" "$start" "$bearer"
   request 200 POST "$path" "$start" "$bearer"

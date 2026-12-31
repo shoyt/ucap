@@ -24,6 +24,7 @@ dc exec -T db bash /migrations/migrate.sh
 echo 'PASS bootstrap, second use denied, migration replay preserved user'
 source tests/http.sh
 request 200 GET ready
+bash scripts/diagnose.sh
 request 401 GET session
 request 400 POST session '{}'
 # Valid local credentials must never succeed under another provider.
