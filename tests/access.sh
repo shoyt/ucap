@@ -116,8 +116,8 @@ python3 -c 'import json,sys
 a={item["assetId"]:item for item in json.load(sys.stdin)["assets"]}
 first,second,job=sys.argv[1:]
 assert set(a)=={first,second}
-assert not a[first]["canStart"] and not a[first]["canRead"] and a[first]["history"]==[]
-assert a[second]["canStart"] and a[second]["canRead"]
+assert not a[first]["canStart"] and not a[first]["canInspect"] and not a[first]["canRead"] and a[first]["history"]==[]
+assert a[second]["canInspect"] and a[second]["canStart"] and a[second]["canRead"]
 assert a[second]["history"][0]["assessmentId"]==job' "$asset" "$second" "$job" <<<"$result"
 key=$(uuid)
 request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","expectedVersion":1}' "$reader_token"

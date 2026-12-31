@@ -1899,6 +1899,7 @@
                 "snapshotDigest",
                 "canStart",
                 "canRead",
+                "canInspect",
                 "history"
               ],
               "properties": {
@@ -1931,6 +1932,9 @@
                   "type": "boolean"
                 },
                 "canRead": {
+                  "type": "boolean"
+                },
+                "canInspect": {
                   "type": "boolean"
                 },
                 "history": {

@@ -1,8 +1,13 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import { Boxes, Moon, RefreshCw, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, failure } from "./client";
+import { Report } from "./Reviewer";
 import "./review.css";
 
 type Asset = {
@@ -11,15 +16,37 @@ type Asset = {
   fixture: string;
   snapshotDigest: string;
   canRead: boolean;
+  canInspect: boolean;
   canStart: boolean;
   history: { assessmentId: string; requestedAt: string; status: string }[];
 };
+function stage(asset: Asset) {
+  if (!asset.canRead) return "Restricted history";
+  const latest = asset.history[0];
+  if (!latest) return "No requests";
+  if (latest.status === "completed") return "Completed";
+  if (latest.status === "queued" || latest.status === "running") return "In progress";
+  if (latest.status === "canceled") return "Canceled";
+  return "Failed or interrupted";
+}
+const stages = [
+  "All assets",
+  "Completed",
+  "In progress",
+  "Failed or interrupted",
+  "Canceled",
+  "No requests",
+  "Restricted history",
+];
 type Registry = { assets: Asset[]; truncated: boolean };
 type Props = { token: string; exit: (reason: string) => void; dark: boolean; toggle: () => void };
 
 export function Assets({ token, exit, dark, toggle }: Props) {
+  const [inspection, inspect] = useState<{ assessmentId: string; assetName: string }>();
+  const expire = useCallback(() => exit("Session expired. Sign in again."), [exit]);
   const [data, setData] = useState<Registry>();
   const [selected, select] = useState("");
+  const [scope, setScope] = useState("All assets");
   const [search, filter] = useState("");
   const [refresh, reload] = useState({ preserve: "" });
   const [error, setError] = useState("");
@@ -44,12 +71,13 @@ export function Assets({ token, exit, dark, toggle }: Props) {
       active = false;
     };
   }, [token, exit, refresh]);
-  const rows =
+  const matched =
     data?.assets.filter((a) =>
       [a.name, a.fixture, a.assetId].some((s) =>
         s.toLowerCase().includes(search.trim().toLowerCase()),
       ),
     ) ?? [];
+  const rows = matched.filter((a) => scope === "All assets" || stage(a) === scope);
   const asset = rows.find((a) => a.assetId === selected) ?? rows[0];
   function update(preserve = selected) {
     setData(undefined);
@@ -70,6 +98,7 @@ export function Assets({ token, exit, dark, toggle }: Props) {
       );
       setNote(`Assessment request accepted for ${asset.name}. Reference ${id}`);
       setPending(undefined);
+      setScope("All assets");
       update(asset.assetId);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) exit("Session expired. Sign in again.");
@@ -127,6 +156,33 @@ export function Assets({ token, exit, dark, toggle }: Props) {
                 Showing only the 100 most recently registered assets in scope.
               </Alert>
             )}
+            <section aria-label="Latest assessment requests" className="request-summary">
+              <h2>Latest request per asset</h2>
+              <p>
+                Counts reflect your search and access. Completed requests can still have a blocked
+                gate.
+              </p>
+              <div>
+                {stages.map((label) => {
+                  const count =
+                    label === "All assets"
+                      ? matched.length
+                      : matched.filter((a) => stage(a) === label).length;
+                  return (
+                    <button
+                      type="button"
+                      key={label}
+                      disabled={busy}
+                      aria-pressed={scope === label}
+                      onClick={() => setScope(label)}
+                    >
+                      <span>{label}</span>
+                      <b>{count}</b>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
             <div className="review-grid">
               <section>
                 <label>
@@ -221,6 +277,15 @@ export function Assets({ token, exit, dark, toggle }: Props) {
                             </time>
                           </div>
                           <small>{entry.assessmentId}</small>
+                          {entry.status === "completed" && asset.canInspect && (
+                            <Button
+                              onClick={() =>
+                                inspect({ assessmentId: entry.assessmentId, assetName: asset.name })
+                              }
+                            >
+                              Inspect findings
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </>
@@ -231,6 +296,23 @@ export function Assets({ token, exit, dark, toggle }: Props) {
           </>
         )}
       </main>
+      {inspection && (
+        <Dialog
+          fullWidth
+          maxWidth="md"
+          open
+          onClose={() => inspect(undefined)}
+          aria-labelledby="history-title"
+        >
+          <DialogTitle id="history-title">Assessment evidence</DialogTitle>
+          <DialogContent dividers sx={{ overflowWrap: "anywhere" }}>
+            <Report item={inspection} token={token} expired={expire} />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => inspect(undefined)}>Close</Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -150,6 +150,12 @@ try {
   await click("Queue assessment");
   await page.getByText(/Assessment request accepted for Invoices/).waitFor();
   await page.getByText("queued", { exact: true }).waitFor();
+  const summary = page.getByRole("region", { name: "Latest assessment requests" });
+  await summary.getByRole("button", { name: "In progress 1" }).click();
+  await summary.getByRole("button", { name: "Completed 0" }).click();
+  await page.getByText("No matching assets.").waitFor();
+  await summary.getByRole("button", { name: "All assets 1" }).click();
+  await page.getByText("queued", { exact: true }).waitFor();
   await page.screenshot({ path: `${out}/assets.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await click("Refresh assets");

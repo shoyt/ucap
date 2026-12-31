@@ -128,3 +128,35 @@
 .governance .review-action label {
   min-width: 0;
 }
+.request-summary {
+  margin-top: 26px;
+}
+.request-summary h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.request-summary > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 8px;
+}
+.request-summary button {
+  display: grid;
+  gap: 8px;
+  align-content: space-between;
+  text-align: left;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.request-summary b {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+.request-summary button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+  border-color: var(--accent);
+}

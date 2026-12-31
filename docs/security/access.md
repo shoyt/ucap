@@ -60,3 +60,9 @@ Select **Asset registry** at local sign-in. The registry shows the latest 100 re
 Assessment history lists the ten latest requests for the selected asset when the account has assessment read access. The status describes execution. Inspect authenticated evidence and findings before drawing conclusions. A user with permission to start assessments can choose **Start assessment** and confirm with **Queue assessment**. The host operator runs the isolated assessment procedure. Use **Refresh assets** to see progress. If delivery is uncertain, check the history and retry the existing confirmation to reuse its request identifier. Dismissing the confirmation or signing out discards that identifier.
 
 The corresponding `GET /v1/assets` response contains `assets` and `truncated`. Each asset includes read and start capabilities and scoped history. The server rechecks access when a request is submitted. Unavailable history is distinct from an empty history. Registry visibility alone confers no access to evidence.
+
+### Request summary and evidence
+
+The summary counts the latest request per asset in the current search results. **In progress** includes queued and running jobs. **Failed or interrupted** describes execution errors. **Restricted history** means the session lacks assessment read permission for that asset. Choose a count to filter the list. The summary covers only the visible registrations and does not measure control compliance.
+
+Choose **Inspect findings** on a completed request with assessment and evidence read access. The application requests the report, authenticated observations and existing approval again. Expand a control's observation for its detail and limitations. Expand **Evidence source** for the evaluator, runtime, image, snapshot, authorization, retention and object identifiers. This view is read-only. Decisions remain in **Assessment review**. A historical approval can coexist with a blocked gate after evidence ages.

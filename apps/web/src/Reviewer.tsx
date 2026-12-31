@@ -24,7 +24,19 @@ type Assessment = {
     coverage: number | null;
     method: string;
     evidenceId: string;
-    manifest: { profile: string; snapshotDigest: string; evaluator: string; limitations: string };
+    manifest: {
+      observedAt: string;
+      runtime: string;
+      imageId: string;
+      retention: string;
+      collectionAuthorization: string;
+      assetId: string;
+      assessmentId: string;
+      profile: string;
+      snapshotDigest: string;
+      evaluator: string;
+      limitations: string;
+    };
     findings: {
       procedure: string;
       controlId: string;
@@ -43,16 +55,16 @@ function message(error: unknown) {
     return "Access denied. Refresh your review list to check current permissions.";
   return failure(error);
 }
-function Report({
+export function Report({
   item,
   token,
   expired,
   onApproved,
 }: {
-  item: Item;
+  item: Pick<Item, "assessmentId" | "assetName"> & Partial<Item>;
   token: string;
   expired: () => void;
-  onApproved: () => void;
+  onApproved?: () => void;
 }) {
   const [detail, setDetail] = useState<{ assessment: Assessment; evidence: Evidence }>();
   const [approval, setApproval] = useState<Approval>();
@@ -106,7 +118,7 @@ function Report({
         key,
       );
       setApproval(record);
-      onApproved();
+      onApproved?.();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired();
       else setError(message(e));
@@ -132,7 +144,8 @@ function Report({
         <strong className={pass ? "review-pass" : "review-blocked"}>Gate {report.gate}</strong>
       </div>
       <small>
-        {item.assessmentId} · {new Date(item.collectedAt).toLocaleString()}
+        {item.assessmentId} ·{" "}
+        {new Date(item.collectedAt ?? report.manifest.observedAt).toLocaleString()}
       </small>
       <div className="review-metrics">
         <div>
@@ -183,6 +196,12 @@ function Report({
       <details>
         <summary>Evidence source</summary>
         <p>Evaluator · {report.manifest.evaluator}</p>
+        <small>Observed · {new Date(report.manifest.observedAt).toLocaleString()}</small>
+        <small>Asset ID · {report.manifest.assetId}</small>
+        <small>Collection authorization · {report.manifest.collectionAuthorization}</small>
+        <small>Runtime · {report.manifest.runtime}</small>
+        <small>Evaluator image · {report.manifest.imageId}</small>
+        <small>Retention · {report.manifest.retention}</small>
         <small>Evidence ID · {report.evidenceId}</small>
         <small>Snapshot SHA-256 · {report.manifest.snapshotDigest}</small>
       </details>
@@ -222,8 +241,11 @@ function Report({
           </form>
         )
       )}
-      {pass && !approval && !item.canApprove && !item.requestedByMe && (
+      {pass && !approval && item.canApprove === false && !item.requestedByMe && (
         <p>Assessment approval requires a separate permission.</p>
+      )}
+      {item.canApprove === undefined && !approval && (
+        <small>No sign-off recorded. Use Assessment review for decisions.</small>
       )}
       {error && <Alert severity="error">{error} Refresh before retrying.</Alert>}
     </article>

@@ -121,14 +121,15 @@ export class Resources {
         ), visible AS (
           SELECT a.id,a.name,a.fixture,a.snapshot_digest,a.authorized_at,
             bool_or(permission='assessment.start') AS can_start,
-            bool_or(permission='assessment.read') AS can_read
+            bool_or(permission='assessment.read') AS can_read,
+            bool_or(permission='evidence.read') AS can_evidence
           FROM assets a JOIN rights r ON r.asset_id IS NULL OR r.asset_id=a.id
           WHERE a.organization_id=$1
           GROUP BY a.id HAVING bool_or(permission='asset.read')
           ORDER BY a.authorized_at DESC,a.id DESC LIMIT 101
         )
         SELECT v.id AS "assetId",v.name,v.fixture,v.snapshot_digest AS "snapshotDigest",
-          v.can_start AS "canStart",v.can_read AS "canRead",
+          v.can_start AS "canStart",v.can_read AS "canRead", v.can_read AND v.can_evidence AS "canInspect",
           ARRAY(SELECT jsonb_build_object('assessmentId',a.id,'requestedAt',a.requested_at,'status',j.status)
             FROM assessments a JOIN jobs j ON j.id=a.id AND j.organization_id=a.organization_id
             WHERE v.can_read AND a.asset_id=v.id AND a.organization_id=$1

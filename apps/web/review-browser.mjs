@@ -88,6 +88,33 @@ try {
   await page.screenshot({ path: `${out}/review-mobile.png`, fullPage: true });
   await button("Sign out").click();
   await page.getByLabel("Workspace").waitFor();
+  await page.getByLabel("Workspace").selectOption("assets");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await button("Sign in").click();
+  await page.getByLabel("Search assets").fill("ucap");
+  await button("Completed 1").click();
+  await button("Inspect findings").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Gate pass").waitFor();
+  await dialog.getByText(/Signed off · QA-456/).waitFor();
+  assert.equal(await sign.count(), 0);
+  await dialog.getByText("Evidence source", { exact: true }).click();
+  await dialog.getByText(/Evaluator image · sha256:/).waitFor();
+  await dialog.getByText(/Collection authorization · /).waitFor();
+  assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await dialog.getByText(/Snapshot SHA-256/).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${out}/lineage-mobile.png`, animations: "disabled" });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await dialog.getByText("Observation · LOCAL-01").click();
+  await page.screenshot({ path: `${out}/lineage.png`, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await button("Sign out").click();
+  await page.getByLabel("Workspace").waitFor();
+  console.log(
+    "PASS registry opens verified findings, approval and evidence lineage without approval controls",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "PASS review browser",
