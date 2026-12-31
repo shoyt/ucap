@@ -12,8 +12,9 @@ cleanup() { dc down --volumes --timeout 5; }
 trap cleanup EXIT
 dc up -d --wait directory db || { dc logs --tail 6 directory; exit 1; }
 dc exec -T db bash /migrations/migrate.sh
-dc up -d --no-deps --wait worker api
-base="http://$(dc port api 3000)/v1"
+dc up -d --no-deps --wait worker
+source tests/directory/api.sh
+directory_api
 source tests/http.sh
 local_secret=$(openssl rand -hex 24)
 ldap_secret=$(dc exec -T directory cat /tmp/password)
@@ -69,8 +70,6 @@ login 200 local "$local_secret"
 echo 'PASS mapping change invalidates session, nonmember, replaced subject and disabled user denied, throttles separate'
 sql "UPDATE login_windows SET starts_at=now()-interval '2 minutes'"
 # Check the CLI routes the explicit provider and never retries as local.
-export UCAP_PORT=${base#http://127.0.0.1:}
-export UCAP_PORT=${UCAP_PORT%/v1}
 if denied=$(account "$ldap_secret" | python3 -I -B scripts/ucap.py --provider ldap submit good --authorize-read-only 2>&1); then exit 1; fi
 [[ $denied == *"HTTP 403 FORBIDDEN"* ]]
 [[ $(sql "SELECT count(*) FROM identity_events WHERE provider='ldap' AND event='logout'") == 1 ]]
@@ -78,15 +77,12 @@ if denied=$(account "$ldap_secret" | python3 -I -B scripts/ucap.py --provider ld
 echo 'PASS directory CLI authenticated, denied registration and revoked session'
 logs=$(dc logs api)
 if grep -F -e "$ldap_secret" -e "$local_secret" -e "$token" -e "$admin" <<<"$logs" >/dev/null; then exit 1; fi
-export UCAP_PORT=0
 export UCAP_TEST_DIRECTORY_URL=ldaps://wrong-host:1636
-dc up -d --no-deps --wait api
-base="http://$(dc port api 3000)/v1"
+directory_api
 login 503 ldap "$ldap_secret"
 export UCAP_TEST_DIRECTORY_URL=ldaps://directory:1636
 dc stop directory
-dc up -d --no-deps --wait api
-base="http://$(dc port api 3000)/v1"
+directory_api
 login 503 ldap "$local_secret"
 login 200 local "$local_secret"
 echo 'PASS hostname mismatch and directory outage fail closed, local login remains available'

@@ -10,5 +10,6 @@ python3 -I -B tests/isolation_docker.py | tee "$UCAP_RESULTS/isolation.ndjson"
 bash scripts/check-evidence.sh
 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"
 docker build -t ucap-test-directory:1b tests/directory
+bash tests/directory/port-test.sh
 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 bash tests/access.sh | tee "$UCAP_RESULTS/access.txt"

@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Verify hosted evidence drill-down and continue accessibility and recovery checks on the 1b-05 screens. Active Directory compatibility remains unverified.
+**Next action ·** Check the hosted directory port correction after the 26a3652 bind failure, then continue 1b-05 accessibility and recovery checks. Active Directory compatibility remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
