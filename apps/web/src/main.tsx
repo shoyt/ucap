@@ -17,6 +17,7 @@ import {
   Sun,
   UserRound,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -41,6 +42,7 @@ const pages = [
     icon: Activity,
     desc: "Review the 25 most recent access changes in this organization.",
   },
+  { title: "Teams", icon: UsersRound, desc: "Manage local members and their shared asset access." },
 ] as const;
 function Brand() {
   return (
@@ -148,12 +150,16 @@ function Console({
   const [busy, setBusy] = useState(false);
   const { token } = session.login;
   const { title, desc } = pages[page] ?? pages[0];
+  const teamPage = page === 4;
   const service = page === 2;
   const person = page === 0;
   const actor = data.accounts.find((x) => x.id === data.actorId);
   const roleName = (id: string) => data.roles.find((x) => x.id === id)?.name ?? id;
-  const target = (id: string) => data.accounts.find((x) => x.id === id)?.username ?? roleName(id);
-  const grants = (a: Account) =>
+  const target = (id: string) =>
+    data.accounts.find((x) => x.id === id)?.username ??
+    data.teams.find((t) => t.id === id)?.name ??
+    roleName(id);
+  const grants = (a: Pick<Account, "grants">) =>
     a.grants.map(
       (g) =>
         roleName(g.roleId) +
@@ -164,11 +170,21 @@ function Console({
             g.assetId.slice(0, 8)
           : "Organization"),
     );
+  const members = (ids: string[]) => ids.map(target).join(", ");
+  const assignments = (a: Account) => [
+    ...grants(a),
+    ...data.teams
+      .filter((t) => t.memberIds.includes(a.id))
+      .flatMap((t) => grants(t).map((g) => `${g} via ${t.name}`)),
+  ];
   const matches = (s: string) => s.toLowerCase().includes(search.toLowerCase().trim());
+  const teams = data.teams.filter((t) =>
+    matches([t.name, members(t.memberIds), ...grants(t)].join(" ")),
+  );
   const accounts = data.accounts.filter((x) => (x.provider === "service") === service);
   const visible = accounts.filter(
     (a) =>
-      matches([a.username, a.provider, ...grants(a)].join(" ")) &&
+      matches([a.username, a.provider, ...assignments(a)].join(" ")) &&
       (status === "all" || a.disabled === (status === "disabled")),
   );
   const roles = data.roles.filter((r) =>
@@ -177,7 +193,13 @@ function Console({
   const changes = data.changes.filter((c) =>
     matches([target(c.actorId), target(c.targetId), labels[c.action], c.correlationId].join(" ")),
   );
-  const count = page === 1 ? roles.length : page === 3 ? changes.length : visible.length;
+  const count = teamPage
+    ? teams.length
+    : page === 1
+      ? roles.length
+      : page === 3
+        ? changes.length
+        : visible.length;
   const expired = () => exit("Your session expired. Sign in again.");
   async function refresh(message = "") {
     setEdit(undefined);
@@ -271,9 +293,11 @@ function Console({
                 variant="contained"
                 startIcon={<Plus size={18} />}
                 disabled={busy || !!error}
-                onClick={() => open({ kind: person ? "user" : service ? "service" : "role" })}
+                onClick={() =>
+                  open({ kind: teamPage ? "team" : person ? "user" : service ? "service" : "role" })
+                }
               >
-                Create {person ? "user" : service ? "service account" : "role"}
+                Create {teamPage ? "team" : person ? "user" : service ? "service account" : "role"}
               </Button>
             )}
           </div>
@@ -316,148 +340,184 @@ function Console({
               <table>
                 <thead>
                   <tr>
-                    {(page === 1
-                      ? ["Role", "Permissions", "Assigned to", ""]
-                      : page === 3
-                        ? ["Time", "Change", "Operator", "Reference"]
-                        : [
-                            person ? "User" : "Service account",
-                            "Status",
-                            "Assignments",
-                            service ? "Credential" : "Provider",
-                            "",
-                          ]
+                    {(teamPage
+                      ? ["Team", "Members", "Assignments", ""]
+                      : page === 1
+                        ? ["Role", "Permissions", "Assigned to", ""]
+                        : page === 3
+                          ? ["Time", "Change", "Operator", "Reference"]
+                          : [
+                              person ? "User" : "Service account",
+                              "Status",
+                              "Assignments",
+                              service ? "Credential" : "Provider",
+                              "",
+                            ]
                     ).map((t) => (
                       <th key={t}>{t}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {page === 1
-                    ? roles.map((r) => (
-                        <tr key={r.id}>
+                  {teamPage
+                    ? teams.map((t) => (
+                        <tr key={t.id}>
                           <td>
-                            <b>{r.name}</b>
+                            <b>{t.name}</b>
                           </td>
-                          <td data-label="Permissions">
-                            {r.permissions.map((p) => (
-                              <span className="tag" key={p}>
-                                {labels[p]}
+                          <td data-label="Members">{members(t.memberIds) || "No members"}</td>
+                          <td data-label="Assignments">
+                            {grants(t).map((g) => (
+                              <span key={g} className="tag">
+                                {g}
                               </span>
                             ))}
-                            {!r.permissions.length && "No permissions"}
+                            {!t.grants.length && "Unassigned"}
                           </td>
                           <td>
-                            {
-                              data.accounts.filter((a) => a.grants.some((g) => g.roleId === r.id))
-                                .length
-                            }{" "}
-                            accounts
-                          </td>
-                          <td>
-                            {r.locked ? (
-                              <small>Protected</small>
-                            ) : (
-                              <Button
-                                disabled={busy || !!error}
-                                onClick={() => open({ kind: "role", role: r })}
-                              >
-                                Edit
-                              </Button>
-                            )}
+                            <Button
+                              disabled={busy || !!error}
+                              onClick={() => open({ kind: "team", team: t })}
+                            >
+                              Edit
+                            </Button>
                           </td>
                         </tr>
                       ))
-                    : page === 3
-                      ? changes.map((c) => (
-                          <tr key={c.correlationId}>
-                            <td>{date(c.occurredAt)}</td>
+                    : page === 1
+                      ? roles.map((r) => (
+                          <tr key={r.id}>
                             <td>
-                              <b>{labels[c.action]}</b>
-                              <small>
-                                {target(c.targetId)} · v{c.version}
-                              </small>
+                              <b>{r.name}</b>
                             </td>
-                            <td data-label="Operator">{target(c.actorId)}</td>
-                            <td className="reference" data-label="Reference">
-                              {c.correlationId}
-                            </td>
-                          </tr>
-                        ))
-                      : visible.map((a) => (
-                          <tr key={a.id}>
-                            <td>
-                              <div className="identity">
-                                <span>{service ? <Bot size={19} /> : <UserRound size={18} />}</span>
-                                <div>
-                                  <b>{a.username}</b>
-                                  <small>{a.id === data.actorId ? "You" : a.id.slice(0, 8)}</small>
-                                </div>
-                              </div>
-                            </td>
-                            <td>
-                              <span className={`badge ${a.disabled ? "off" : "on"}`}>
-                                {a.disabled ? "Disabled" : "Enabled"}
-                              </span>
-                            </td>
-                            <td>
-                              {grants(a).map((v) => (
-                                <span key={v} className="tag">
-                                  {v}
+                            <td data-label="Permissions">
+                              {r.permissions.map((p) => (
+                                <span className="tag" key={p}>
+                                  {labels[p]}
                                 </span>
                               ))}
-                              {!a.grants.length && <small>Unassigned</small>}
-                            </td>
-                            <td data-label={service ? "Credential" : "Provider"}>
-                              {service ? (
-                                <>
-                                  <small>
-                                    {a.expiresAt
-                                      ? `Expires ${date(a.expiresAt)}`
-                                      : "No active token"}
-                                  </small>
-                                  {!a.disabled && a.grants.length > 0 && (
-                                    <Button
-                                      size="small"
-                                      disabled={busy || !!error}
-                                      onClick={() => open({ kind: "rotate", account: a })}
-                                    >
-                                      {a.expiresAt ? "Rotate" : "Issue token"}
-                                    </Button>
-                                  )}
-                                  {a.expiresAt && (
-                                    <Button
-                                      size="small"
-                                      color="error"
-                                      disabled={busy || !!error}
-                                      onClick={() => open({ kind: "revoke", account: a })}
-                                    >
-                                      Revoke
-                                    </Button>
-                                  )}
-                                </>
-                              ) : a.provider === "ldap" ? (
-                                "LDAP"
-                              ) : (
-                                "Local"
-                              )}
+                              {!r.permissions.length && "No permissions"}
                             </td>
                             <td>
-                              {a.locked ? (
+                              {
+                                data.accounts.filter((a) => a.grants.some((g) => g.roleId === r.id))
+                                  .length
+                              }{" "}
+                              accounts ·{" "}
+                              {
+                                data.teams.filter((t) => t.grants.some((g) => g.roleId === r.id))
+                                  .length
+                              }{" "}
+                              teams
+                            </td>
+                            <td>
+                              {r.locked ? (
                                 <small>Protected</small>
                               ) : (
                                 <Button
                                   disabled={busy || !!error}
-                                  onClick={() =>
-                                    open({ kind: service ? "service" : "user", account: a })
-                                  }
+                                  onClick={() => open({ kind: "role", role: r })}
                                 >
                                   Edit
                                 </Button>
                               )}
                             </td>
                           </tr>
-                        ))}
+                        ))
+                      : page === 3
+                        ? changes.map((c) => (
+                            <tr key={c.correlationId}>
+                              <td>{date(c.occurredAt)}</td>
+                              <td>
+                                <b>{labels[c.action]}</b>
+                                <small>
+                                  {target(c.targetId)} · v{c.version}
+                                </small>
+                              </td>
+                              <td data-label="Operator">{target(c.actorId)}</td>
+                              <td className="reference" data-label="Reference">
+                                {c.correlationId}
+                              </td>
+                            </tr>
+                          ))
+                        : visible.map((a) => (
+                            <tr key={a.id}>
+                              <td>
+                                <div className="identity">
+                                  <span>
+                                    {service ? <Bot size={19} /> : <UserRound size={18} />}
+                                  </span>
+                                  <div>
+                                    <b>{a.username}</b>
+                                    <small>
+                                      {a.id === data.actorId ? "You" : a.id.slice(0, 8)}
+                                    </small>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`badge ${a.disabled ? "off" : "on"}`}>
+                                  {a.disabled ? "Disabled" : "Enabled"}
+                                </span>
+                              </td>
+                              <td>
+                                {assignments(a).map((v) => (
+                                  <span key={v} className="tag">
+                                    {v}
+                                  </span>
+                                ))}
+                                {!assignments(a).length && <small>Unassigned</small>}
+                              </td>
+                              <td data-label={service ? "Credential" : "Provider"}>
+                                {service ? (
+                                  <>
+                                    <small>
+                                      {a.expiresAt
+                                        ? `Expires ${date(a.expiresAt)}`
+                                        : "No active token"}
+                                    </small>
+                                    {!a.disabled && a.grants.length > 0 && (
+                                      <Button
+                                        size="small"
+                                        disabled={busy || !!error}
+                                        onClick={() => open({ kind: "rotate", account: a })}
+                                      >
+                                        {a.expiresAt ? "Rotate" : "Issue token"}
+                                      </Button>
+                                    )}
+                                    {a.expiresAt && (
+                                      <Button
+                                        size="small"
+                                        color="error"
+                                        disabled={busy || !!error}
+                                        onClick={() => open({ kind: "revoke", account: a })}
+                                      >
+                                        Revoke
+                                      </Button>
+                                    )}
+                                  </>
+                                ) : a.provider === "ldap" ? (
+                                  "LDAP"
+                                ) : (
+                                  "Local"
+                                )}
+                              </td>
+                              <td>
+                                {a.locked ? (
+                                  <small>Protected</small>
+                                ) : (
+                                  <Button
+                                    disabled={busy || !!error}
+                                    onClick={() =>
+                                      open({ kind: service ? "service" : "user", account: a })
+                                    }
+                                  >
+                                    Edit
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
                 </tbody>
               </table>
             </div>
@@ -469,14 +529,18 @@ function Console({
                     ? "No matches"
                     : page === 3
                       ? "No changes yet"
-                      : "No accounts yet"}
+                      : teamPage
+                        ? "No teams yet"
+                        : "No accounts yet"}
                 </h3>
                 <p>
                   {search || status !== "all"
                     ? "Try another search or filter."
                     : page === 3
                       ? "Changes to access will appear here."
-                      : "Create an account to get started."}
+                      : teamPage
+                        ? "Create a team to share asset access."
+                        : "Create an account to get started."}
                 </p>
               </div>
             )}

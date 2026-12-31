@@ -26,7 +26,8 @@
           "roles",
           "accounts",
           "assets",
-          "changes"
+          "changes",
+          "teams"
         ],
         "properties": {
           "actorId": {
@@ -229,6 +230,68 @@
               }
             },
             "maxItems": 25
+          },
+          "teams": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "version",
+                "name",
+                "memberIds",
+                "grants"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}[A-Za-z0-9]$"
+                },
+                "memberIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 100
+                },
+                "grants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "roleId",
+                      "assetId"
+                    ],
+                    "properties": {
+                      "roleId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "assetId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "maxItems": 32,
+                  "uniqueItems": true
+                }
+              }
+            }
           }
         }
       },
@@ -521,7 +584,10 @@
         "properties": {
           "provider": {
             "type": "string",
-            "enum": ["local", "ldap"],
+            "enum": [
+              "local",
+              "ldap"
+            ],
             "default": "local",
             "description": "Omission selects local for v1 compatibility. LDAP requires explicit server configuration. A failed directory request never selects local login."
           },
@@ -1153,6 +1219,106 @@
                 "maxItems": 2
               }
             }
+          }
+        }
+      },
+      "CreateTeam": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "memberIds",
+          "grants"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}[A-Za-z0-9]$"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "maxItems": 100
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "roleId",
+                "assetId"
+              ],
+              "properties": {
+                "roleId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "maxItems": 32,
+            "uniqueItems": true
+          }
+        }
+      },
+      "SetTeam": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "memberIds",
+          "grants",
+          "expectedVersion"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,62}[A-Za-z0-9]$"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uniqueItems": true,
+            "maxItems": 100
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "roleId",
+                "assetId"
+              ],
+              "properties": {
+                "roleId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
           }
         }
       }
@@ -2005,6 +2171,111 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Evidence"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/teams": {
+      "post": {
+        "operationId": "adminCreateTeam",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeam"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/teams/{id}": {
+      "put": {
+        "operationId": "adminSetTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeam"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessResult"
                 }
               }
             }

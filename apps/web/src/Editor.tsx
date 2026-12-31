@@ -16,8 +16,10 @@ import {
   type Grant,
   labels,
   type Role,
+  type Team,
 } from "./client";
 export type Edit =
+  | { kind: "team"; team?: Team }
   | { kind: "role"; role?: Role }
   | { kind: "user" | "service" | "rotate" | "revoke"; account?: Account };
 type Props = {
@@ -30,12 +32,15 @@ type Props = {
 };
 export function Editor({ edit, data, token, close, done, expired }: Props) {
   const role = edit.kind === "role" ? edit.role : undefined;
-  const account = edit.kind !== "role" ? edit.account : undefined;
+  const account = edit.kind !== "role" && edit.kind !== "team" ? edit.account : undefined;
+  const team = edit.kind === "team" ? edit.team : undefined;
+  const [memberIds, setMembers] = useState(team?.memberIds ?? []);
+  const scoped = edit.kind === "team" || edit.kind === "service";
   const machine = edit.kind === "service";
-  const [name, setName] = useState(role?.name ?? account?.username ?? "");
+  const [name, setName] = useState(team?.name ?? role?.name ?? account?.username ?? "");
   const [disabled, setDisabled] = useState(account?.disabled ?? false);
   const [grants, setGrants] = useState(() =>
-    (account?.grants ?? []).map((g) => ({ ...g, rowId: crypto.randomUUID() })),
+    (team?.grants ?? account?.grants ?? []).map((g) => ({ ...g, rowId: crypto.randomUUID() })),
   );
   const [perms, setPerms] = useState(role?.permissions ?? []);
   const [days, setDays] = useState(7);
@@ -58,15 +63,22 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
         : "Issue credential"
       : edit.kind === "revoke"
         ? "Revoke credential"
-        : (account || role ? "Edit " : "Create ") + (machine ? "service account" : edit.kind);
+        : (team || account || role ? "Edit " : "Create ") +
+          (machine ? "service account" : edit.kind);
   const update = (i: number, item: Grant) =>
     setGrants(grants.map((g, index) => (index === i ? { ...g, ...item } : g)));
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    const entity = account ?? role;
+    const entity = team ?? account ?? role;
     const resource =
-      edit.kind === "role" ? "roles" : edit.kind === "user" ? "users" : "service-accounts";
+      edit.kind === "team"
+        ? "teams"
+        : edit.kind === "role"
+          ? "roles"
+          : edit.kind === "user"
+            ? "users"
+            : "service-accounts";
     const path =
       "admin/" +
       resource +
@@ -74,19 +86,21 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
       (credential ? (edit.kind === "rotate" ? "/credentials" : "/revocations") : "");
     const clean = grants.map(({ roleId, assetId }) => ({ roleId, assetId }));
     const fields =
-      edit.kind === "role"
-        ? { name: name.trim(), permissions: perms }
-        : credential
-          ? edit.kind === "rotate"
-            ? { days }
-            : {}
-          : account
-            ? { disabled, grants: clean }
-            : {
-                username: name,
-                grants: clean,
-                ...(!machine ? { password: new FormData(e.currentTarget).get("password") } : {}),
-              };
+      edit.kind === "team"
+        ? { name: name.trim(), memberIds, grants: clean }
+        : edit.kind === "role"
+          ? { name: name.trim(), permissions: perms }
+          : credential
+            ? edit.kind === "rotate"
+              ? { days }
+              : {}
+            : account
+              ? { disabled, grants: clean }
+              : {
+                  username: name,
+                  grants: clean,
+                  ...(!machine ? { password: new FormData(e.currentTarget).get("password") } : {}),
+                };
     setBusy(true);
     setError("");
     try {
@@ -230,7 +244,49 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
               </>
             ) : (
               <>
-                {account ? (
+                {edit.kind === "team" ? (
+                  <>
+                    <label>
+                      Team name
+                      <input
+                        required
+                        autoComplete="off"
+                        minLength={2}
+                        maxLength={64}
+                        pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,62}[A-Za-z0-9]"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </label>
+                    <h3>Members · {memberIds.length} / 100</h3>
+                    <p>
+                      Local users inherit these grants alongside their direct access. Changes apply
+                      on the next permission check.
+                    </p>
+                    <div className="checks">
+                      {data.accounts
+                        .filter((a) => a.provider === "local" && !a.locked)
+                        .map((a) => (
+                          <label key={a.id} className="check">
+                            <input
+                              type="checkbox"
+                              checked={memberIds.includes(a.id)}
+                              disabled={memberIds.length >= 100 && !memberIds.includes(a.id)}
+                              onChange={(e) =>
+                                setMembers(
+                                  e.target.checked
+                                    ? [...memberIds, a.id]
+                                    : memberIds.filter((id) => id !== a.id),
+                                )
+                              }
+                            />
+                            {a.username}
+                            {a.disabled ? " (disabled)" : ""}
+                          </label>
+                        ))}
+                    </div>
+                  </>
+                ) : account ? (
                   <>
                     <div className="line">
                       <b>{name}</b>
@@ -284,8 +340,8 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
                 )}
                 <h3>Role assignments</h3>
                 <p>
-                  {machine
-                    ? "Service accounts require an individual asset for each role."
+                  {scoped
+                    ? "Teams and service accounts require an individual asset for each role."
                     : "Select an asset to restrict a role. Registration needs organization scope."}
                 </p>
                 {grants.map((g, i) => (
@@ -308,11 +364,11 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
                     <label>
                       Scope
                       <select
-                        required={machine}
+                        required={scoped}
                         value={g.assetId ?? ""}
                         onChange={(e) => update(i, { ...g, assetId: e.target.value || null })}
                       >
-                        <option value="">{machine ? "Choose asset" : "Organization"}</option>
+                        <option value="">{scoped ? "Choose asset" : "Organization"}</option>
                         {data.assets.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.name} · {a.id.slice(0, 8)}
@@ -332,7 +388,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
                 ))}
                 {roles.length === 0 ? (
                   <Alert severity="info">Create a role before assigning access.</Alert>
-                ) : machine && data.assets.length === 0 ? (
+                ) : scoped && data.assets.length === 0 ? (
                   <Alert severity="info">
                     Register an asset through the API or CLI before assigning access.
                   </Alert>
@@ -351,7 +407,11 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
                   </Button>
                 )}
                 {grants.length === 0 && (
-                  <small>No grants. This account has no resource access.</small>
+                  <small>
+                    {edit.kind === "team"
+                      ? "No access granted by this team."
+                      : "No direct grants. Team access is managed separately."}
+                  </small>
                 )}
               </>
             )}

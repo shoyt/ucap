@@ -7,7 +7,12 @@ const [, , base, out] = process.argv;
 if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(base) || !out) throw Error("Disposable host required");
 const { username, password } = JSON.parse(await new Response(process.stdin).text());
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await chromium.launch({
+  ...(process.env.UCAP_CHROMIUM
+    ? { executablePath: process.env.UCAP_CHROMIUM }
+    : { channel: "chrome" }),
+  headless: true,
+});
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
   page.setDefaultTimeout(8000);
@@ -53,6 +58,26 @@ try {
   await save();
   await row("audit-user").waitFor();
   await page.screenshot({ path: `${out}/users.png`, fullPage: true });
+  await click("Teams");
+  await click("Create team");
+  await page.getByLabel("Team name").fill("Audit group");
+  assert.equal(await dialog.getByLabel(username).count(), 0);
+  await dialog.getByLabel("audit-user").check();
+  await click("Add grant");
+  await dialog.getByRole("combobox", { name: "Role" }).selectOption({ label: "Auditors" });
+  await dialog.getByRole("combobox", { name: "Scope" }).selectOption({ index: 1 });
+  await save();
+  await row("Audit group").getByText("audit-user").waitFor();
+  await page.screenshot({ path: `${out}/teams.png`, fullPage: true });
+  await click("Users");
+  await row("audit-user")
+    .getByText(/via Audit group/)
+    .waitFor();
+  await click("Teams");
+  await button("Edit", row("Audit group")).click();
+  await dialog.getByLabel("audit-user").uncheck();
+  await save();
+  await row("Audit group").getByText("No members").waitFor();
   await click("Service accounts");
   await click("Create service account");
   await page.getByLabel("Account name").fill("deploy-check");
@@ -89,9 +114,9 @@ try {
   await page.getByText(/Only an authorized local administrator/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "PASS Chrome",
+    "PASS browser",
     browser.version(),
-    "admin role, permission update, scoped grants, credential issuance and revocation, narrow viewport, logout and non-admin denial",
+    "admin role, permission update, team membership and removal, scoped grants, credential issuance and revocation, narrow viewport, logout and non-admin denial",
   );
 } finally {
   await browser.close();

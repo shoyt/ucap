@@ -17,6 +17,12 @@ SELECT jsonb_build_object(
       'locked',EXISTS(SELECT FROM role_permissions WHERE role_id=r.id AND permission='access.manage')
            OR EXISTS(SELECT FROM role_grants WHERE role_id=r.id AND user_id=$2))
       ORDER BY r.name,r.id),'[]') FROM roles r WHERE r.organization_id=$1),
+  'teams',ARRAY(SELECT jsonb_build_object(
+    'id',t.id,'name',t.name,'version',t.access_version,
+    'memberIds',ARRAY(SELECT user_id FROM team_members WHERE organization_id=$1 AND team_id=t.id ORDER BY user_id),
+    'grants',ARRAY(SELECT jsonb_build_object('roleId',role_id,'assetId',asset_id)
+      FROM team_grants WHERE organization_id=$1 AND team_id=t.id ORDER BY role_id,asset_id))
+    FROM teams t WHERE t.organization_id=$1 ORDER BY t.name,t.id),
   'accounts',(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id',u.id,'username',u.username,'provider',u.provider,'disabled',u.disabled,'version',u.access_version,
       'mappedRoleId',u.directory_role,
@@ -33,6 +39,7 @@ SELECT jsonb_build_object(
     FROM (SELECT * FROM access_changes WHERE organization_id=$1 ORDER BY occurred_at DESC LIMIT 25) recent)
 ) AS value WHERE access_operator($3)=$2
  AND (SELECT count(*) FROM users WHERE organization_id=$1)<=500
+ AND (SELECT count(*) FROM teams WHERE organization_id=$1)<=500
  AND (SELECT count(*) FROM roles WHERE organization_id=$1)<=500
  AND (SELECT count(*) FROM assets WHERE organization_id=$1)<=500`;
 
@@ -63,21 +70,29 @@ export async function administer(
       : undefined;
     if (verifier) data.username = verifier.name;
     const token = operation === "adminRotate" ? randomBytes(32).toString("base64url") : undefined;
+    const team = operation === "adminCreateTeam" || operation === "adminSetTeam";
+    const args = [
+      sessionId,
+      params["Idempotency-Key"],
+      correlationId,
+      operation,
+      params.id ?? null,
+      data,
+    ];
     const {
       rows: [row],
     } = await pool.query<{ change: Change }>(
-      "SELECT apply_access_change($1,$2,$3,$4,$5,$6,$7,$8,$9) AS change",
-      [
-        sessionId,
-        params["Idempotency-Key"],
-        correlationId,
-        operation,
-        params.id ?? null,
-        data,
-        verifier?.salt ?? null,
-        verifier?.hash ?? null,
-        token ? createHash("sha256").update(token).digest() : null,
-      ],
+      team
+        ? "SELECT apply_team_change($1,$2,$3,$4,$5,$6) AS change"
+        : "SELECT apply_access_change($1,$2,$3,$4,$5,$6,$7,$8,$9) AS change",
+      team
+        ? args
+        : [
+            ...args,
+            verifier?.salt ?? null,
+            verifier?.hash ?? null,
+            token ? createHash("sha256").update(token).digest() : null,
+          ],
     );
     if (!row) throw new Problem(503, "UNAVAILABLE");
     if (local && row.change.replayed) {

@@ -17,7 +17,15 @@ export type Account = {
   mappedRoleId: string | null;
   expiresAt: string | null;
 };
+export type Team = {
+  id: string;
+  name: string;
+  version: number;
+  memberIds: string[];
+  grants: Grant[];
+};
 export type Access = {
+  teams: Team[];
   actorId: string;
   permissions: string[];
   roles: Role[];
@@ -48,6 +56,8 @@ export const labels: Record<string, string> = {
   "assessment.cancel": "Cancel assessments",
   "evidence.read": "Read evidence",
   "access.manage": "Manage access",
+  adminCreateTeam: "Created team",
+  adminSetTeam: "Updated team",
   adminCreateRole: "Created role",
   adminSetRole: "Updated role",
   adminCreateUser: "Created user",

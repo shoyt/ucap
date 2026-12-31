@@ -71,6 +71,37 @@ request 409 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.rea
 request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"expectedVersion":2}' "$admin"
 request 200 GET "assets/$asset" '' "$reader_token"
 key=$(uuid)
+team_body=$(printf '{"name":"Billing","memberIds":["%s"],"grants":%s}' "$reader" "${grants/$asset/$second}")
+request 403 POST admin/teams "$team_body" "$reader_token"
+request 403 POST admin/teams "${team_body/$reader/$actor}" "$admin"
+request 403 POST admin/teams "${team_body/$role/$root}" "$admin"
+request 404 POST admin/teams "${team_body/$role/$foreign_role}" "$admin"
+outside=$(sql "INSERT INTO users(organization_id,username,provider,password_profile) VALUES('$other','external','service',null) RETURNING id")
+request 404 POST admin/teams "${team_body/$reader/$outside}" "$admin"
+foreign_asset=$(sql "INSERT INTO assets(id,organization_id,name,fixture,snapshot_digest,authorized_by)
+  SELECT gen_random_uuid(),'$other','Outside',fixture,snapshot_digest,'$outside' FROM assets WHERE id='$asset' RETURNING id")
+request 404 POST admin/teams "${team_body/$second/$foreign_asset}" "$admin"
+foreign_team=$(sql "INSERT INTO teams(id,organization_id,name) VALUES(gen_random_uuid(),'$other','Foreign') RETURNING id")
+request 400 POST admin/teams "${team_body/\"$second\"/null}" "$admin"
+request 200 POST admin/teams "$team_body" "$admin"
+team=$(field id)
+request 200 POST admin/teams "$team_body" "$admin"
+[[ $(field replayed) == True && $(field id) == "$team" ]]
+request 409 POST admin/teams "${team_body/Billing/Other}" "$admin"
+unset key
+request 200 GET "assets/$second" '' "$reader_token"
+request 403 GET admin/access '' "$reader_token"
+key=$(uuid)
+update=$(printf '{"name":"Billing","memberIds":[],"grants":%s,"expectedVersion":1}' "${grants/$asset/$second}")
+request 404 PUT "admin/teams/$foreign_team" "$update" "$admin"
+request 404 PUT "admin/teams/$team" "${update/$role/$foreign_role}" "$admin"
+request 200 GET "assets/$second" '' "$reader_token"
+request 200 PUT "admin/teams/$team" "$update" "$admin"
+key=$(uuid)
+request 409 PUT "admin/teams/$team" "$update" "$admin"
+request 403 GET "assets/$second" '' "$reader_token"
+request 200 GET "assets/$asset" '' "$reader_token"
+echo 'PASS team scope, replay, escalation denial, foreign references, rollback, version conflict and live removal preserving direct access'
 request 200 PUT "admin/users/$reader" '{"disabled":true,"grants":[],"expectedVersion":1}' "$admin"
 request 401 GET session '' "$reader_token"
 request 401 POST session "$login"
@@ -85,6 +116,8 @@ request 403 POST admin/service-accounts "$(printf '{"username":"robot","grants":
 request 200 POST admin/service-accounts "$(printf '{"username":"robot","grants":%s}' "$grants")" "$admin"
 bot=$(field id)
 key=$(uuid)
+service_team=${team_body/Billing/Robots}
+request 403 POST admin/teams "${service_team/$reader/$bot}" "$admin"
 path=admin/service-accounts/$bot
 request 400 POST "$path/credentials" '{"days":31,"expectedVersion":1}' "$admin"
 request 200 POST "$path/credentials" '{"days":2,"expectedVersion":1}' "$admin"
@@ -113,13 +146,13 @@ key=$(uuid)
 request 409 POST "$path/credentials" '{"days":1,"expectedVersion":6}' "$admin"
 unset key
 request 200 GET admin/access '' "$admin"
-[[ $(sql "SELECT count(*) FROM access_changes") == 12 ]]
+[[ $(sql "SELECT count(*) FROM access_changes") == 14 ]]
 logs=$(dc logs api worker)
 audit=$(sql 'SELECT details FROM access_changes')
 for sensitive in "$pw" "$secret" "$first" "$fresh" "$admin"; do
   [[ $logs != *"$sensitive"* && $result != *"$sensitive"* && $audit != *"$sensitive"* ]]
 done
-[[ $result != *"$foreign_role"* ]]
+[[ $result != *"$foreign_role"* && $result != *"$foreign_team"* && $result != *"$foreign_asset"* ]]
 echo 'PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction'
 runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then

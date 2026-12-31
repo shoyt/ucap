@@ -149,7 +149,7 @@ export class Authenticator {
     const result = await this.pool.query(
       `SELECT 1 FROM sessions s
        JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
-       JOIN role_grants g ON (g.organization_id,g.user_id)=(s.organization_id,s.user_id)
+       JOIN effective_grants g ON (g.organization_id,g.user_id)=(s.organization_id,s.user_id)
        JOIN role_permissions p ON p.role_id=g.role_id
        WHERE s.credential_generation=u.credential_generation
          AND s.directory_version IS NOT DISTINCT FROM u.directory_version

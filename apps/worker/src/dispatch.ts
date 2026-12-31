@@ -16,7 +16,7 @@ export async function target(job: Attempt, db: Pick<typeof pool, "query"> = pool
  FROM assessments a JOIN assets s ON s.id=a.asset_id JOIN jobs j ON j.id=a.id AND j.organization_id=a.organization_id
  JOIN users u ON u.id=a.requested_by AND u.organization_id=a.organization_id
  WHERE a.id=$1 AND j.fence=$2 AND j.status='running' AND j.lease_until>clock_timestamp() AND NOT u.disabled AND a.profile=$3
- AND EXISTS (SELECT FROM role_grants g JOIN role_permissions p ON g.role_id=p.role_id WHERE g.user_id=u.id
+ AND EXISTS (SELECT FROM effective_grants g JOIN role_permissions p ON g.role_id=p.role_id WHERE g.user_id=u.id
  AND (u.directory_role IS NULL OR u.directory_role=g.role_id)
  AND g.organization_id=a.organization_id AND (g.asset_id IS NULL OR g.asset_id=s.id) AND p.permission='assessment.start')`,
     [job.jobId, job.fence, profile],
