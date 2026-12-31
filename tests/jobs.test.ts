@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { transaction } from "@ucap/core";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -284,6 +284,87 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
         error_code: "SCOPE_REVOKED",
       });
     });
+
+    it("measures queue admission and recovery under contention", async () => {
+      const latencies: number[] = [];
+      const started = performance.now();
+      const results = await Promise.allSettled(
+        Array.from({ length: 40 }, async () => {
+          const at = performance.now();
+          const id = await submit();
+          latencies.push(performance.now() - at);
+          return id;
+        }),
+      );
+      const admitted = performance.now() - started;
+      expect(latencies).toHaveLength(32);
+      expect(results.filter((r) => r.status === "rejected").map((r) => r.reason.message)).toEqual(
+        Array(8).fill("QUEUE_FULL"),
+      );
+      const [lost, keep] = await Promise.all([take(), take()]);
+      expect(await claim(worker)).toBeNull();
+      await expire(lost.jobId);
+      const recoveryStart = performance.now();
+      await recover(worker);
+      const recoveryMs = performance.now() - recoveryStart;
+      await expect(transaction(worker, (c) => complete(c, lost.jobId, lost.fence))).rejects.toThrow(
+        "LEASE_LOST",
+      );
+      await transaction(worker, (c) => complete(c, keep.jobId, keep.fence));
+      await skipBackoff(lost.jobId);
+      for (let pair = 0; pair < 15; pair++) {
+        const batch = await Promise.all([take(), take()]);
+        await Promise.all(
+          batch.map((j) => transaction(worker, (c) => complete(c, j.jobId, j.fence))),
+        );
+      }
+      const last = await take();
+      await transaction(worker, (c) => complete(c, last.jobId, last.fence));
+      const elapsed = performance.now() - started;
+      expect((await current(lost.jobId)).attempt).toBe(2);
+      expect(
+        (await admin.query("SELECT count(*)::integer AS n FROM jobs WHERE status='completed'"))
+          .rows[0].n,
+      ).toBe(32);
+      const cpuLimit = docker("exec", name, "cat", "/sys/fs/cgroup/cpu.max");
+      const memoryLimit = docker("exec", name, "cat", "/sys/fs/cgroup/memory.max");
+      const limitsVerified = cpuLimit === "100000 100000" && memoryLimit === "536870912";
+      const memory = limitsVerified
+        ? Number(docker("exec", name, "cat", "/sys/fs/cgroup/memory.peak"))
+        : null;
+      if (process.env.UCAP_QUEUE_METRICS === "1") {
+        expect(limitsVerified).toBe(true);
+        expect(memory).toBeGreaterThan(0);
+      }
+      latencies.sort((a, b) => a - b);
+      const stats = {
+        profile: "queue-v1",
+        node: process.version,
+        postgres: (await admin.query("SHOW server_version")).rows[0].server_version,
+        arch: process.arch,
+        platform: process.platform,
+        cpuLimit,
+        memoryLimit,
+        limitsVerified,
+        peakContainerBytes: memory,
+        poolSize: 8,
+        parallelClaims: 2,
+        submitted: 40,
+        accepted: latencies.length,
+        quotaDenied: 8,
+        completed: 32,
+        admissionMs: admitted,
+        p50Ms: latencies[15],
+        p95Ms: latencies[30],
+        recoveryMs,
+        elapsedMs: elapsed,
+        completedPerSecond: 32000 / elapsed,
+        scope: "Queue transactions only. Forced lease expiry and backoff advancement.",
+      };
+      console.log("QUEUE_BENCHMARK", JSON.stringify(stats));
+      if (process.env.UCAP_QUEUE_METRICS === "1")
+        writeFileSync("results/queue.json", `${JSON.stringify(stats, null, 2)}\n`, { flag: "wx" });
+    }, 30000);
 
     it("enforces quotas under contention and rejects direct state mutation by service roles", async () => {
       const ids = Array.from({ length: 36 }, () => randomUUID());

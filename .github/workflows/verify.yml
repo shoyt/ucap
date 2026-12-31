@@ -21,7 +21,7 @@ jobs:
           npm run check
           npm audit
           npm run build
-          UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=results/vitest.json
+          UCAP_QUEUE_METRICS=1 UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=results/vitest.json
           python3 -I -B tests/isolation.py
       - name: Configure rootless Docker on this disposable Linux runner
         run: |

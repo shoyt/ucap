@@ -121,9 +121,9 @@ Update each row after execution. Replace `Not run` with the actual result and li
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
-| 1d-01 | Rerun all gates, interfaces, migrations and a fresh installation through assessment. Verify schedules, scoped triggers and repeatable drift detection. | Not run |
-| 1d-02 | Measure throughput, latency, resource use, queue pressure, expired leases and recovery under load and failure. Record host, limits, first bottleneck and defects. | Not run |
-| 1d-03 | Restore PostgreSQL, encrypted objects, manifests and historical key access in a separate deployment. Verify history and integrity. | Not run |
+| 1d-01 | Rerun all gates, interfaces, migrations and a fresh installation through assessment. Verify schedules, scoped triggers and repeatable drift detection. | [Scoped schedule and expiry checks](docs/reassessment.md) added. Verify against hosted API. |
+| 1d-02 | Measure throughput, latency, resource use, queue pressure, expired leases and recovery under load and failure. Record host, limits, first bottleneck and defects. | Local quota and forced recovery checks passed. Verify measurements under enforced container limits. |
+| 1d-03 | Restore PostgreSQL, encrypted objects, manifests and historical key access in a separate deployment. Verify history and integrity. | [Synthetic restore](docs/security/restore.md) passed through 1c. Repeat with subsequent revisions. |
 | 1d-04 | Execute security, dependency, secrets, static, container, mutation, system and browser checks. Retain SBOM, provenance, signing results and exceptions. | Not run |
 | 1d-05 | Verify production isolation, authorized scope and supported controls. Confirm unsupported arbitrary execution remains disabled. | Not run |
 | 1d-06 | Reproduce UCAP self-assessment with an independent harness. Retain manifest, findings, evidence, gaps and human review needs. | Not run |

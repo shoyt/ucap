@@ -4,6 +4,8 @@ UCAP independently inspects approved work product snapshots and links each narro
 
 [Work plan and gate matrix](TODO.md) · [Architecture](docs/architecture.md) · [Threat model](docs/security/threat-model.md) · [HTTP contract](contracts/openapi.json) · [Verification record](docs/assurance/1a/README.md)
 
+[Scheduled reassessment and scoped expiry events](docs/reassessment.md)
+
 [Milestone 1c · Synthetic AI configuration checks and review](docs/assurance/1c/README.md)
 
 [JavaScript SDK quickstart](sdk/javascript/README.md) · [Asset registry](docs/security/access.md#asset-registry) · [Restore rehearsal](docs/security/restore.md)

@@ -3,6 +3,32 @@
 ai_drift() {
   local key result renewed expired
   [[ $COMPOSE_PROJECT_NAME =~ ^ucap-ci-[0-9a-f-]{36}$ ]]
+  local role bot bearer port pin
+  port=${base#http://127.0.0.1:}
+  port=${port%/v1}
+  pin=$(sql "SELECT snapshot_digest FROM assets WHERE id='$aiGoodAsset'")
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST admin/roles '{"name":"Scheduled AI checks","permissions":["asset.read","assessment.read","evidence.read","assessment.start"]}' "$token"
+  role=$(field id)
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST admin/service-accounts "$(printf '{"username":"ai-scheduler","grants":[{"roleId":"%s","assetId":"%s"}]}' "$role" "$aiGoodAsset")" "$token"
+  bot=$(field id)
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST "admin/service-accounts/$bot/credentials" '{"days":1,"expectedVersion":1}' "$token"
+  bearer=$(field token)
+  unset key
+  tick() {
+    UCAP_PORT="$port" python3 -I -B scripts/reassess.py "$@" <<<"$bearer"
+  }
+  result=$(tick "$aiGoodAsset" "$pin" --expired "$aiGood")
+  [[ $(field action) == skipped ]]
+  if tick "$aiAsset" "$pin" --every-hours 24 2>/dev/null; then echo 'FAIL crossed asset scope'; exit 1; fi
+  result=$(tick "$aiGoodAsset" "$pin" --every-hours 24)
+  local scheduled
+  scheduled=$(field assessmentId)
+  bash scripts/assess.sh
+  request 200 GET "assessments/$scheduled" '' "$token"
+  [[ $(field status) == completed ]]
   sql "UPDATE reports SET collected_at=now()-interval '2 days' WHERE assessment_id='$aiGood'"
   request 200 GET "assessments/$aiGood" '' "$token"
   expired=$result
@@ -11,10 +37,9 @@ ai_drift() {
 r=json.load(sys.stdin)["report"]
 assert r["gate"]=="blocked" and len(r["findings"])==3
 assert all(f["state"]=="stale" for f in r["findings"])' <<<"$expired"
-  key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST "assets/$aiGoodAsset/assessments" '' "$token"
-  renewed=$(field id)
-  unset key
+  result=$(tick "$aiGoodAsset" "$pin" --expired "$aiGood")
+  renewed=$(field assessmentId)
+  [[ $renewed != "$scheduled" && $(tick "$aiGoodAsset" "$pin" --expired "$aiGood") == "$result" ]]
   bash scripts/assess.sh
   request 200 GET "assessments/$renewed" '' "$token"
   local fresh=$result
@@ -46,5 +71,11 @@ for row, expected in zip(trace.values(),["verified","stale","verified","failed"]
     assert row["gate"] == ("pass" if expected=="verified" else "blocked")
 (folder/"ai-drift.json").write_text(json.dumps(trace,indent=2)+"\n")
 PY
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST "admin/service-accounts/$bot/revocations" '{"expectedVersion":2}' "$token"
+  unset key
+  if tick "$aiGoodAsset" "$pin" --every-hours 24 2>/dev/null; then echo 'FAIL revoked scheduler'; exit 1; fi
+  unset -f tick
+  echo 'PASS timer, fresh skip, expiry replay, cross-asset denial and credential revocation'
   echo 'PASS AI expiry triggered reassessment, preserved evidence and distinguished the changed configuration'
 }
