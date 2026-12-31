@@ -232,6 +232,30 @@ request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 governance_after_browser
 source tests/rotation.sh
 rotation_cases "$token"
+# Reassess the expired asset under its original authorization. Keep the old sign-off historical.
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST "assets/$goodAsset/assessments" '' "$token"
+refreshed=$(field id)
+unset key
+bash scripts/assess.sh
+request 200 GET "assessments/$refreshed" '' "$token"
+fresh=$result
+request 200 GET "assessments/$good" '' "$token"
+python3 -I -B - "$result" "$fresh" "$goodEvidence" "$UCAP_RESULTS" <<'PY'
+import json, pathlib, sys
+old, new = map(json.loads, sys.argv[1:3])
+assert old["assetId"] == new["assetId"] and old["assessmentId"] != new["assessmentId"]
+prior, current = old["report"], new["report"]
+assert prior["evidenceId"] == sys.argv[3] != current["evidenceId"]
+assert prior["manifest"]["snapshotDigest"] == current["manifest"]["snapshotDigest"]
+assert prior["gate"] == "blocked" and all(f["state"] == "stale" for f in prior["findings"])
+assert current["gate"] == "pass" and all(f["state"] == "verified" for f in current["findings"])
+trace = {"trigger": "expiry", "previous": old, "reassessment": new}
+(pathlib.Path(sys.argv[4]) / "reassessment.json").write_text(json.dumps(trace, indent=2)+"\n")
+PY
+request 200 GET "assessments/$good/approval" '' "$token"
+[[ $result == "$record" ]]
+echo 'PASS expiry reassessment retained historical evidence and approval'
 object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
 dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
 request 409 GET "evidence/$goodEvidence" '' "$token"

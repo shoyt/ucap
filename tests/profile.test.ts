@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import {
   calculate,
   type Decision,
   type Evaluation,
   evaluate,
+  evaluateSnapshot,
   type Rule,
   snapshot,
   validateResult,
@@ -136,4 +138,18 @@ it("never rounds partial assurance to a perfect score", () => {
     score: 9.9,
     gate: "blocked",
   });
+});
+
+it("blocks historical UCAP snapshots on revision drift even before expiry", () => {
+  const captured = JSON.parse(readFileSync("docs/assurance/1b/ldap-ucap.json", "utf8"));
+  const { manifest, result } = captured.evidence;
+  const original = structuredClone(captured);
+  expect(captured.assessment.report.gate).toBe("pass");
+  expect(manifest.snapshotDigest).not.toBe(snapshot("ucap"));
+  for (const prior of [manifest, { fixture: "removed" }]) {
+    const view = evaluateSnapshot([a, b], result, false, prior);
+    expect(view.gate).toBe("blocked");
+    expect(view.findings.map((row) => row.state)).toEqual(["stale", "stale"]);
+  }
+  expect(captured).toEqual(original);
 });

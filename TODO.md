@@ -115,7 +115,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1c-03 | Verify scoped OWASP, NIST and MCP profiles and NICE responsibility mappings. Detect deliberate agent, skill and MCP configuration defects with traceable static observations. | Blocked pending approval of additional synthetic checks under ADR-001. |
 | 1c-04 | Apply a bounded rubric to a real, expressly approved target. Record observations and limits. Mark blocked if unavailable, even if the harness passes. | Blocked. No real target approved. |
 | 1c-05 | Test hostile instructions and model outputs against tool permissions, budgets, validation and redaction. Trace findings to models, evidence and uncertainty. | Partial. Trusted test adapter only. No real model or model findings. |
-| 1c-06 | Display actual AI findings and provenance. Trigger reassessment by revision change and evidence expiry. Show drift while preserving history. | Not run |
+| 1c-06 | Display actual AI findings and provenance. Trigger reassessment by revision change and evidence expiry. Show drift while preserving history. | Partial. [Snapshot drift and explicit reassessment](docs/assurance/1c/README.md). No AI results or automated scheduler. |
 
 ### 1d · Production assurance and release readiness — on hold
 

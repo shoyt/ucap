@@ -142,3 +142,14 @@ export function evaluate(scope: Rule[], result: Evaluation, stale: boolean) {
   });
   return { ...calculate(scope, findings), findings };
 }
+
+// Recompute applicability on read. Historical observations stay intact.
+export function evaluateSnapshot(
+  scope: Rule[],
+  result: Evaluation,
+  expired: boolean,
+  manifest: { fixture: string; snapshotDigest: string },
+) {
+  const current = snapshot(manifest.fixture);
+  return evaluate(scope, result, expired || !current || current !== manifest.snapshotDigest);
+}

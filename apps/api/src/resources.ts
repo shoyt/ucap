@@ -3,7 +3,7 @@ import {
   cancel,
   type createPool,
   enqueue,
-  evaluate,
+  evaluateSnapshot,
   profile,
   rules,
   snapshot,
@@ -289,7 +289,7 @@ export class Resources {
     }
     await this.identity.require(actor, "evidence.read", assetId);
     if (!evidenceId) throw new Problem(409, "EVIDENCE_UNAVAILABLE");
-    let evaluation: ReturnType<typeof evaluate>;
+    let evaluation: ReturnType<typeof evaluateSnapshot>;
     try {
       const bytes = await this.evidence.read(
         { organizationId, assetId, actorId: userId, correlationId },
@@ -305,7 +305,7 @@ export class Resources {
         throw Error("WRONG_CONTEXT");
       if (byEvidence) return { evidenceId, manifest, result };
       const policy = await rules(this.pool);
-      evaluation = evaluate(policy, result, stale);
+      evaluation = evaluateSnapshot(policy, result, stale, manifest);
       if (!approving && !governance)
         return { ...summary, report: { evidenceId, manifest, ...evaluation } };
     } catch {
