@@ -1,0 +1,3 @@
+Evaluator sha256:28527a27db977002a05ab6a066b572ebe083f2a8104d6914d2fd7cf721ba4251
+v26.15.1 isolation checks passed
+PASS deadline exit=137 elapsed=1.42s, container removed

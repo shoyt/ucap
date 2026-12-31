@@ -57,6 +57,12 @@
           "password"
         ],
         "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["local"],
+            "default": "local",
+            "description": "Omission selects local for v1 compatibility. Unsupported providers are rejected before credential verification."
+          },
           "username": {
             "type": "string",
             "minLength": 3,

@@ -24,6 +24,8 @@ python3 -I -B scripts/ucap.py bootstrap
 
 ## Demonstrate an assessment
 
+When upgrading from 1a, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account.
+
 Submit the contradictory fixture. This records explicit read-only authorization for its exact snapshot. The CLI returns a request ID and an assessment ID. Supply the same request ID with `--request-id` to safely retry the same submission.
 
 ```bash
@@ -43,7 +45,7 @@ All normal client calls use the [OpenAPI 3.1 contract](contracts/openapi.json). 
 | Operation | Behavior |
 | --- | --- |
 | GET /v1/health and /v1/ready | Process liveness and service readiness |
-| POST /v1/session | Exchange local username and password for a 15-minute opaque token |
+| POST /v1/session | Send `provider: "local"`, username and password for a 15-minute opaque token. Existing v1 clients may omit provider. Other providers return 400. |
 | GET or DELETE /v1/session | Inspect or revoke the current session |
 | POST /v1/assets | Register a name, allowed fixture and explicit authorizeReadOnly flag |
 | GET /v1/assets/{assetId} | Inspect authorized name and pinned snapshot digest |

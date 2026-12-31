@@ -87,6 +87,18 @@ describe("authentication boundaries", () => {
     expect(query.mock.calls[0]?.[1]).toEqual([createHash("sha256").update(token).digest()]);
   });
 
+  it("rejects other providers before touching local accounts or throttle buckets", async () => {
+    const query = vi.fn<Query>();
+    const auth = new Authenticator({ query } as unknown as Pool);
+    for (const provider of ["ldap", "LOCAL", "", "unknown"]) {
+      await expect(auth.login("admin", secret(), provider)).rejects.toMatchObject({
+        statusCode: 400,
+        code: "INVALID_REQUEST",
+      });
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("honors the database throttle before user lookup and uses the same key across username casing", async () => {
     const query = vi.fn<Query>().mockResolvedValue({ rows: [], rowCount: 0 });
     const auth = new Authenticator({ query } as unknown as Pool);

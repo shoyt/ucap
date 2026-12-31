@@ -1,12 +1,14 @@
 # UCAP work plan
 
-**Milestone 1a · Core independent assurance — verified for the approved static scope**
+**Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** [Run the local demonstration](README.md) or begin 1b with a fresh 1a regression. No 1b feature work has started.
+**Next action ·** Implement isolated LDAP authentication and group mapping. Test same-name failed binds, directory outage and local administrator recovery.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.
+
+**GitHub checkpoints** · The owner authorized committing and pushing each significant, verified step to the private shoyt/ucap main branch. Check the staged changes and remote history first. Record unresolved criteria and verify the remote commit after each push.
 
 ## 1a work queue
 
@@ -92,12 +94,12 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1a-11 | Register, start, poll and retrieve findings via the authorized public API or CLI on PostgreSQL. Retain CI and independent assessment artifacts. | [Passed locally](docs/assurance/1a/system.txt) · CLI and API with PostgreSQL, [self-check](docs/assurance/1a/ucap.json). Hosted workflow unrun |
 | 1a-12 | Compare ADR-001 with actual host enforcement. Verify arbitrary execution stays disabled and disclose any synthetic-only restriction. | [Passed for approved scope](docs/decisions/001-isolation.md) · no target execution, no authorization beyond six snapshots |
 
-### 1b · Enterprise experience and integration — next
+### 1b · Enterprise experience and integration — in progress
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
-| 1b-01 | Rerun all 1a checks for their defined scope. | Not run |
-| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | Not run |
+| 1b-01 | Rerun all 1a checks for their defined scope. | [Passed locally at entry](docs/assurance/1b/README.md) · repeat before closing 1b |
+| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · explicit local and unsupported providers tested. Directory and recovery open. |
 | 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | Not run |
 | 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | Not run |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | Not run |
@@ -143,3 +145,5 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Windows 11 Pro 26H2, 12 logical processors, 31.8 GiB RAM and about 426 GiB free. WSL 3.0.5.0 installed with default distro version 2. Restart confirmed. Ubuntu 24.04.5 LTS is registered on WSL 2. | Rootless Docker 29.10.2, Compose 5.8.1 and PostgreSQL 18.7 passed [environment verification](docs/development.md). No io.weight support. Assessment isolation and disk quotas remain unverified. |
 | 2026-12-31 | Reviewed local CCS architecture with authorization. Retained short database claims, lease fencing and independently versioned keys. Owner approved ADR-001 for two checks on controlled fixtures and the three-file UCAP snapshot. | Keep host execution and unrestricted inputs disabled. Use the [verification report](docs/assurance/1a/README.md) for commands, actual results and limitations. |
 | 2026-12-31 | Implementation revision `f90ff2a` passed local verification. [Six snapshot records](docs/assurance/1a/README.md) and machine-readable test artifacts retained. Local administrator provisioning remains unused. | No push, hosted CI, external audit or production approval. Before 1b rerun 1a, then address the isolated directory, key administration and enterprise surface. |
+| 2026-12-31 | Reverified 1a on 4e2693f and added the ADR-001 runtime probe to the pipeline. | [1b entry evidence](docs/assurance/1b/README.md). Keep the six approved pins and synthetic scope. |
+| 2026-12-31 | CLI selects local explicitly. Omitted provider remains local for existing v1 clients. Unsupported selections fail before local lookup. | [System results](docs/assurance/1b/local-system.txt). Keep 1b-02 open for real directory tests and recovery. |

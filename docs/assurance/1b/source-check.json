@@ -1,0 +1,16 @@
+[
+    {
+        "Source":  "https://csrc.nist.gov/files/pubs/sp/800/218/final/docs/nist.sp.800-218.ssdf-table.xlsx",
+        "Digest":  "f5729c4c6c792cbf6cfbea74eee7cc84c579b2109006fe3cbfa8934eb460bd55",
+        "Version":  "1.1",
+        "Task":  "PW.4.4",
+        "CheckedAt":  "\/Date(1798738175136)\/"
+    },
+    {
+        "Source":  "https://csrc.nist.gov/files/pubs/sp/800/218/final/docs/nist.sp.800-218.ssdf-table.xlsx",
+        "Digest":  "f5729c4c6c792cbf6cfbea74eee7cc84c579b2109006fe3cbfa8934eb460bd55",
+        "Version":  "1.1",
+        "Task":  "PW.9.2",
+        "CheckedAt":  "\/Date(1798738175148)\/"
+    }
+]

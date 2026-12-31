@@ -50,7 +50,13 @@ RETURNING attempts`;
 export class Authenticator {
   constructor(private readonly pool: Pool) {}
 
-  async login(username: string, password: string): Promise<{ token: string; expiresAt: string }> {
+  async login(
+    username: string,
+    password: string,
+    provider = "local",
+  ): Promise<{ token: string; expiresAt: string }> {
+    // Never try a local verifier for an explicitly different provider.
+    if (provider !== "local") throw new IdentityError(400, "INVALID_REQUEST");
     const name = normalizeLogin(username);
     if (!boundedSecret(password)) throw new IdentityError(400, "INVALID_REQUEST");
     if (inFlight >= 2) throw throttled();

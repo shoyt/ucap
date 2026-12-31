@@ -57,6 +57,9 @@ def main():
             cwd=ROOT, input=json.dumps(credentials).encode(), check=False
         ).returncode
 
+    if not isinstance(credentials, dict) or credentials.get("provider", "local") != "local":
+        raise SystemExit("Only local sign-in is supported.")
+    credentials["provider"] = "local"
     token = api("POST", "session", body=credentials)["token"]
     try:
         if args.command == "submit":

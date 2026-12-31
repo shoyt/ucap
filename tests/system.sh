@@ -36,8 +36,15 @@ field(){ python3 -c 'import json,sys;print(json.load(sys.stdin)[sys.argv[1]])' "
 request 200 GET ready
 request 401 GET session
 request 400 POST session '{}'
+# Valid local credentials must never succeed under another provider.
+for provider in ldap unknown LOCAL; do
+  request 400 POST session "$(printf '{"provider":"%s",%s' "$provider" "${credentials#\{}")"
+done
+[[ $(sql "SELECT count(*) FROM sessions") == 0 ]]
+[[ $(sql "SELECT count(*) FROM login_windows") == 0 ]]
+echo 'PASS unsupported providers rejected before local login'
 request 401 POST session '{"username":"fixture-admin","password":"bad-credentials"}'
-request 200 POST session "$credentials"
+request 200 POST session "$(printf '{"provider":"local",%s' "${credentials#\{}")"
 token=$(field token)
 request 200 GET session '' "$token"
 [[ $(field userId) == "$before" ]]

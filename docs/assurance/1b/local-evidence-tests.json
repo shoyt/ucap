@@ -1,0 +1,281 @@
+{
+  "numTotalTestSuites": 3,
+  "numPassedTestSuites": 3,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 18,
+  "numPassedTests": 18,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1798738389349,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "publishes, recovers and rewraps evidence on real PostgreSQL",
+          "status": "passed",
+          "title": "publishes, recovers and rewraps evidence on real PostgreSQL",
+          "duration": 273.10434000000004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798738389552,
+      "endTime": 1798738389825.1042,
+      "status": "passed",
+      "message": "",
+      "name": "tests/evidence-pg.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 uses fresh DEKs and nonces even for identical input",
+          "status": "passed",
+          "title": "uses fresh DEKs and nonces even for identical input",
+          "duration": 4.756653,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned organizationId",
+          "status": "passed",
+          "title": "rejects reassigned organizationId",
+          "duration": 1.2488890000000197,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned assetId",
+          "status": "passed",
+          "title": "rejects reassigned assetId",
+          "duration": 0.5136899999999969,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned assessmentId",
+          "status": "passed",
+          "title": "rejects reassigned assessmentId",
+          "duration": 0.5049929999999847,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned evidenceId",
+          "status": "passed",
+          "title": "rejects reassigned evidenceId",
+          "duration": 0.390640999999988,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned objectId",
+          "status": "passed",
+          "title": "rejects reassigned objectId",
+          "duration": 0.44661699999997495,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned snapshotDigest",
+          "status": "passed",
+          "title": "rejects reassigned snapshotDigest",
+          "duration": 0.4357219999999984,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned purpose",
+          "status": "passed",
+          "title": "rejects reassigned purpose",
+          "duration": 0.3936390000000074,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects wrong keys and changed ciphertext, even with recomputed digest",
+          "status": "passed",
+          "title": "rejects wrong keys and changed ciphertext, even with recomputed digest",
+          "duration": 1.0120859999999823,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 0",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 0",
+          "duration": 0.6438359999999932,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 1",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 1",
+          "duration": 0.4619109999999864,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 2",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 2",
+          "duration": 0.44981500000000096,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 3",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 3",
+          "duration": 0.3508559999999932,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 4",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 4",
+          "duration": 0.25059699999999907,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 5",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 5",
+          "duration": 0.3033749999999884,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rewraps while preserving content identity, authenticated content and ciphertext",
+          "status": "passed",
+          "title": "rewraps while preserving content identity, authenticated content and ciphertext",
+          "duration": 0.9856959999999901,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects unbounded context strings",
+          "status": "passed",
+          "title": "rejects unbounded context strings",
+          "duration": 0.3897399999999891,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798738389511,
+      "endTime": 1798738389525.3896,
+      "status": "passed",
+      "message": "",
+      "name": "tests/evidence.test.ts"
+    }
+  ]
+}

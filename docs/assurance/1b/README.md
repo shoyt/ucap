@@ -1,0 +1,33 @@
+# 1b entry verification · 2026-12-31
+
+1b-01 passed locally on the approved 1a scope. Base revision 4e2693ff2b9b344d806b4bc2de6b26a5c537ca02. The six snapshot pins and two procedures remain unchanged. [Original limits and commands](../1a/README.md) still apply. No hosted run, production clearance, directory integration or expansion of target authorization.
+
+Windows PowerShell with system Node 26.15.1, npm 11.21.3, Vitest 5.1.2 and Biome 2.6.12. Ubuntu-24.04 on WSL 2 kernel 6.18.58.1, Python 3.12.3, rootless Docker 29.10.2, Compose 5.8.1 and PostgreSQL 18.7.
+
+~~~powershell
+$env:Path = "$env:ProgramFiles\nodejs;$env:Path"
+$env:UCAP_JOB_DB_TEST = '1'
+npm.cmd run check
+npm.cmd test -- --reporter=default --reporter=json --outputFile.json=.local/handoff-vitest.json
+npm.cmd audit
+wsl.exe -d Ubuntu-24.04 --exec env UCAP_RESULTS=.local/handoff bash scripts/check-system.sh
+wsl.exe -d Ubuntu-24.04 --exec python3 -I -B tests/isolation_runtime.py
+~~~
+
+Used the installed Windows dependencies. The Linux evidence suite installed from the lockfile in a fresh volume. Biome and TypeScript passed and npm audit reported zero vulnerabilities. The [source check](../../../scripts/verify-ssdf.ps1) ran inline with the migration resolved from the checkout root under Restricted execution policy. Both [NIST tasks and digest](source-check.json) matched.
+
+- 1a-01, 02, 11 passed. Fresh migrations and replay preserved the account. API and CLI exercised scoped access, denial, session expiry and revocation, rate limiting and assessment retrieval.
+- 1a-03, 12 passed. Ten launcher checks and six offline evaluations passed. The new [live probe](../../../tests/isolation_runtime.py) ran separately after the baseline on the same image. It verified ADR-001 restrictions with synthetic input and observed exit 137 and container removal in 1.37 seconds. The pipeline now runs it on every invocation.
+- 1a-04, 05, 06, 10 passed. Both good and UCAP passed. Bad and contradictory had identical failed observations. Incomplete, unsupported and aged evidence blocked release. [Windows results](vitest.json) include scoring, justified exclusions, accepted risk and missing mandatory evidence.
+- 1a-07, 08 passed. All 18 Linux evidence cases passed including the PostgreSQL test skipped on Windows. The system rejected corrupted bytes and quarantined the object.
+- 1a-09 passed. The Windows run passed 42 cases including real PostgreSQL worker races, retries, cancellation and stale lease checks. Seventeen evidence tests overlap the Linux run.
+
+Baseline system artifacts are in .local/handoff/ (system.txt, launcher.txt, isolation.ndjson, evidence-tests.json and six fixture JSON reports). Windows paths are normalized in the retained results.
+
+## 1b-02 · Explicit local provider · partial
+
+On 2026-12-31 the same host ran the commands above with .local/1b-local/vitest.json and UCAP_RESULTS=.local/1b-local. The pipeline now includes the runtime check. Source is the entry revision plus the [listed implementation and test files](local.sha256), identified by SHA-256. Retained local-* artifacts come from this second run.
+
+[43 Windows tests passed](local-vitest.json), with the Linux-only PostgreSQL case covered by the [18 Linux tests](local-evidence-tests.json). TypeScript and Biome passed. The [runtime probe](local-runtime.txt), [10 launcher tests](local-launcher.txt), [six evaluations](local-isolation.ndjson) and [API and CLI system tests](local-system.txt) passed. Compare the [negative](local-bad.json) and [contradictory](local-contradictory.json) reports. The [UCAP report](local-ucap.json) covers only the approved static configuration.
+
+The CLI requests local login explicitly. Omission still means local for existing v1 clients. With valid local credentials, ldap, unknown and LOCAL each returned HTTP 400 and left sessions and login_windows empty. This proves unsupported providers are rejected. Real directory authentication, same-name failed binds, group mapping, directory outage and administrator recovery remain untested.

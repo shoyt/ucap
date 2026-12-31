@@ -112,8 +112,8 @@ class HttpApi {
         if (!r.rowCount) throw new Problem(503, "NOT_READY");
       }
       if (operation === "login") {
-        const input = body as { username: string; password: string };
-        result = await identity.login(input.username, input.password);
+        const input = body as { username: string; password: string; provider?: string };
+        result = await identity.login(input.username, input.password, input.provider);
       } else if (!route.public) {
         const actor = await identity.authenticate(req.headers.authorization);
         if (operation === "logout") await identity.revoke(actor);
