@@ -8,7 +8,17 @@ export function snapshot(fixture: string): string | undefined {
   return typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest) ? digest : undefined;
 }
 export const procedures = ["container-user", "lock-consistency"] as const;
-type Procedure = (typeof procedures)[number];
+export const aiProfile = "ai-static@1.0.0";
+export function profileFor(fixture: string) {
+  return fixture === "ai-good" || fixture === "ai-bad" ? aiProfile : profile;
+}
+const aiProcedures = ["agent-tools", "skill-permissions", "mcp-transport"] as const;
+type Procedure = (typeof procedures)[number] | (typeof aiProcedures)[number];
+function requiredProcedures(selected: string): readonly Procedure[] {
+  if (selected === profile) return procedures;
+  if (selected === aiProfile) return aiProcedures;
+  throw Error("INVALID_PROFILE");
+}
 type Outcome = "verified" | "failed" | "unsupported" | "insufficient";
 export type Observation = { procedure: Procedure; outcome: Outcome; detail: string };
 export type Evaluation = { version: 1; observations: Observation[] };
@@ -21,16 +31,20 @@ function record(input: unknown, keys: string[]): input is Record<string, unknown
     keys.every((k) => Object.hasOwn(input, k))
   );
 }
-export function validateResult(value: unknown): asserts value is Evaluation {
+export function validateResult(
+  value: unknown,
+  selected: string = profile,
+): asserts value is Evaluation {
+  const required = requiredProcedures(selected);
   const invalid = new Error("INVALID_RESULT");
   if (
     !record(value, ["version", "observations"]) ||
     value.version !== 1 ||
     !Array.isArray(value.observations) ||
-    value.observations.length !== procedures.length
+    value.observations.length !== required.length
   )
     throw invalid;
-  const remaining = new Set<string>(procedures);
+  const remaining = new Set<string>(required);
   for (const item of value.observations) {
     if (
       !record(item, ["procedure", "outcome", "detail"]) ||
@@ -55,13 +69,13 @@ export type Rule = {
   relatedTask: string;
   limitation: string;
 };
-export async function rules(pool: Pool) {
+export async function rules(pool: Pool, selected: string = profile) {
   return (
     await pool.query<Rule>(
       `SELECT procedure_id AS procedure,control_id AS "controlId",weight,mandatory,critical,requirement,
  framework_id||'@'||version||':'||original_id AS "relatedTask",limitation
  FROM profile_rules WHERE profile=$1 ORDER BY control_id`,
-      [profile],
+      [selected],
     )
   ).rows;
 }
@@ -128,11 +142,17 @@ export function calculate(
     blockers,
   };
 }
-export function evaluate(scope: Rule[], result: Evaluation, stale: boolean) {
-  validateResult(result);
+export function evaluate(
+  scope: Rule[],
+  result: Evaluation,
+  stale: boolean,
+  selected: string = profile,
+) {
+  const required = requiredProcedures(selected);
+  validateResult(result, selected);
   if (
-    scope.length !== procedures.length ||
-    procedures.some((p) => !scope.some((r) => r.procedure === p))
+    scope.length !== required.length ||
+    required.some((p) => !scope.some((r) => r.procedure === p))
   )
     throw Error("INVALID_PROFILE");
   const findings = scope.map((rule) => {
@@ -151,5 +171,10 @@ export function evaluateSnapshot(
   manifest: { fixture: string; snapshotDigest: string },
 ) {
   const current = snapshot(manifest.fixture);
-  return evaluate(scope, result, expired || !current || current !== manifest.snapshotDigest);
+  return evaluate(
+    scope,
+    result,
+    expired || !current || current !== manifest.snapshotDigest,
+    profileFor(manifest.fixture),
+  );
 }

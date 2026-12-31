@@ -31,7 +31,7 @@ try {
     await page.getByRole("heading", { name, exact: true }).waitFor();
   };
   await choose("bad");
-  assert.equal(await list.getByRole("button").count(), 3);
+  assert.equal(await list.getByRole("button").count(), 4);
   await page.getByText("Gate blocked").waitFor();
   assert.equal(await sign.count(), 0);
   const critical = page.getByRole("region", { name: "Decisions for LOCAL-01" });
@@ -64,6 +64,26 @@ try {
   console.log(
     "PASS browser critical restriction, risk acceptance, independent closure, decision history and narrow layout",
   );
+  await choose("ai-bad");
+  await page
+    .getByRole("region", { name: "AI assurance" })
+    .getByText(/Behavior unassessed/)
+    .waitFor();
+  await page.getByText("Gate blocked").waitFor();
+  assert.equal(await sign.count(), 0);
+  for (const id of ["AI-01", "AI-02", "AI-03"]) await page.getByText(`Observation · ${id}`).click();
+  for (const text of [
+    "agent.json /tools",
+    "skill.json /permissions",
+    "mcp.json /bind all interfaces",
+  ])
+    await page.getByText(text).waitFor();
+  await page.screenshot({ path: `${out}/ai-static.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: `${out}/ai-static-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  console.log("PASS static AI controls, evidence provenance and blocked gate on both layouts");
   await choose("good");
   await page.getByText(/Signed off · QA-123/).waitFor();
   await page.getByText("Gate blocked").waitFor();

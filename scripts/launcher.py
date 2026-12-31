@@ -23,6 +23,9 @@ IMAGE = 'ucap-evaluator:1a'
 PROCEDURES = {'container-user', 'lock-consistency'}
 OUTCOMES = {'verified', 'failed', 'insufficient', 'unsupported'}
 INPUTS = ('Dockerfile', 'package-lock.json', 'package.json')
+AI_FIXTURES = ('ai-good', 'ai-bad')
+AI_FILES = ('agent.json', 'skill.json', 'mcp.json')
+AI_PROCEDURES = {'agent-tools', 'skill-permissions', 'mcp-transport'}
 LIMIT = 1024 * 1024
 DEADLINE = 120
 HEARTBEAT = 10
@@ -51,13 +54,13 @@ def fields(value, *expected):
     require(type(value) is dict and set(value) == set(expected))
 
 
-def validate(raw):
+def validate(raw, fixture_name=None):
     message = decode(raw)
     fields(message, 'version', 'observations')
     require(type(message['version']) is int and message['version'] == 1)
     observations = message['observations']
-    require(type(observations) is list and len(observations) == 2)
-    remaining = PROCEDURES.copy()
+    remaining = (AI_PROCEDURES if fixture_name in AI_FIXTURES else PROCEDURES).copy()
+    require(type(observations) is list and len(observations) == len(remaining))
     for observation in observations:
         fields(observation, 'procedure', 'outcome', 'detail')
         require(observation['procedure'] in remaining)
@@ -86,7 +89,7 @@ def opened(path, flags, parent=None):
 
 def read_file(parent, name):
     # No scripts, decoders, archive readers or links. Read at most the configured cap.
-    require(name in (*INPUTS, 'attestation.json'))
+    require(name in (*INPUTS, *AI_FILES, 'attestation.json'))
     before = os.stat(name, dir_fd=parent, follow_symlinks=False)
     require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size <= LIMIT)
     with opened(name, os.O_RDONLY | os.O_NONBLOCK, parent) as fd:
@@ -105,9 +108,11 @@ def read_file(parent, name):
 
 
 def fixture(name, root=ROOT):
-    require(name in ('good', 'bad', 'incomplete', 'unsupported', 'contradictory', 'ucap'))
+    require(name in (*AI_FIXTURES, 'good', 'bad', 'incomplete', 'unsupported', 'contradictory', 'ucap'))
     directories = () if name == 'ucap' else ('tests', 'fixtures', name)
     names = ('package.json',) if name == 'incomplete' else INPUTS
+    if name in AI_FIXTURES:
+        names = AI_FILES
     if name == 'contradictory':
         names += ('attestation.json',)
 
@@ -285,7 +290,7 @@ def evaluate(image, job, directory, heartbeat):
     attempt.mkdir(mode=0o700)
     try:
         prepare(job, attempt / 'input')
-        return validate(bounded_capture(options(attempt.name, attempt / 'input', image), heartbeat))
+        return validate(bounded_capture(options(attempt.name, attempt / 'input', image), heartbeat), job['fixture'])
     finally:
         cleanup(attempt)
 

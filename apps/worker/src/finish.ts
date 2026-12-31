@@ -1,4 +1,4 @@
-import { complete, evaluate, fail, profile, rules, transaction, validateResult } from "@ucap/core";
+import { complete, evaluate, fail, rules, transaction, validateResult } from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
 import { pool, readAttempt, target } from "./dispatch.js";
 
@@ -13,17 +13,18 @@ async function finish() {
     // A denied heartbeat also causes the launcher to send a sandbox error.
     const scope = await target(job);
     if (job.error !== undefined) throw Error("SANDBOX_FAILED");
-    validateResult(result);
+    const { profile } = scope;
+    validateResult(result, profile);
     if (typeof job.imageId !== "string" || !/^sha256:[0-9a-f]{64}$/.test(job.imageId))
       throw Error("INVALID_RESULT");
-    const policy = await rules(pool);
-    const { findings } = evaluate(policy, result, false);
+    const policy = await rules(pool, profile);
+    const { findings } = evaluate(policy, result, false, profile);
     const manifest = {
       imageId: job.imageId,
       profile,
       fixture: scope.fixture,
       snapshotDigest: scope.snapshotDigest,
-      evaluator: "ucap-static@1.0.0",
+      evaluator: "ucap-static@1.1.0",
       runtime: "node@26.15.1",
       method: "independent-static",
       classification: scope.fixture === "ucap" ? "internal-configuration" : "synthetic",

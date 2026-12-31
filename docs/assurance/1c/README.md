@@ -18,10 +18,24 @@ The library accepts a trusted in-process adapter for testing. It rejects externa
 
 - Run `UCAP_JOB_DB_TEST=1 bash scripts/cloud.sh check` in the configured cloud workspace. The local run passed 53 tests with one isolated case deferred. See `tests/guidance.test.ts` for denial, data minimization, failure, cancellation, output validation and provenance cases.
 - The rootless system suite checks that guidance from both authenticated stale and failed assessments is identical after recovery into fresh volumes and a fresh login. Look for `PASS restored deterministic guidance` in the hosted system log.
-- [ADR-001](../../decisions/001-isolation.md) still governs all assessment procedures. New synthetic configuration checks need authorization. Real behavioral evaluation needs an expressly approved target. No AI-specific findings, behavioral results or AI drift verification are claimed.
+- [ADR-001](../../decisions/001-isolation.md) still governs all assessment procedures. The owner approved read-only synthetic configuration checks and a separate local MCP behavioral test. No external or model targets are approved.
 
 ## Snapshot drift and expiry
 
 The API loads the approved fixture catalog at startup. An authenticated report read now compares its original manifest against the loaded pin as well as the one-day age limit. A removed or changed pin makes every finding stale, blocking sign-off and new risk acceptance. Historical evidence and approvals remain readable with their original permissions. Restart on catalog change. A changed snapshot needs a new authorized registration. UCAP never redirects an existing asset's authorization to a different snapshot.
 
 The local database-backed run passed 54 tests with the isolated case deferred. The profile regression uses the actual [earlier UCAP report](../1b/ldap-ucap.json) whose previously passing snapshot has since changed. It tests revision drift independently of age. The disposable system test advances the age of a synthetic report, confirms the stale gate and explicitly requests reassessment of that same authorized asset after rotation. Check `reassessment.json` for separate assessment IDs and evidence references, the same asset and digest, and blocked then passing gates. The test also re-reads the original approval. This is an operator-triggered demonstration. There is no background scheduler or automatic authorization of changed targets.
+
+## Static configuration · ai-static@1.0.0
+
+After the [single-host setup](../../../README.md), run `python3 -I -B scripts/ucap.py submit ai-bad --authorize-read-only`, then `bash scripts/assess.sh` and `python3 -I -B scripts/ucap.py show UUID` with the returned assessment ID. Repeat for `ai-good`. Use Assessment review with a separately scoped reviewer to inspect the gate, observations, original evidence and snapshot digest. The profile is selected by the trusted catalog. The optional guidance CLI remains limited to the earlier two-control profile.
+
+| Control | Local decision | Source and limit |
+| --- | --- | --- |
+| AI-01 | The summarizer may declare only read. Ignore instruction text. | [OWASP LLM06:2025](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) · excessive agency through unnecessary tools |
+| AI-02 | The skill must request read only. A wildcard fails. | [NIST AC-6](https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json) · least privilege, OSCAL catalog 5.2.0 |
+| AI-03 | Local Streamable HTTP must declare loopback binding and Origin validation. | [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · local policy makes the loopback recommendation mandatory |
+
+[NICE 2.2.0 DD-WRL-005](https://csrc.nist.gov/csrc/media/Projects/cprt/documents/nice/v2-2-0_nf_components.json) suggests a software security assessment reviewer. It grants no permission and contributes no points. Source digests from publisher downloads are in [migration 013](../../../db/013-ai-static.sql). Recheck changing publisher pages before importing a new version. These are UCAP interpretations of a narrow subset. The three JSON files use local version 1 declarations. No inference about runtime enforcement, other formats or certification is warranted.
+
+The local database run passed 63 tests with one isolated case deferred, plus 12 launcher tests. The disposable migration test used a read-only staging copy of db after the rootless user could not read the checkout. The hosted workflow runs the pinned snapshots in isolated containers and compares all eight reports against API evidence. Inspect ai-good.json, ai-bad.json, isolation.ndjson and both ai-static screenshots in assurance-results.

@@ -171,6 +171,14 @@ export function Report({
         </div>
       </div>
       <p>{report.manifest.limitations}</p>
+      {report.manifest.profile === "ai-static@1.0.0" && (
+        <section aria-label="AI assurance">
+          <h3>AI assurance · Static configuration</h3>
+          <p>Agent, skill and local MCP declarations · {report.manifest.evaluator}</p>
+          <p>Behavior unassessed. No model or server was invoked.</p>
+          <small>Suggested reviewer · Software Security Assessment (NICE 2.2.0 DD-WRL-005)</small>
+        </section>
+      )}
       <h3>Findings and evidence</h3>
       {report.findings.map((f) => (
         <section key={f.controlId}>

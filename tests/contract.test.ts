@@ -20,3 +20,29 @@ it("keeps evaluator v1 output aligned with the evidence contract and worker", as
     else expect(() => validateResult(result), name).toThrow("INVALID_RESULT");
   }
 });
+
+it("requires exactly the selected profile procedures", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { Ajv } = await import("ajv");
+  const { aiProfile, validateResult } = await import("@ucap/core");
+  const doc = JSON.parse(readFileSync("contracts/openapi.json", "utf8"));
+  const check = new Ajv().compile(doc.components.schemas.Evidence.properties.result);
+  const observations = ["agent-tools", "skill-permissions", "mcp-transport"].map((procedure) => ({
+    procedure,
+    outcome: "failed",
+    detail: "Synthetic",
+  }));
+  const result = { version: 1, observations };
+  expect(check(result)).toBe(true);
+  validateResult(result, aiProfile);
+  expect(() => validateResult(result)).toThrow("INVALID_RESULT");
+  for (const rows of [
+    observations.slice(1),
+    [observations[0], ...observations.slice(0, 2)],
+    [{ ...observations[0], procedure: "container-user" }, ...observations.slice(1)],
+  ]) {
+    const invalid = { version: 1, observations: rows };
+    expect(check(invalid)).toBe(false);
+    expect(() => validateResult(invalid, aiProfile)).toThrow("INVALID_RESULT");
+  }
+});

@@ -668,7 +668,9 @@
               "incomplete",
               "unsupported",
               "contradictory",
-              "ucap"
+              "ucap",
+              "ai-good",
+              "ai-bad"
             ]
           },
           "authorizeReadOnly": {
@@ -705,7 +707,9 @@
               "incomplete",
               "unsupported",
               "contradictory",
-              "ucap"
+              "ucap",
+              "ai-good",
+              "ai-bad"
             ]
           },
           "snapshotDigest": {
@@ -827,7 +831,10 @@
                     "properties": {
                       "profile": {
                         "type": "string",
-                        "const": "fixture@1.0.0"
+                        "enum": [
+                          "fixture@1.0.0",
+                          "ai-static@1.0.0"
+                        ]
                       },
                       "fixture": {
                         "type": "string",
@@ -837,7 +844,9 @@
                           "incomplete",
                           "unsupported",
                           "contradictory",
-                          "ucap"
+                          "ucap",
+                          "ai-good",
+                          "ai-bad"
                         ]
                       },
                       "snapshotDigest": {
@@ -994,7 +1003,10 @@
                           "type": "string",
                           "enum": [
                             "container-user",
-                            "lock-consistency"
+                            "lock-consistency",
+                            "agent-tools",
+                            "skill-permissions",
+                            "mcp-transport"
                           ]
                         },
                         "controlId": {
@@ -1078,7 +1090,10 @@
             "properties": {
               "profile": {
                 "type": "string",
-                "const": "fixture@1.0.0"
+                "enum": [
+                  "fixture@1.0.0",
+                  "ai-static@1.0.0"
+                ]
               },
               "fixture": {
                 "type": "string",
@@ -1088,7 +1103,9 @@
                   "incomplete",
                   "unsupported",
                   "contradictory",
-                  "ucap"
+                  "ucap",
+                  "ai-good",
+                  "ai-bad"
                 ]
               },
               "snapshotDigest": {
@@ -1196,7 +1213,10 @@
                       "type": "string",
                       "enum": [
                         "container-user",
-                        "lock-consistency"
+                        "lock-consistency",
+                        "agent-tools",
+                        "skill-permissions",
+                        "mcp-transport"
                       ]
                     },
                     "outcome": {
@@ -1217,35 +1237,95 @@
                   }
                 },
                 "minItems": 2,
-                "maxItems": 2,
+                "maxItems": 3,
                 "allOf": [
                   {
-                    "type": "array",
-                    "contains": {
-                      "type": "object",
-                      "properties": {
-                        "procedure": {
-                          "const": "container-user"
-                        }
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "allOf": [
+                          {
+                            "type": "array",
+                            "contains": {
+                              "type": "object",
+                              "properties": {
+                                "procedure": {
+                                  "const": "container-user"
+                                }
+                              },
+                              "required": [
+                                "procedure"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "array",
+                            "contains": {
+                              "type": "object",
+                              "properties": {
+                                "procedure": {
+                                  "const": "lock-consistency"
+                                }
+                              },
+                              "required": [
+                                "procedure"
+                              ]
+                            }
+                          }
+                        ]
                       },
-                      "required": [
-                        "procedure"
-                      ]
-                    }
-                  },
-                  {
-                    "type": "array",
-                    "contains": {
-                      "type": "object",
-                      "properties": {
-                        "procedure": {
-                          "const": "lock-consistency"
-                        }
-                      },
-                      "required": [
-                        "procedure"
-                      ]
-                    }
+                      {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "allOf": [
+                          {
+                            "type": "array",
+                            "contains": {
+                              "type": "object",
+                              "properties": {
+                                "procedure": {
+                                  "const": "agent-tools"
+                                }
+                              },
+                              "required": [
+                                "procedure"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "array",
+                            "contains": {
+                              "type": "object",
+                              "properties": {
+                                "procedure": {
+                                  "const": "skill-permissions"
+                                }
+                              },
+                              "required": [
+                                "procedure"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "array",
+                            "contains": {
+                              "type": "object",
+                              "properties": {
+                                "procedure": {
+                                  "const": "mcp-transport"
+                                }
+                              },
+                              "required": [
+                                "procedure"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -1952,7 +2032,9 @@
                     "incomplete",
                     "unsupported",
                     "contradictory",
-                    "ucap"
+                    "ucap",
+                    "ai-good",
+                    "ai-bad"
                   ]
                 },
                 "snapshotDigest": {

@@ -65,6 +65,17 @@ class Transport(unittest.TestCase):
                     with self.assertRaises(launcher.Refused):
                         launcher.validate(raw)
 
+    def test_ai_scope(self):
+        observations = [dict(procedure=p, outcome="failed", detail="Synthetic")
+                        for p in sorted(launcher.AI_PROCEDURES)]
+        raw = json.dumps(dict(version=1, observations=observations)).encode()
+        self.assertEqual(launcher.validate(raw, "ai-good")["observations"], observations)
+        with self.assertRaises(launcher.Refused):
+            launcher.validate(raw, "good")
+        observations[0]["procedure"] = "container-user"
+        with self.assertRaises(launcher.Refused):
+            launcher.validate(json.dumps(dict(version=1, observations=observations)).encode(), "ai-bad")
+
     def test_reject_bad_messages(self):
         obs = {'procedure':'container-user', 'outcome':'verified', 'detail':'text'}
         for bad in [b'\xff', b'{}', b'{"version":1,"version":1}', b'{']:

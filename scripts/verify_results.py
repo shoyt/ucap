@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 SCREENS = (
-    "users", "teams", "services-mobile", "rotation-mobile", "rotation", "assets",
+    "ai-static", "ai-static-mobile", "users", "teams", "services-mobile", "rotation-mobile", "rotation", "assets",
     "assets-mobile", "governance", "governance-mobile", "review", "review-mobile",
     "lineage-error", "lineage-mobile", "lineage",
 )
@@ -60,7 +60,7 @@ def main(folder):
     catalog = json.loads(Path("contracts/fixtures.json").read_text())
     compare_reports(folder, catalog)
     check_browser(folder)
-    names = ["host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)

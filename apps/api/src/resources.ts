@@ -4,7 +4,7 @@ import {
   type createPool,
   enqueue,
   evaluateSnapshot,
-  profile,
+  profileFor,
   rules,
   snapshot,
   transaction,
@@ -211,7 +211,7 @@ export class Resources {
           const added = await client.query(
             `INSERT INTO assessments(id,organization_id,asset_id,snapshot_digest,requested_by,profile,correlation_id)
  SELECT $1,$2,id,snapshot_digest,$4,$5,$6 FROM assets WHERE id=$3 AND organization_id=$2 AND snapshot_digest=$7`,
-            [id, organizationId, assetId, userId, profile, correlationId, digest],
+            [id, organizationId, assetId, userId, profileFor(fixture), correlationId, digest],
           );
           if (!added.rowCount) throw new Problem(409, "SNAPSHOT_CHANGED");
           try {
@@ -296,15 +296,16 @@ export class Resources {
         evidenceId,
       );
       const { manifest, result } = JSON.parse(bytes.toString("utf8"));
-      validateResult(result);
+      const selected = profileFor(manifest.fixture);
+      validateResult(result, selected);
       if (
         manifest.assessmentId !== assessmentId ||
         manifest.assetId !== assetId ||
-        manifest.profile !== profile
+        manifest.profile !== selected
       )
         throw Error("WRONG_CONTEXT");
       if (byEvidence) return { evidenceId, manifest, result };
-      const policy = await rules(this.pool);
+      const policy = await rules(this.pool, selected);
       evaluation = evaluateSnapshot(policy, result, stale, manifest);
       if (!approving && !governance)
         return { ...summary, report: { evidenceId, manifest, ...evaluation } };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { boundedJson, inspectConfig } from "./config.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8").trim();
 
@@ -92,36 +93,6 @@ function object(x) {
   return x !== null && typeof x === "object" && !Array.isArray(x);
 }
 
-// Reject duplicate object keys (including escaped equivalents) before JSON.parse
-// can silently overwrite them. Native parsing remains responsible for grammar.
-function boundedJson(source) {
-  const stack = [];
-  let tokens = 0;
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === "[" || ch === "{") {
-      if (stack.length >= 32 || ++tokens > 50000) throw Error();
-      stack.push(new Set());
-    } else if (ch === "]" || ch === "}") stack.pop();
-    else if (ch === '"') {
-      const start = i;
-      if (++tokens > 50000) throw Error();
-      while (++i < source.length && source[i] !== '"') {
-        if (source[i] === "\\") i++;
-      }
-      const end = i + 1;
-      while (/\s/.test(source[i + 1])) i++;
-      if (source[i + 1] === ":") {
-        const key = JSON.parse(source.slice(start, end));
-        const keys = stack.at(-1);
-        if (!keys || keys.has(key)) throw Error();
-        keys.add(key);
-      }
-    }
-  }
-  return JSON.parse(source);
-}
-
 function lockConsistency() {
   const pkg = input("package.json");
   const lock = input("package-lock.json");
@@ -186,10 +157,12 @@ function lockConsistency() {
 }
 
 checkIsolation();
-const observations = [
-  { procedure: "container-user", ...containerUser() },
-  { procedure: "lock-consistency", ...lockConsistency() },
-];
+const observations = fs.existsSync("/snapshot/agent.json")
+  ? inspectConfig(input)
+  : [
+      { procedure: "container-user", ...containerUser() },
+      { procedure: "lock-consistency", ...lockConsistency() },
+    ];
 const output = JSON.stringify({ version: 1, observations });
 fs.writeFileSync("/out/result.json", output, { flag: "wx", mode: 0o600 });
 process.stdout.write(output);

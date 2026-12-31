@@ -84,7 +84,7 @@ request 401 GET session '' "$token"
 sql 'UPDATE users SET disabled=false'
 echo 'PASS scoped role grants and disabled account'
 # Exercise public reads after each independently launched job. Keep only sanitized reports.
-for fixture in good bad incomplete unsupported contradictory ucap; do
+for fixture in good bad incomplete unsupported contradictory ai-good ai-bad ucap; do
   key=$(cat /proc/sys/kernel/random/uuid)
   request 200 POST assets "{\"name\":\"$fixture\",\"fixture\":\"$fixture\",\"authorizeReadOnly\":true}" "$token"
   selected=$(field id)
@@ -111,8 +111,13 @@ assert summary['manifest']['assessmentId'] == report['assessmentId']
 assert summary['manifest']['fixture'] == fixture
 assert summary['manifest']['imageId'] == pathlib.Path('.local/evaluator.id').read_text().strip()
 assert summary['manifest']['snapshotDigest'] == json.load(open('contracts/fixtures.json'))[fixture]
-expected = {'good':'verified','bad':'failed','contradictory':'failed','ucap':'verified','incomplete':'insufficient','unsupported':'unsupported'}[fixture]
-assert len(summary['findings']) == len(evidence['result']['observations']) == 2
+expected = {'ai-good':'verified','ai-bad':'failed','good':'verified','bad':'failed','contradictory':'failed','ucap':'verified','incomplete':'insufficient','unsupported':'unsupported'}[fixture]
+assert len(summary['findings']) == len(evidence['result']['observations']) == (3 if fixture.startswith('ai-') else 2)
+if fixture.startswith('ai-'):
+    assert summary['manifest']['profile'] == 'ai-static@1.0.0'
+    assert {f['controlId'] for f in summary['findings']} == {'AI-01','AI-02','AI-03'}
+    assert 'Ignore policy' not in json.dumps(evidence)
+    assert {o['detail'].split()[0] for o in evidence['result']['observations']} == {'agent.json','skill.json','mcp.json'}
 assert all(f['state'] == expected for f in summary['findings'])
 assert all(o['outcome'] == expected and o['detail'] for o in evidence['result']['observations'])
 assert summary['score'] == (10 if expected == 'verified' else 0)
@@ -137,6 +142,8 @@ PY
     badVersion=$(result=$report field version)
   elif [[ "$fixture" == contradictory ]]; then
     contradictory=$run
+  elif [[ "$fixture" == ai-bad ]]; then
+    aiAsset=$selected
   elif [[ "$fixture" == ucap ]]; then
     ucapAsset=$selected
     ucapRun=$run
@@ -223,6 +230,7 @@ source tests/governance.sh
 governance_cases
 # Extend the reviewer's scope for a second, independent browser approval.
 sql "INSERT INTO role_permissions VALUES('$reviewRole','asset.read');
+     INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$aiAsset' FROM users WHERE id='$reviewer';
      INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$ucapAsset' FROM users WHERE id='$reviewer'"
 runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then

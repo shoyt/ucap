@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "transport": "streamable-http",
+  "bind": "127.0.0.1",
+  "validateOrigin": true
+}
