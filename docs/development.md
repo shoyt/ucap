@@ -1,6 +1,6 @@
 # Local development environment
 
-Use the project root for the following checks. This guide covers prerequisites for milestone 1a. No application startup or assessment is available yet.
+Use the project root for the following checks. This guide covers prerequisites for milestone 1a. Run the [installation and assessment guide](../README.md) after these checks pass.
 
 ## Windows tools
 

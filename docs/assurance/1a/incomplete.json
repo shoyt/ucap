@@ -1,0 +1,115 @@
+{
+  "assessment": {
+    "assessmentId": "07f07f9f-fec8-41db-89b8-b7af44cbc8de",
+    "assetId": "7e8c0214-20e6-462b-8eb1-13f64b5f6718",
+    "status": "completed",
+    "version": 3,
+    "errorCode": null,
+    "report": {
+      "evidenceId": "08bc8573-06d5-48d4-8526-4449adeb1ffd",
+      "manifest": {
+        "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+        "profile": "fixture@1.0.0",
+        "fixture": "incomplete",
+        "snapshotDigest": "4dd1328af866124f9b3949b06c6b81f988bef4298342f1195074a545811c8d62",
+        "evaluator": "ucap-static@1.0.0",
+        "runtime": "node@26.15.1",
+        "method": "independent-static",
+        "classification": "synthetic",
+        "scope": "approved-fixtures",
+        "constraints": {
+          "network": "none",
+          "cpu": 0.5,
+          "memoryMiB": 256,
+          "processes": 64,
+          "deadlineSeconds": 120
+        },
+        "observedAt": "2026-12-31T17:10:22.756Z",
+        "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+        "assessmentId": "07f07f9f-fec8-41db-89b8-b7af44cbc8de",
+        "assetId": "7e8c0214-20e6-462b-8eb1-13f64b5f6718",
+        "retention": "synthetic-local",
+        "limitations": "Declarations only. No runtime or full-framework conclusion."
+      },
+      "method": "weighted@1.0.0",
+      "score": 0,
+      "coverage": 0,
+      "weights": {
+        "verified": 0,
+        "conclusive": 0,
+        "total": 2
+      },
+      "gate": "blocked",
+      "blockers": [
+        "LOCAL-01",
+        "LOCAL-02"
+      ],
+      "findings": [
+        {
+          "procedure": "container-user",
+          "controlId": "LOCAL-01",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare a numeric non-root final user in the supported container recipe.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.9.2",
+          "limitation": "No runtime identity or documentation verification.",
+          "state": "insufficient"
+        },
+        {
+          "procedure": "lock-consistency",
+          "controlId": "LOCAL-02",
+          "weight": 1,
+          "mandatory": true,
+          "critical": false,
+          "requirement": "Keep the supported root dependency declarations consistent with the lockfile.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.4.4",
+          "limitation": "No dependency safety or lifecycle conclusion.",
+          "state": "insufficient"
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "evidenceId": "08bc8573-06d5-48d4-8526-4449adeb1ffd",
+    "manifest": {
+      "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+      "profile": "fixture@1.0.0",
+      "fixture": "incomplete",
+      "snapshotDigest": "4dd1328af866124f9b3949b06c6b81f988bef4298342f1195074a545811c8d62",
+      "evaluator": "ucap-static@1.0.0",
+      "runtime": "node@26.15.1",
+      "method": "independent-static",
+      "classification": "synthetic",
+      "scope": "approved-fixtures",
+      "constraints": {
+        "network": "none",
+        "cpu": 0.5,
+        "memoryMiB": 256,
+        "processes": 64,
+        "deadlineSeconds": 120
+      },
+      "observedAt": "2026-12-31T17:10:22.756Z",
+      "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+      "assessmentId": "07f07f9f-fec8-41db-89b8-b7af44cbc8de",
+      "assetId": "7e8c0214-20e6-462b-8eb1-13f64b5f6718",
+      "retention": "synthetic-local",
+      "limitations": "Declarations only. No runtime or full-framework conclusion."
+    },
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "insufficient",
+          "detail": "No Dockerfile in the authorized snapshot."
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "insufficient",
+          "detail": "Both package.json and package-lock.json are required."
+        }
+      ]
+    }
+  }
+}

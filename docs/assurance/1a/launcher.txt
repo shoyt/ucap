@@ -1,0 +1,15 @@
+test_concurrency_and_stale_attempt (__main__.Operator.test_concurrency_and_stale_attempt) ... ok
+test_lease_rejection_withholds_output (__main__.Operator.test_lease_rejection_withholds_output) ... ok
+test_refuse_missing_image_before_claim (__main__.Operator.test_refuse_missing_image_before_claim) ... ok
+test_file_types_and_limits (__main__.Staging.test_file_types_and_limits) ... ok
+test_pinned_snapshots (__main__.Staging.test_pinned_snapshots) ... ok
+test_scope (__main__.Staging.test_scope) ... ok
+test_boundaries (__main__.Transport.test_boundaries) ... ok
+test_reject_bad_messages (__main__.Transport.test_reject_bad_messages) ... ok
+test_timeout_and_lease_loss (__main__.Transport.test_timeout_and_lease_loss) ... ok
+test_wrong_runtime (__main__.Transport.test_wrong_runtime) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.693s
+
+OK

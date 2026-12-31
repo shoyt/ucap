@@ -1,0 +1,613 @@
+{
+  "numTotalTestSuites": 10,
+  "numPassedTestSuites": 10,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 43,
+  "numPassedTests": 42,
+  "numFailedTests": 0,
+  "numPendingTests": 1,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1798736990477,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "resolves every public OpenAPI operation and schema",
+          "status": "passed",
+          "title": "resolves every public OpenAPI operation and schema",
+          "duration": 181.9427,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990862,
+      "endTime": 1798736991043.9426,
+      "status": "passed",
+      "message": "",
+      "name": "contract.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "publishes, recovers and rewraps evidence on real PostgreSQL",
+          "status": "skipped",
+          "title": "publishes, recovers and rewraps evidence on real PostgreSQL",
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990477,
+      "endTime": 1798736990477,
+      "status": "passed",
+      "message": "",
+      "name": "evidence-pg.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 uses fresh DEKs and nonces even for identical input",
+          "status": "passed",
+          "title": "uses fresh DEKs and nonces even for identical input",
+          "duration": 6.6325999999999965,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned organizationId",
+          "status": "passed",
+          "title": "rejects reassigned organizationId",
+          "duration": 1.9036999999999864,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned assetId",
+          "status": "passed",
+          "title": "rejects reassigned assetId",
+          "duration": 0.7627999999999986,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned assessmentId",
+          "status": "passed",
+          "title": "rejects reassigned assessmentId",
+          "duration": 0.7425000000000068,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned evidenceId",
+          "status": "passed",
+          "title": "rejects reassigned evidenceId",
+          "duration": 0.9149000000000171,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned objectId",
+          "status": "passed",
+          "title": "rejects reassigned objectId",
+          "duration": 0.6604999999999848,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned snapshotDigest",
+          "status": "passed",
+          "title": "rejects reassigned snapshotDigest",
+          "duration": 0.6015999999999906,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects reassigned purpose",
+          "status": "passed",
+          "title": "rejects reassigned purpose",
+          "duration": 0.6513000000000204,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects wrong keys and changed ciphertext, even with recomputed digest",
+          "status": "passed",
+          "title": "rejects wrong keys and changed ciphertext, even with recomputed digest",
+          "duration": 1.3549999999999898,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 0",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 0",
+          "duration": 1.0472000000000037,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 1",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 1",
+          "duration": 0.6792000000000087,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 2",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 2",
+          "duration": 0.9356999999999971,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 3",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 3",
+          "duration": 0.531800000000004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 4",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 4",
+          "duration": 0.48380000000000223,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 fails closed on altered or unsupported envelope case 5",
+          "status": "passed",
+          "title": "fails closed on altered or unsupported envelope case 5",
+          "duration": 0.40330000000000155,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rewraps while preserving content identity, authenticated content and ciphertext",
+          "status": "passed",
+          "title": "rewraps while preserving content identity, authenticated content and ciphertext",
+          "duration": 1.447100000000006,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "evidence envelope v1"
+          ],
+          "fullName": "evidence envelope v1 rejects unbounded context strings",
+          "status": "passed",
+          "title": "rejects unbounded context strings",
+          "duration": 1.054399999999987,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990762,
+      "endTime": 1798736990784.0544,
+      "status": "passed",
+      "message": "",
+      "name": "evidence.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "local account setup"
+          ],
+          "fullName": "local account setup normalizes account keys and rejects ambiguous names",
+          "status": "passed",
+          "title": "normalizes account keys and rejects ambiguous names",
+          "duration": 4.745400000000018,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "local account setup"
+          ],
+          "fullName": "local account setup rejects unbounded, malformed and missing passwords and unexpected claims before database access",
+          "status": "passed",
+          "title": "rejects unbounded, malformed and missing passwords and unexpected claims before database access",
+          "duration": 3.0208999999999833,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "local account setup"
+          ],
+          "fullName": "local account setup uses a fresh salt, stores only verifier material and preserves significant whitespace",
+          "status": "passed",
+          "title": "uses a fresh salt, stores only verifier material and preserves significant whitespace",
+          "duration": 393.8954,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "authentication boundaries"
+          ],
+          "fullName": "authentication boundaries rejects malformed credentials and binds only the SHA-256 digest of a well-formed bearer",
+          "status": "passed",
+          "title": "rejects malformed credentials and binds only the SHA-256 digest of a well-formed bearer",
+          "duration": 2.667500000000018,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "authentication boundaries"
+          ],
+          "fullName": "authentication boundaries honors the database throttle before user lookup and uses the same key across username casing",
+          "status": "passed",
+          "title": "honors the database throttle before user lookup and uses the same key across username casing",
+          "duration": 1.1965000000000146,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "authentication boundaries"
+          ],
+          "fullName": "authentication boundaries caps concurrent work and releases capacity on failures",
+          "status": "passed",
+          "title": "caps concurrent work and releases capacity on failures",
+          "duration": 1.1445999999999685,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "authentication boundaries"
+          ],
+          "fullName": "authentication boundaries denies missing role grants and passes the session, organization, user and asset for every check",
+          "status": "passed",
+          "title": "denies missing role grants and passes the session, organization, user and asset for every check",
+          "duration": 0.8714999999999691,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990832,
+      "endTime": 1798736991239.8716,
+      "status": "passed",
+      "message": "",
+      "name": "identity.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "drops arbitrary worker error text before it reaches the database",
+          "status": "passed",
+          "title": "drops arbitrary worker error text before it reaches the database",
+          "duration": 3.6509000000000356,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "PostgreSQL queue (set UCAP_JOB_DB_TEST=1)"
+          ],
+          "fullName": "PostgreSQL queue (set UCAP_JOB_DB_TEST=1) caps parallel claims, releases locks and finalizes exactly one result across competing deliveries",
+          "status": "passed",
+          "title": "caps parallel claims, releases locks and finalizes exactly one result across competing deliveries",
+          "duration": 96.08789999999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "PostgreSQL queue (set UCAP_JOB_DB_TEST=1)"
+          ],
+          "fullName": "PostgreSQL queue (set UCAP_JOB_DB_TEST=1) prevents stale writes after lease expiry, restart and optimistic cancellation",
+          "status": "passed",
+          "title": "prevents stale writes after lease expiry, restart and optimistic cancellation",
+          "duration": 139.53459999999995,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "PostgreSQL queue (set UCAP_JOB_DB_TEST=1)"
+          ],
+          "fullName": "PostgreSQL queue (set UCAP_JOB_DB_TEST=1) bounds retries and treats a revoked authorization as terminal",
+          "status": "passed",
+          "title": "bounds retries and treats a revoked authorization as terminal",
+          "duration": 26.034899999999652,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "PostgreSQL queue (set UCAP_JOB_DB_TEST=1)"
+          ],
+          "fullName": "PostgreSQL queue (set UCAP_JOB_DB_TEST=1) enforces quotas under contention and rejects direct state mutation by service roles",
+          "status": "passed",
+          "title": "enforces quotas under contention and rejects direct state mutation by service roles",
+          "duration": 73.35440000000017,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990827,
+      "endTime": 1798736992907.3545,
+      "status": "passed",
+      "message": "",
+      "name": "jobs.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "counts only verified weight, with independent coverage and gate",
+          "status": "passed",
+          "title": "counts only verified weight, with independent coverage and gate",
+          "duration": 2.890199999999993,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps unknown in scope with no credit",
+          "status": "passed",
+          "title": "keeps unknown in scope with no credit",
+          "duration": 0.2545000000000073,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps stale in scope with no credit",
+          "status": "passed",
+          "title": "keeps stale in scope with no credit",
+          "duration": 0.17409999999995307,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps unassessed in scope with no credit",
+          "status": "passed",
+          "title": "keeps unassessed in scope with no credit",
+          "duration": 0.21629999999998972,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps unsupported in scope with no credit",
+          "status": "passed",
+          "title": "keeps unsupported in scope with no credit",
+          "duration": 0.23120000000000118,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps insufficient in scope with no credit",
+          "status": "passed",
+          "title": "keeps insufficient in scope with no credit",
+          "duration": 0.12850000000003092,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "keeps notApplicable in scope with no credit",
+          "status": "passed",
+          "title": "keeps notApplicable in scope with no credit",
+          "duration": 0.18790000000001328,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "excludes only pre-authorized justified controls, suppresses empty scores and rejects denominator manipulation",
+          "status": "passed",
+          "title": "excludes only pre-authorized justified controls, suppresses empty scores and rejects denominator manipulation",
+          "duration": 1.5622999999999934,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "blocks a critical failure even with high aggregate score and separate acceptance",
+          "status": "passed",
+          "title": "blocks a critical failure even with high aggregate score and separate acceptance",
+          "duration": 0.47450000000003456,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "ages verified observations without changing the original result",
+          "status": "passed",
+          "title": "ages verified observations without changing the original result",
+          "duration": 0.8258999999999901,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "requires exactly one bounded observation per known procedure",
+          "status": "passed",
+          "title": "requires exactly one bounded observation per known procedure",
+          "duration": 1.0381000000000427,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "never rounds partial assurance to a perfect score",
+          "status": "passed",
+          "title": "never rounds partial assurance to a perfect score",
+          "duration": 0.13979999999997972,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1798736990819,
+      "endTime": 1798736990827.14,
+      "status": "passed",
+      "message": "",
+      "name": "profile.test.ts"
+    }
+  ]
+}

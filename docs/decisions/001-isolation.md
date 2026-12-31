@@ -1,6 +1,6 @@
 # ADR-001 — Single-use isolation for static evaluation
 
-**Engineering design accepted for synthetic fixtures · 2026-12-31.** Host primitives exercised. The integrated sandbox control remains incomplete. This decision approves the design only. Runtime qualification is still required. The permitted scope is explicitly authorized, known synthetic fixtures and a bounded UCAP configuration snapshot only. No target application code, scripts, package installation, builds, tests or commands may run.
+**Engineering design accepted for synthetic fixtures · 2026-12-31.** Host primitives exercised. [Integrated qualification](../assurance/1a/README.md) covers only the approved snapshots on this WSL host. Broader sandbox controls remain unverified. The permitted scope is explicitly authorized, known synthetic fixtures and a bounded UCAP configuration snapshot only. No target application code, scripts, package installation, builds, tests or commands may run.
 
 **Product owner approval, 2026-12-31.** The product owner explicitly approved implementing and testing only the final Dockerfile user declaration and direct dependency lock consistency checks on the controlled fixtures and the bounded UCAP snapshot. No other target, installation, build or code execution is authorized by this decision.
 
@@ -33,7 +33,7 @@ wsl.exe -d Ubuntu-24.04 --exec /usr/bin/python3 -I -B tests/isolation.py
 wsl.exe -d Ubuntu-24.04 --exec /usr/bin/python3 -I -B tests/isolation_docker.py
 ```
 
-The image ID used for this run was `sha256:06b2821a5a7294a1b2a7e41aa213fd88190d2ec4a5436171885cd0093b70c3ee`. A subsequent build can have a different digest. For authorized worker dispatch the operator builds the image via `scripts/start.sh`, which records its immutable ID in `.local/evaluator.id`. The launcher verifies the current ID against that pin before claiming work, runs by ID and includes the ID in the successful finish message. Protect the build context, operator account and pin together. A compromised operator could replace all three.
+The image ID used in the initial run was `sha256:06b2821a5a7294a1b2a7e41aa213fd88190d2ec4a5436171885cd0093b70c3ee`. The final retained rerun used image ID `sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e`. Rebuilding the same code can change the image ID. For authorized worker dispatch the operator builds the image via `scripts/start.sh`, which records its immutable ID in `.local/evaluator.id`. The launcher verifies the current ID against that pin before claiming work, runs by ID and includes the ID in the successful finish message. Protect the build context, operator account and pin together. A compromised operator could replace all three.
 
 **Test scope.** The ten WSL tests passed. They cover unexpected file types and links, path selection, size, digest mismatches, malformed or excessive output, timeouts, missing isolation, lease loss, concurrency and interrupted cleanup. The last three use synthetic process or worker responses where necessary. The Docker test executes the actual isolated image in a separate container for each approved input. It exercises staging, runtime assertions, parsing, validation and disposal independently of Compose. This test does not use a worker lease or write assessment evidence to PostgreSQL.
 

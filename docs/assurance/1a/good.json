@@ -1,0 +1,112 @@
+{
+  "assessment": {
+    "assessmentId": "8be07bb8-8bfc-42cb-91c0-1a041825a086",
+    "assetId": "d6e88c34-229f-4bfd-8fc8-54c3769c2830",
+    "status": "completed",
+    "version": 3,
+    "errorCode": null,
+    "report": {
+      "evidenceId": "8e6b38ef-9153-4f37-9c6b-1dab7e7bda5f",
+      "manifest": {
+        "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+        "profile": "fixture@1.0.0",
+        "fixture": "good",
+        "snapshotDigest": "3dfe28a5241229912574c245a9a578909eab492a85f6e9f73b367bcedcd9e1d7",
+        "evaluator": "ucap-static@1.0.0",
+        "runtime": "node@26.15.1",
+        "method": "independent-static",
+        "classification": "synthetic",
+        "scope": "approved-fixtures",
+        "constraints": {
+          "network": "none",
+          "cpu": 0.5,
+          "memoryMiB": 256,
+          "processes": 64,
+          "deadlineSeconds": 120
+        },
+        "observedAt": "2026-12-31T17:10:19.898Z",
+        "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+        "assessmentId": "8be07bb8-8bfc-42cb-91c0-1a041825a086",
+        "assetId": "d6e88c34-229f-4bfd-8fc8-54c3769c2830",
+        "retention": "synthetic-local",
+        "limitations": "Declarations only. No runtime or full-framework conclusion."
+      },
+      "method": "weighted@1.0.0",
+      "score": 10,
+      "coverage": 1,
+      "weights": {
+        "verified": 2,
+        "conclusive": 2,
+        "total": 2
+      },
+      "gate": "pass",
+      "blockers": [],
+      "findings": [
+        {
+          "procedure": "container-user",
+          "controlId": "LOCAL-01",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare a numeric non-root final user in the supported container recipe.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.9.2",
+          "limitation": "No runtime identity or documentation verification.",
+          "state": "verified"
+        },
+        {
+          "procedure": "lock-consistency",
+          "controlId": "LOCAL-02",
+          "weight": 1,
+          "mandatory": true,
+          "critical": false,
+          "requirement": "Keep the supported root dependency declarations consistent with the lockfile.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.4.4",
+          "limitation": "No dependency safety or lifecycle conclusion.",
+          "state": "verified"
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "evidenceId": "8e6b38ef-9153-4f37-9c6b-1dab7e7bda5f",
+    "manifest": {
+      "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+      "profile": "fixture@1.0.0",
+      "fixture": "good",
+      "snapshotDigest": "3dfe28a5241229912574c245a9a578909eab492a85f6e9f73b367bcedcd9e1d7",
+      "evaluator": "ucap-static@1.0.0",
+      "runtime": "node@26.15.1",
+      "method": "independent-static",
+      "classification": "synthetic",
+      "scope": "approved-fixtures",
+      "constraints": {
+        "network": "none",
+        "cpu": 0.5,
+        "memoryMiB": 256,
+        "processes": 64,
+        "deadlineSeconds": 120
+      },
+      "observedAt": "2026-12-31T17:10:19.898Z",
+      "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+      "assessmentId": "8be07bb8-8bfc-42cb-91c0-1a041825a086",
+      "assetId": "d6e88c34-229f-4bfd-8fc8-54c3769c2830",
+      "retention": "synthetic-local",
+      "limitations": "Declarations only. No runtime or full-framework conclusion."
+    },
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "Dockerfile line 2 declares final-stage USER 10001:10001. Effective runtime identity untested."
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "verified",
+          "detail": "1 exact root dependency pins match both lockfile v3 root metadata and node_modules entries. Workspaces and transitive dependencies untested."
+        }
+      ]
+    }
+  }
+}

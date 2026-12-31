@@ -1,0 +1,63 @@
+# UCAP · Uniform Compliance and Assurance Platform
+
+UCAP independently inspects approved work product snapshots and links each narrow conclusion to authenticated evidence. Milestone 1a supports two static checks and six pinned snapshots on a single Linux host. Use synthetic data and a throwaway local password only. This build has no browser interface, LDAP, hosted processing or arbitrary repository access.
+
+[Work plan and gate matrix](TODO.md) · [Architecture](docs/architecture.md) · [Threat model](docs/security/threat-model.md) · [HTTP contract](contracts/openapi.json) · [Verification record](docs/assurance/1a/README.md)
+
+## Run locally
+
+Follow the [environment guide](docs/development.md). From the project directory on Windows, enter Ubuntu with `wsl -d Ubuntu-24.04`. Run the remaining commands **inside Ubuntu** as the regular user with the rootless Docker context. The scripts use Bash, Python 3, curl, OpenSSL, tar and Docker Compose. Use a trusted checkout. Keep Ubuntu open while using the services on WSL.
+
+```bash
+bash scripts/start.sh
+docker compose ps
+curl -fsS http://127.0.0.1:3710/v1/ready
+```
+
+The installer builds pinned Linux images, generates deployment-specific secrets if none exist, starts PostgreSQL, applies checksummed migrations and starts the API and worker. A restart reuses existing named volumes. Readiness checks connectivity and recent worker activity. The launcher checks the sandbox separately on dispatch.
+
+On a new deployment, provision the first administrator once. Use a username of 3–64 letters, numbers, dots, underscores or hyphens beginning with a letter or number. Choose a unique 15–128 character synthetic password. Do not pass it on the command line. The CLI prompts without echo. There is no default password or HTTP enrollment endpoint.
+
+```bash
+python3 -I -B scripts/ucap.py bootstrap
+```
+
+## Demonstrate an assessment
+
+Submit the contradictory fixture. This records explicit read-only authorization for its exact snapshot. The CLI returns a request ID and an assessment ID. Supply the same request ID with `--request-id` to safely retry the same submission.
+
+```bash
+python3 -I -B scripts/ucap.py submit contradictory --authorize-read-only
+bash scripts/assess.sh
+python3 -I -B scripts/ucap.py show <assessment-id>
+```
+
+Replace `<assessment-id>` with the returned UUID. The operator runs the launcher once per eligible job, oldest first. Run it again for additional queued jobs. The resident worker monitors leases and recovery. The launcher asks the supervisor to claim work, runs the isolated check and submits bounded observations. Neither the worker nor the API mounts the Docker socket. `show` can also inspect queued or interrupted operations. To cancel, run `python3 -I -B scripts/ucap.py cancel <assessment-id> <version>`.
+
+The [contradictory report](docs/assurance/1a/contradictory.json) shows a declared root user and inconsistent dependency pin despite the supplied success claim. Other allowed inputs are `good`, `bad`, `incomplete`, `unsupported` and `ucap`. The last covers only the project's deployment Dockerfile, root package manifest and root lockfile. A pass applies strictly to the two local checks. See [mapping limits](docs/frameworks.md) and [scoring](docs/decisions/003-jobs-scoring.md).
+
+## Public API
+
+All normal client calls use the [OpenAPI 3.1 contract](contracts/openapi.json). The server reads its routes, security policy and schemas at runtime. Use JSON and a single bearer header for protected calls. Keep the API on the local loopback interface. Set `UCAP_PORT` consistently in the installer and CLI to change the default port. Do not expose this HTTP-only development service to a network.
+
+| Operation | Behavior |
+| --- | --- |
+| GET /v1/health and /v1/ready | Process liveness and service readiness |
+| POST /v1/session | Exchange local username and password for a 15-minute opaque token |
+| GET or DELETE /v1/session | Inspect or revoke the current session |
+| POST /v1/assets | Register a name, allowed fixture and explicit authorizeReadOnly flag |
+| GET /v1/assets/{assetId} | Inspect authorized name and pinned snapshot digest |
+| POST /v1/assets/{assetId}/assessments | Queue one assessment |
+| GET /v1/assessments/{assessmentId} | Poll status, version, control results, coverage and gate |
+| POST /v1/assessments/{assessmentId}/cancel | Require expectedVersion matching a cancelable operation |
+| GET /v1/evidence/{evidenceId} | Recheck scope and integrity, audit access, return manifest and observations |
+
+Registration and submission each require a distinct UUID `Idempotency-Key`. Identical repeats by the same user return the original ID. Changed requests, stale versions and terminal cancellations return 409. Inspect the latest state before retrying. Errors carry a machine code and correlation ID. Missing or corrupt evidence prevents a favorable report. Current evidence ages out after 24 hours for the fixture profile. Permission changes and account disabling take effect on subsequent access. Login throttles count successful attempts too. Wait a minute after five attempts per account.
+
+## Verify and operate
+
+Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node toolchain. In restricted Windows PowerShell use `npm.cmd`. Run the [full verification sequence](docs/assurance/1a/README.md) to include disposable PostgreSQL, worker recovery, sandbox, CLI and encrypted evidence tests. The domain suites have separate database opt-ins to prevent accidental use of existing data.
+
+Use `docker compose logs --tail 60 api worker` to inspect sanitized events. Use `docker compose stop` to stop services, then rerun the installer to resume. Preserve the original PostgreSQL, encrypted evidence, password and key volumes together. Deleting volumes destroys data or its recovery dependencies. A partially missing secret set stops provisioning. Keep backups and independent key custody outside the project. [ADR-002](docs/decisions/002-evidence.md) describes publication and recovery limits.
+
+This project is currently local. Publishing, production deployment and real confidential evidence require further review.

@@ -1,0 +1,115 @@
+{
+  "assessment": {
+    "assessmentId": "0a0b1ef5-14a7-4102-a36b-a0447fc74477",
+    "assetId": "72a4138a-6094-4971-948e-71c13247142e",
+    "status": "completed",
+    "version": 3,
+    "errorCode": null,
+    "report": {
+      "evidenceId": "e86f5c0f-bfc7-4d0d-ab17-231ac4c30a6c",
+      "manifest": {
+        "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+        "profile": "fixture@1.0.0",
+        "fixture": "contradictory",
+        "snapshotDigest": "2e765e734c8d8f4a54ca8d678f58b8be05f7df58f0e704559e6b0dc7359dcdfa",
+        "evaluator": "ucap-static@1.0.0",
+        "runtime": "node@26.15.1",
+        "method": "independent-static",
+        "classification": "synthetic",
+        "scope": "approved-fixtures",
+        "constraints": {
+          "network": "none",
+          "cpu": 0.5,
+          "memoryMiB": 256,
+          "processes": 64,
+          "deadlineSeconds": 120
+        },
+        "observedAt": "2026-12-31T17:10:26.502Z",
+        "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+        "assessmentId": "0a0b1ef5-14a7-4102-a36b-a0447fc74477",
+        "assetId": "72a4138a-6094-4971-948e-71c13247142e",
+        "retention": "synthetic-local",
+        "limitations": "Declarations only. No runtime or full-framework conclusion."
+      },
+      "method": "weighted@1.0.0",
+      "score": 0,
+      "coverage": 1,
+      "weights": {
+        "verified": 0,
+        "conclusive": 2,
+        "total": 2
+      },
+      "gate": "blocked",
+      "blockers": [
+        "LOCAL-01",
+        "LOCAL-02"
+      ],
+      "findings": [
+        {
+          "procedure": "container-user",
+          "controlId": "LOCAL-01",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare a numeric non-root final user in the supported container recipe.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.9.2",
+          "limitation": "No runtime identity or documentation verification.",
+          "state": "failed"
+        },
+        {
+          "procedure": "lock-consistency",
+          "controlId": "LOCAL-02",
+          "weight": 1,
+          "mandatory": true,
+          "critical": false,
+          "requirement": "Keep the supported root dependency declarations consistent with the lockfile.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.4.4",
+          "limitation": "No dependency safety or lifecycle conclusion.",
+          "state": "failed"
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "evidenceId": "e86f5c0f-bfc7-4d0d-ab17-231ac4c30a6c",
+    "manifest": {
+      "imageId": "sha256:fe0fa2d2be32ead530457f18e058af29b631bd8b1612a7c443446bb6fcbca03e",
+      "profile": "fixture@1.0.0",
+      "fixture": "contradictory",
+      "snapshotDigest": "2e765e734c8d8f4a54ca8d678f58b8be05f7df58f0e704559e6b0dc7359dcdfa",
+      "evaluator": "ucap-static@1.0.0",
+      "runtime": "node@26.15.1",
+      "method": "independent-static",
+      "classification": "synthetic",
+      "scope": "approved-fixtures",
+      "constraints": {
+        "network": "none",
+        "cpu": 0.5,
+        "memoryMiB": 256,
+        "processes": 64,
+        "deadlineSeconds": 120
+      },
+      "observedAt": "2026-12-31T17:10:26.502Z",
+      "collectionAuthorization": "e3cfe8e6-fb1d-41e2-98dc-014ef7e7dda9",
+      "assessmentId": "0a0b1ef5-14a7-4102-a36b-a0447fc74477",
+      "assetId": "72a4138a-6094-4971-948e-71c13247142e",
+      "retention": "synthetic-local",
+      "limitations": "Declarations only. No runtime or full-framework conclusion."
+    },
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "failed",
+          "detail": "Dockerfile line 2 declares final-stage USER 0. Effective runtime identity untested."
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "failed",
+          "detail": "dependencies.sample root declaration differs in lockfile. Manifest pin 1.0.0."
+        }
+      ]
+    }
+  }
+}
