@@ -142,6 +142,10 @@ PY
     badVersion=$(result=$report field version)
   elif [[ "$fixture" == contradictory ]]; then
     contradictory=$run
+  elif [[ "$fixture" == ai-good ]]; then
+    aiGood=$run
+    aiGoodAsset=$selected
+    aiGoodEvidence=$eid
   elif [[ "$fixture" == ai-bad ]]; then
     aiAsset=$selected
   elif [[ "$fixture" == ucap ]]; then
@@ -242,6 +246,8 @@ request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 governance_after_browser
 source tests/rotation.sh
 rotation_cases "$token"
+source tests/ai-drift.sh
+ai_drift
 # Reassess the expired asset under its original authorization. Keep the old sign-off historical.
 key=$(cat /proc/sys/kernel/random/uuid)
 request 200 POST "assets/$goodAsset/assessments" '' "$token"

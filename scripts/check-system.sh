@@ -6,6 +6,7 @@ mkdir -p "$UCAP_RESULTS"
 bash scripts/check-local-env.sh | tee "$UCAP_RESULTS/host.txt"
 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"
+bash scripts/check-mcp.sh
 bash scripts/check-evidence.sh
 docker build -t ucap-test-directory:1b tests/directory
 bash tests/directory/port-test.sh

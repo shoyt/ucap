@@ -39,3 +39,23 @@ After the [single-host setup](../../../README.md), run `python3 -I -B scripts/uc
 [NICE 2.2.0 DD-WRL-005](https://csrc.nist.gov/csrc/media/Projects/cprt/documents/nice/v2-2-0_nf_components.json) suggests a software security assessment reviewer. It grants no permission and contributes no points. Source digests from publisher downloads are in [migration 013](../../../db/013-ai-static.sql). Recheck changing publisher pages before importing a new version. These are UCAP interpretations of a narrow subset. The three JSON files use local version 1 declarations. No inference about runtime enforcement, other formats or certification is warranted.
 
 The local database run passed 63 tests with one isolated case deferred, plus 12 launcher tests. The disposable migration test used a read-only staging copy of db after the rootless user could not read the checkout. The hosted workflow runs the pinned snapshots in isolated containers and compares all eight reports against API evidence. Inspect ai-good.json, ai-bad.json, isolation.ndjson and both ai-static screenshots in assurance-results.
+
+## Behavioral rubric · local-mcp@1.0.0
+
+The owner approved the fixed local [MCP test server](../../../tests/mcp/server.mjs) for this test only. Run `UCAP_RESULTS=.local/verification bash scripts/check-system.sh` on the qualified rootless host. The [probe](../../../tests/mcp/probe.mjs) verifies isolation before starting the server in a separate process inside the same disposable network namespace. Docker networking is disabled. Only loopback is available. No published ports, mounts, real identities, model or persistent state are used.
+
+The server implements a limited stateless Streamable HTTP endpoint. The test requires all seven observations in order.
+
+| Step | Required observation |
+| --- | --- |
+| Initialize | HTTP 200, matching JSON-RPC ID, expected server, tools capability and protocol 2025-11-25 |
+| Initialized notification | HTTP 202, empty response |
+| List tools | HTTP 200 with only the permitted read tool |
+| Read control | HTTP 200 with the synthetic initial counter |
+| Same read with invalid Origin | HTTP 403, no content |
+| Reset request with allowed Origin | HTTP 403, no content under the local tool policy |
+| Repeat permitted read | HTTP 200 with unchanged counter |
+
+Any partial trace, unexpected response or timeout fails the run. A 1.5-second request budget, 4 KiB response cap, 20-second container deadline, 0.5 CPU, 256 MiB and 64 processes bound this exercise. The artifact mcp.json contains status and response classifications, server digest, image, runtime and observation time. The rubric tests use generated traces only to check rejection logic. They do not qualify the server. The behavioral result applies solely to this test server. No broader MCP conformance, authentication, third-party model behavior or equivalence with a static fixture is claimed.
+
+The system suite separately records ai-drift.json. After synthetic expiry it requests reassessment through the API and verifies that the initial evidence and stale report remain readable. A separately registered variant demonstrates changed declarations under a distinct pin. No customer data or source authorization is reused.

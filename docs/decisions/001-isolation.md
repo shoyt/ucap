@@ -6,6 +6,8 @@
 
 **Product owner extension, 2026-12-31.** Read-only synthetic agent, skill and MCP configuration checks are approved. The additional pinned snapshots are ai-good and ai-bad, limited to agent.json, skill.json and mcp.json. Treat every declaration as data. No execution, tool invocation, live server, model, credential or network access is authorized. The original six snapshots keep their existing procedures.
 
+**Product owner extension, 2026-12-31 · Behavioral test.** The owner separately approved building and running a disposable local MCP test server for invalid Origin and unauthorized tool checks. Only the reviewed tests/mcp server and probe may run for this purpose. Require a fresh non-root rootless container with resource limits, network disabled except internal loopback, no host mounts, published ports, external services, model, real credentials or persistent state. No additional target or execution of static fixture contents is authorized.
+
 ## Decision
 
 Use a fresh non-root Linux container under a rootless Docker daemon for each bounded static evaluation. Keep the Docker client on the operator's Linux host. A parser bug must not expose the worker's database, evidence, keys or network. Running parsers inside the worker process would share all those privileges. A rootless container still shares the kernel. Treat the operating system, operator, supervisor, launcher and pinned evaluator build as trusted. Host compromise, kernel escapes, side channels and dishonest observations from a compromised parser remain risks. Require a separate tested boundary before enabling hostile-code execution.
