@@ -25,8 +25,21 @@ jobs:
           python3 -I -B tests/isolation.py
       - name: Configure rootless Docker on this disposable Linux runner
         run: |
+          # Hosted runners may ship Docker without a configured Docker APT source.
+          sudo install -m 0755 -d /etc/apt/keyrings
+          sudo curl -fsSL --retry 3 https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+          sudo chmod a+r /etc/apt/keyrings/docker.asc
+          sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+          Types: deb
+          URIs: https://download.docker.com/linux/ubuntu
+          Suites: noble
+          Components: stable
+          Architectures: $(dpkg --print-architecture)
+          Signed-By: /etc/apt/keyrings/docker.asc
+          EOF
           sudo apt-get update -q
-          sudo apt-get install -y uidmap docker-ce-rootless-extras slirp4netns dbus-user-session
+          sudo apt-get install -y uidmap dbus-user-session slirp4netns docker-ce docker-ce-cli \
+            containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
           sudo systemctl disable --now docker.socket docker.service containerd.service
           sudo loginctl enable-linger "$USER"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
