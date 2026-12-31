@@ -8,7 +8,13 @@ cleanup() { docker compose down --volumes --timeout 8; }
 trap cleanup EXIT
 dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
+# The installer builds the evaluator exactly once. Check this image before using it.
+export UCAP_RESULTS=${UCAP_RESULTS:-.local/system}
+mkdir -p "$UCAP_RESULTS"
 bash scripts/start.sh
+python3 -I -B tests/isolation_runtime.py 2>&1 | tee "$UCAP_RESULTS/runtime.txt"
+python3 -I -B tests/isolation.py -v 2>&1 | tee "$UCAP_RESULTS/launcher.txt"
+python3 -I -B tests/isolation_docker.py | tee "$UCAP_RESULTS/isolation.ndjson"
 echo "PASS documented single-host installer on a fresh project"
 base="http://$(dc port api 3000)/v1"
 secret=$(openssl rand -hex 24)

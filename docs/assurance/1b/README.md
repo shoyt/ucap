@@ -172,3 +172,7 @@ Run `UCAP_RESULTS=.local/contracts bash scripts/check-system.sh` on the approved
 ## Consolidated verification
 
 See the [milestone report and artifact map](gate.md). The following checkpoint invokes the documented installer in a new disposable project, adds the host persistence and limits probe, and compares all six API evidence responses against isolated evaluation artifacts. Locally, `scripts/verify_results.py` comparison functions accepted the original 1a records with their original six pins, rejected their outdated UCAP snapshot against the current catalog, and verified the dimensions of 14 Chromium captures plus the three keyboard trace events. The fresh combined verification requires the hosted rootless runner. Run `UCAP_RESULTS=results bash scripts/check-system.sh` and verify the conclusion, revision and verification.json in the matching assurance-results artifact. The test runner generates the index only after all included checks complete.
+
+### Installer replay correction
+
+[04f2e3b failed the final report comparison](https://github.com/shoyt/ucap/actions/runs/53040505602). Both evaluator builds produced the same platform manifest (`8b7d0083e548`) but different attestation manifests. Docker's image index IDs changed from `3a932441098f` to `9dcf5d48ab2f` between isolated evaluation and the API run. The installer now performs the only build. Runtime isolation, standalone evaluation and assessed reports all use that installed image. The verification script still requires exact matching IDs, pins and observations.

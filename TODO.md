@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Check the installer and archive verification run against the [1b gate report](docs/assurance/1b/gate.md). Keep new assessment targets outside scope until separately approved under ADR-001. Active Directory compatibility remains unverified.
+**Next action ·** Check the corrected single-build installer and archive verification run against the [1b gate report](docs/assurance/1b/gate.md). Keep new assessment targets outside scope until separately approved under ADR-001. Active Directory compatibility remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
