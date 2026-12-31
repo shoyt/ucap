@@ -65,7 +65,7 @@ export class Resources {
       [organizationId, assessmentId],
     );
     if (!approval) throw missing();
-    return approval;
+    return { ...approval, approvedAt: approval.approvedAt.toISOString() };
   }
   async handle(
     operation: string,

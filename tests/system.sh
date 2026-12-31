@@ -179,6 +179,7 @@ request 400 POST "$approval" '{"expectedVersion":3,"ticket":" "}' "$reviewToken"
 [[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
 request 200 POST "$approval" "$decision" "$reviewToken"
 record=$result
+[[ $(field approvedAt) == *Z ]]
 [[ $(field reviewerId) == "$reviewer" && $(field evidenceId) == "$goodEvidence" ]]
 request 200 POST "$approval" "$decision" "$reviewToken"
 [[ $result == "$record" ]]
