@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { constants as flags } from "node:fs";
 import { link, open, opendir, realpath, stat, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -35,6 +36,14 @@ async function readPrivate(path: string, size: number) {
 }
 export class MountedKeys implements KeyProvider {
   constructor(private readonly directory: string) {}
+  async fingerprint(version: number) {
+    const bytes = await this.get(version);
+    try {
+      return createHash("sha256").update(bytes).digest("hex");
+    } finally {
+      bytes.fill(0);
+    }
+  }
   async get(version: number) {
     if (!Number.isSafeInteger(version) || version <= 0) throw Error("Invalid key version");
     const path = join(this.directory, `local.${version}.key`);

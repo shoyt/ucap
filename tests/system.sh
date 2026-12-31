@@ -224,6 +224,8 @@ printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
 governance_after_browser
+source tests/rotation.sh
+rotation_cases "$token"
 object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
 dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
 request 409 GET "evidence/$goodEvidence" '' "$token"

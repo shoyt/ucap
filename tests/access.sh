@@ -59,6 +59,7 @@ request 409 POST admin/users "${local_user/$pw/$secret}" "$admin"
 unset key
 request 200 POST session "$login"
 reader_token=$(field token)
+request 403 GET admin/key-rotations '' "$reader_token"
 request 403 GET admin/access '' "$reader_token"
 request 200 GET "assets/$asset" '' "$reader_token"
 request 403 GET "assets/$second" '' "$reader_token"
@@ -187,6 +188,8 @@ for sensitive in "$pw" "$secret" "$first" "$fresh" "$admin"; do
 done
 [[ $result != *"$foreign_role"* && $result != *"$foreign_team"* && $result != *"$foreign_asset"* ]]
 echo 'PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction'
+source tests/rotation.sh
+rotation_cases "$admin"
 runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
   runner='/mnt/c/Program Files/nodejs/node.exe'

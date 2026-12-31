@@ -262,7 +262,11 @@ export class EvidenceStore {
     for (let i = 0; i < bytes.length; i += 65536) yield bytes.subarray(i, i + 65536);
   }
 
-  async activate(actor: EvidenceActor, version: number) {
+  async activate(
+    actor: EvidenceActor,
+    version: number,
+    authorize?: (db: PoolClient) => Promise<void>,
+  ) {
     if (!Number.isSafeInteger(version) || version < 2) throw Error("Invalid key version");
     const key = await this.options.keys.get(version);
     try {
@@ -281,6 +285,7 @@ export class EvidenceStore {
       key.fill(0);
     }
     await transaction(this.pool, async (db) => {
+      await authorize?.(db);
       const previous = await db.query(
         "UPDATE evidence_key_versions SET active=false WHERE active AND version<$1",
         [version],
@@ -295,7 +300,11 @@ export class EvidenceStore {
 
   // Each row has independent crash recovery. Concurrent work either wins
   // the revision check or is retried against the current key on the next pass.
-  async rewrapBatch(actor: EvidenceActor, limit = 16) {
+  async rewrapBatch(
+    actor: EvidenceActor,
+    limit = 16,
+    authorize?: (db: PoolClient) => Promise<void>,
+  ) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw Error("Invalid rewrap limit");
     const { rows } = await this.pool.query<Entry>(
       `SELECT ${columns} FROM evidence_objects WHERE state='verified'
@@ -317,6 +326,7 @@ export class EvidenceStore {
         key.key.fill(0);
       }
       const updated = await transaction(this.pool, async (db) => {
+        await authorize?.(db);
         const active = await db.query(
           "SELECT version FROM evidence_key_versions WHERE active AND version=$1 FOR SHARE",
           [key.version],

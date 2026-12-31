@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { createPool } from "@ucap/core";
+import { MountedKeys } from "@ucap/evidence";
 import { createVerifier, matches, type Principal, type Verifier } from "@ucap/identity";
 import { Problem } from "./resources.js";
 
@@ -60,11 +61,39 @@ export async function administer(
     if (!result.rowCount) throw new Problem(409, "CONSOLE_LIMIT");
     return result.rows[0].value;
   }
-  const { password, ...data } = body as Record<string, unknown>;
+  const { password, ...data } = (body ?? {}) as Record<string, unknown>;
   const local = operation === "adminCreateUser";
   if (local && hashing >= 1) throw new Problem(429, "RATE_LIMIT");
   if (local) hashing++;
   try {
+    if (operation === "adminKeyStatus" || operation === "adminKeyRotation") {
+      const status = await pool.query("SELECT rotation_status($1) AS value", [sessionId]);
+      if (operation === "adminKeyStatus") return status.rows[0].value;
+      let fingerprint: string | null = null;
+      if (data.action !== "cancel") {
+        const keys = new MountedKeys("/run/keys");
+        const target = data.target as number;
+        try {
+          fingerprint = await keys.fingerprint(target);
+          const active = status.rows[0].value.activeVersion;
+          if (data.action === "start" && target === active + 1) {
+            for (let n = 1; n <= active; n++) {
+              if ((await keys.fingerprint(n)) === fingerprint) throw Error("Reused key");
+            }
+          }
+        } catch {
+          throw new Problem(409, "KEY_UNAVAILABLE");
+        }
+      }
+      const result = await pool.query("SELECT request_rotation($1,$2,$3,$4,$5) AS value", [
+        sessionId,
+        params["Idempotency-Key"],
+        correlationId,
+        data,
+        fingerprint,
+      ]);
+      return result.rows[0].value;
+    }
     const verifier = local
       ? await createVerifier({ username: data.username, password })
       : undefined;
@@ -116,6 +145,8 @@ export async function administer(
           "CONSOLE_LIMIT",
           "IDEMPOTENCY_CONFLICT",
           "VERSION_CONFLICT",
+          "VERSION_OR_STATE_CONFLICT",
+          "KEY_UNAVAILABLE",
           "ACCOUNT_DISABLED",
           "SCOPE_REQUIRED",
         ].includes(error.message)

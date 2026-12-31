@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Check hosted governance results and the 1b-03 matrix before starting operational key rotation. Active Directory compatibility remains unverified.
+**Next action ·** Verify hosted rotation and recovery results, then exercise concurrent evidence creation through the operational workflow. Active Directory compatibility remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
@@ -101,7 +101,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1b-01 | Rerun all 1a checks for their defined scope. | [Passed locally at entry](docs/assurance/1b/README.md) · repeat before closing 1b |
 | 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · [OpenLDAP and local verified](docs/assurance/1b/ldap-directory.txt). [Local recovery passed](docs/assurance/1b/recovery-directory.txt). AD unverified. |
 | 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | [API and console checks](docs/assurance/1b/console.txt). [Team API and Chromium passed locally](docs/assurance/1b/teams.txt). [Active worker revocation and directory exclusion passed locally](docs/assurance/1b/revocation.txt). [Approval API](docs/assurance/1b/README.md) added. [Reviewer workspace](docs/security/access.md#browser-review) added. [Governance workflow](docs/security/governance.md) implemented. See the hosted checks for the matching revision. |
-| 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | Not run |
+| 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | [Operator workflow](docs/security/rotation.md) and [test record](docs/assurance/1b/README.md). Host restore and operational concurrency remain open. |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | Not run |
 | 1b-06 | Run the separately versioned TS/JS SDK quickstart and CI example on a fresh deployment. Measure setup effort and test contract drift, authorization, retries and idempotency. | Not run |
 | 1b-07 | Verify versioned imports, mapping limits and evaluator extension contracts. Follow the single-host installation, administration, diagnostic and SDK guides. | Not run |

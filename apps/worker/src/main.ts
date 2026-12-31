@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { createPool, log, recover } from "@ucap/core";
+import { advanceRotation } from "./rotation.js";
 
 const pool = createPool();
 const id = randomUUID();
@@ -18,6 +19,7 @@ while (!stopping) {
       [id],
     );
     await pool.query("DELETE FROM worker_status WHERE seen_at<now()-interval '1 hour'");
+    await advanceRotation(pool);
   } catch {
     log("worker.unavailable", { id });
   }
