@@ -1,0 +1,39 @@
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+{"event":"identity.bootstrapped","time":"2026-12-31T17:55:44.360Z"}
+{"event":"identity.bootstrap.failed","time":"2026-12-31T17:55:45.264Z","code":"ALREADY_BOOTSTRAPPED"}
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+PASS bootstrap, second use denied, migration replay preserved user
+PASS unsupported providers rejected before local login
+PASS login, invalid input and missing credentials
+PASS approved snapshots, idempotency, queued operation, version conflict and cancellation
+PASS scoped role grants and disabled account
+Assessment submitted
+PASS good verified pass
+Assessment submitted
+PASS bad failed blocked
+Assessment submitted
+PASS incomplete insufficient blocked
+Assessment submitted
+PASS unsupported unsupported blocked
+Assessment submitted
+PASS contradictory failed blocked
+Assessment submitted
+PASS ucap verified pass
+PASS cross-organization and scoped asset/assessment/evidence denials
+PASS expired observations blocked, corrupted object quarantined
+Assessment submitted
+PASS CLI registration, operation status, finding and evidence retrieval
+PASS session expiration, revocation and login throttle
+PASS no fixture password or bearer token in application logs

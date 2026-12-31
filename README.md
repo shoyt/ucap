@@ -22,6 +22,8 @@ On a new deployment, provision the first administrator once. Use a username of 3
 python3 -I -B scripts/ucap.py bootstrap
 ```
 
+For a lost local administrator password, follow the [trusted-host recovery procedure](docs/security/recovery.md). It requires a ticket, invalidates previous sessions and preserves account scope.
+
 ## Demonstrate an assessment
 
 When upgrading from 1a, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account. The LDAP dependency changed the approved UCAP lockfile digest. Finish any queued self-assessments before upgrading and register the new UCAP snapshot before requesting a new self-assessment.

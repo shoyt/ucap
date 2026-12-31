@@ -90,3 +90,44 @@ base="http://$(dc port api 3000)/v1"
 login 503 ldap "$local_secret"
 login 200 local "$local_secret"
 echo 'PASS hostname mismatch and directory outage fail closed, local login remains available'
+# Recovery must still work without directory service and with a matching alias.
+current=$(field token)
+admin_id=$(sql "SELECT id FROM users WHERE provider='local'")
+replacement=$(openssl rand -hex 24)
+recover() {
+  account "$3" | python3 -I -B scripts/recover.py --user-id "$1" --ticket "$2"
+}
+deny_recovery() {
+  if recover "$@" 2>/dev/null; then echo 'Unexpected recovery success' >&2; exit 1; fi
+}
+[[ $(sql "SELECT count(*) FROM pg_roles WHERE rolname IN ('ucap_api','ucap_worker','ucap_bootstrap')
+  AND has_function_privilege(rolname,'recover_local_admin(uuid,text,text,bytea,bytea)','EXECUTE')") == 0 ]]
+deny_recovery "$admin_id" SHORT weak
+deny_recovery "$reader" DIRECTORY "$replacement"
+sql "UPDATE users SET disabled=true WHERE id='$admin_id'"
+deny_recovery "$admin_id" DISABLED "$replacement"
+sql "UPDATE users SET disabled=false WHERE id='$admin_id'; UPDATE role_grants SET asset_id='$asset' WHERE user_id='$admin_id'"
+deny_recovery "$admin_id" SCOPED "$replacement"
+sql "UPDATE role_grants SET asset_id=NULL WHERE user_id='$admin_id'"
+[[ $(sql "SELECT count(*) FROM administrator_recoveries WHERE NOT succeeded") == 3 ]]
+login 200 local "$local_secret"
+prior=$(field token)
+echo 'PASS recovery denied weak input, LDAP target, disabled account and scoped administrator'
+recover "$admin_id" RECOVERY-1 "$replacement"
+request 401 GET session '' "$current"
+request 401 GET session '' "$prior"
+login 401 local "$local_secret"
+login 200 local "$replacement"
+fresh=$(field token)
+request 200 GET "assets/$asset" '' "$fresh"
+deny_recovery "$admin_id" RECOVERY-1 "$local_secret"
+request 200 GET session '' "$fresh"
+login 200 local "$replacement"
+[[ $(sql "SELECT count(*) FROM administrator_recoveries WHERE succeeded AND revoked_sessions>=2 AND requested_id='$admin_id'") == 1 ]]
+# Simulate an old-generation insert that completed after the reset.
+sql "UPDATE sessions SET revoked_at=NULL WHERE user_id='$admin_id' AND credential_generation=0"
+request 401 GET session '' "$prior"
+[[ $(sql "SELECT count(*) FROM users WHERE provider='ldap' AND password_hash IS NULL") == 1 ]]
+logs=$(dc logs api db worker)
+if grep -F -e "$replacement" -e "$fresh" <<<"$logs" >/dev/null; then exit 1; fi
+echo 'PASS audited local recovery during outage, old password, stale sessions and duplicate ticket rejected'

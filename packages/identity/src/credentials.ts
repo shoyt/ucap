@@ -66,7 +66,7 @@ export async function matches(password: string, verifier: Verifier | undefined):
   );
 }
 
-export async function bootstrap(pool: Pool, input: unknown): Promise<void> {
+export async function createVerifier(input: unknown) {
   if (
     typeof input !== "object" ||
     !input ||
@@ -82,6 +82,11 @@ export async function bootstrap(pool: Pool, input: unknown): Promise<void> {
   const name = normalizeLogin(input.username);
   const salt = randomBytes(16);
   const hash = await derive(input.password, salt);
+  return { name, salt, hash };
+}
+
+export async function bootstrap(pool: Pool, input: unknown): Promise<void> {
+  const { name, salt, hash } = await createVerifier(input);
   const { rows } = await pool.query<{ created: boolean }>(
     "SELECT bootstrap_local($1, $2, $3) AS created",
     [name, salt, hash],

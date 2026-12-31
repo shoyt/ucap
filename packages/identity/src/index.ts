@@ -100,8 +100,8 @@ export class Authenticator {
         const {
           rows: [session],
         } = await client.query<{ expires_at: Date }>(
-          `INSERT INTO sessions(organization_id, user_id, token_digest)
-           SELECT organization_id, id, $1 FROM users
+          `INSERT INTO sessions(organization_id, user_id, token_digest, credential_generation)
+           SELECT organization_id, id, $1, credential_generation FROM users
            WHERE id=$2 AND organization_id=$3 AND NOT disabled
              AND password_hash=$4 AND password_salt=$5 AND password_profile=$6
            RETURNING expires_at`,
@@ -135,7 +135,8 @@ export class Authenticator {
     } = await this.pool.query<Principal>(
       `SELECT s.id AS "sessionId", s.organization_id AS "organizationId", s.user_id AS "userId"
        FROM sessions s JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
-       WHERE s.directory_version IS NOT DISTINCT FROM u.directory_version
+       WHERE s.credential_generation=u.credential_generation
+         AND s.directory_version IS NOT DISTINCT FROM u.directory_version
          AND s.token_digest=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND NOT u.disabled`,
       [digest(token)],
     );
@@ -149,7 +150,8 @@ export class Authenticator {
        JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
        JOIN role_grants g ON (g.organization_id,g.user_id)=(s.organization_id,s.user_id)
        JOIN role_permissions p ON p.role_id=g.role_id
-       WHERE s.directory_version IS NOT DISTINCT FROM u.directory_version
+       WHERE s.credential_generation=u.credential_generation
+         AND s.directory_version IS NOT DISTINCT FROM u.directory_version
          AND (u.directory_role IS NULL OR u.directory_role=g.role_id)
          AND s.id=$1 AND s.organization_id=$2 AND s.user_id=$3
          AND NOT u.disabled AND s.expires_at>now() AND s.revoked_at IS NULL

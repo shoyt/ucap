@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Add audited local administrator recovery, including session revocation and disabled-account denial. Active Directory remains unverified.
+**Next action ·** Build scoped user and role administration with escalation tests (1b-03). Active Directory compatibility remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
@@ -99,7 +99,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
 | 1b-01 | Rerun all 1a checks for their defined scope. | [Passed locally at entry](docs/assurance/1b/README.md) · repeat before closing 1b |
-| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · [OpenLDAP and local verified](docs/assurance/1b/ldap-directory.txt). AD and recovery open. |
+| 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · [OpenLDAP and local verified](docs/assurance/1b/ldap-directory.txt). [Local recovery passed](docs/assurance/1b/recovery-directory.txt). AD unverified. |
 | 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | Not run |
 | 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | Not run |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | Not run |
@@ -148,3 +148,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Reverified 1a on 4e2693f and added the ADR-001 runtime probe to the pipeline. | [1b entry evidence](docs/assurance/1b/README.md). Keep the six approved pins and synthetic scope. |
 | 2026-12-31 | CLI selects local explicitly. Omitted provider remains local for existing v1 clients. Unsupported selections fail before local lookup. | [System results](docs/assurance/1b/local-system.txt). Keep 1b-02 open for real directory tests and recovery. |
 | 2026-12-31 | Hosted baseline passed on 8985fe8. Added explicit LDAPS sign-in with one preprovisioned group and role per account. Reviewed new lockfile and updated only the UCAP self-snapshot pin. | [Directory verification](docs/assurance/1b/README.md). Test administrator recovery next. |
+| 2026-12-31 | [LDAP CI passed](https://github.com/shoyt/ucap/actions/runs/53011836559). Verified ticketed local bootstrap administrator recovery during directory outage. No reset grants to runtime roles. | [Recovery limits](docs/security/recovery.md). Continue 1b-03 and keep AD compatibility open. |
