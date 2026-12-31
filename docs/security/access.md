@@ -1,0 +1,25 @@
+# Access administration
+
+Use synthetic identities and assets on a trusted, loopback-only development host. Run `bash scripts/start.sh` in Ubuntu to build the current image and apply migrations. The bootstrap administrator receives the reserved `access.manage` permission through the organization-wide Administrator role. The administration API requires an enabled local operator with this permission and a live session. The API cannot issue this permission or modify a protected grant. Use [host recovery](recovery.md) if the original administrator loses the password.
+
+## API workflow
+
+Sign in through `POST /v1/session` and use the bearer token on every request. The [OpenAPI contract](../../contracts/openapi.json) defines the exact request and response shapes. Each mutation requires a new UUID `Idempotency-Key`. Reuse it only for an identical retry. Updates include the current integer `expectedVersion`. Refresh the snapshot on HTTP 409. The server serializes changes per organization and commits the audit event in the same transaction.
+
+| Under /v1/admin | Operation |
+| --- | --- |
+| GET /access | Current actor ID, roles, delegable permissions, accounts, scopes, assets and latest 25 changes in the actor's organization |
+| POST /roles and PUT /roles/{id} | Create or rename a role and replace its permissions. An empty list removes all authority. |
+| POST /users | Create a local identity with lowercase username, unique 15–128 character password and explicit grants. An empty list gives no resource access. |
+| PUT /users/{id} | Replace grants and enabled state. Existing sessions become invalid. Directory users can receive only their provisioned mapped role. |
+| POST /service-accounts and PUT /service-accounts/{id} | Create or edit a passwordless account. Changes invalidate its tokens. |
+| POST /service-accounts/{id}/credentials | Issue or rotate a bearer token for 1–30 days with at least one asset grant. |
+| POST /service-accounts/{id}/revocations | Revoke the current credential without deleting the account or audit history. |
+
+1. Create a role with `{"name":"Report readers","permissions":["asset.read","assessment.read"]}`. Save its returned ID.
+2. Select an asset ID from the snapshot. Each grant pairs a role ID and an asset ID. Only human accounts may use a null asset for organization-wide access. Registration requires organization scope. The fixed permission catalog reflects implemented operations. A new role never creates new operations.
+3. Create a service account with `{"username":"reports","grants":[{"roleId":"<role UUID>","assetId":"<asset UUID>"}]}`. Use its ID and version to issue a credential with `{"expectedVersion":1,"days":7}`.
+4. Save the returned token immediately in an approved secret store. Only its digest is persisted. An identical retry confirms the original version and omits the token. If delivery is uncertain, reload the current version and rotate again. Call the regular asset or assessment API with this token, never a login password.
+5. Revoke or disable access when no longer needed. Changing role permissions applies to existing grants on subsequent permission checks. The worker checks current grants before dispatch and finalization. Revoking a token alone does not cancel work already submitted.
+
+The initial console supports 500 accounts, roles and assets per organization and 32 grants per edit. Oversized snapshots fail explicitly. Use disablement and permission removal to preserve identities and history. Administrator delegation, directory mapping provisioning, general password reset, team management and approval workflows remain separate work. The audit records contain actor, target, change details excluding credentials, request and correlation identifiers, version and time. Database-owner tampering and external audit anchoring remain outside this verification.

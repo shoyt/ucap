@@ -8,6 +8,7 @@ import { Authenticator, IdentityError } from "@ucap/identity";
 import { Ajv } from "ajv";
 import { default as formats } from "ajv-formats";
 import type { Request, Response } from "express";
+import { administer } from "./access.js";
 import { Problem, Resources } from "./resources.js";
 
 const pool = createPool();
@@ -118,6 +119,8 @@ class HttpApi {
         const actor = await identity.authenticate(req.headers.authorization);
         if (operation === "logout") await identity.revoke(actor);
         else if (operation === "me") result = actor;
+        else if (operation.startsWith("admin"))
+          result = await administer(pool, actor, operation, params, body, correlationId);
         else result = await resources.handle(operation, actor, params, body, correlationId);
       } else if (!["ready", "live"].includes(operation)) throw new Problem(403, "DENIED");
       if (!route.response(result)) throw new Problem(500, "CONTRACT_VIOLATION");

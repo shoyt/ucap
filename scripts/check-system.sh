@@ -11,3 +11,4 @@ bash scripts/check-evidence.sh
 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"
 docker build -t ucap-test-directory:1b tests/directory
 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
+bash tests/access.sh | tee "$UCAP_RESULTS/access.txt"

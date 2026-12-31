@@ -2,7 +2,7 @@
 
 **Milestone 1b · Enterprise experience and integration — in progress**
 
-**Next action ·** Build scoped user and role administration with escalation tests (1b-03). Active Directory compatibility remains unverified.
+**Next action ·** Build the administration console and verify it in a real browser. Active Directory compatibility remains unverified.
 
 **Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
@@ -100,7 +100,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | --- | --- | --- |
 | 1b-01 | Rerun all 1a checks for their defined scope. | [Passed locally at entry](docs/assurance/1b/README.md) · repeat before closing 1b |
 | 1b-02 | Test LDAP/AD, group mapping, explicit local login and recovery against a test directory. Prove failed directory login cannot fall back to another identity. | [Partial](docs/assurance/1b/README.md) · [OpenLDAP and local verified](docs/assurance/1b/ldap-directory.txt). [Local recovery passed](docs/assurance/1b/recovery-directory.txt). AD unverified. |
-| 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | Not run |
+| 1b-03 | Administer users, teams, roles, permissions, service accounts and scopes via API and GUI. Deny escalation and self-approval. Exercise risk and remediation governance. | [Administration API verified](docs/assurance/1b/access.txt). Console, team and governance work open. |
 | 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | Not run |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | Not run |
 | 1b-06 | Run the separately versioned TS/JS SDK quickstart and CI example on a fresh deployment. Measure setup effort and test contract drift, authorization, retries and idempotency. | Not run |
@@ -150,3 +150,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Hosted baseline passed on 8985fe8. Added explicit LDAPS sign-in with one preprovisioned group and role per account. Reviewed new lockfile and updated only the UCAP self-snapshot pin. | [Directory verification](docs/assurance/1b/README.md). Test administrator recovery next. |
 | 2026-12-31 | [LDAP CI passed](https://github.com/shoyt/ucap/actions/runs/53011836559). Verified ticketed local bootstrap administrator recovery during directory outage. No reset grants to runtime roles. | [Recovery limits](docs/security/recovery.md). Continue 1b-03 and keep AD compatibility open. |
 | 2026-12-31 | [Recovery CI passed](https://github.com/shoyt/ucap/actions/runs/53012617134). The owner authorized making shoyt/ucap public. Gitleaks 8.30.1 reported no leaks in the eight commits through 36290f9 or the logs and artifacts of the six hosted runs. | Continue to use synthetic data only. Production deployment and certification remain outside this authorization. |
+| 2026-12-31 | Added access administration with protected local operator, versioned changes and asset-only machine grants. | [API and limits](docs/security/access.md). Follow with console and browser checks. |

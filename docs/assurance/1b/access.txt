@@ -1,0 +1,12 @@
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+{"event":"identity.bootstrapped","time":"2026-12-31T18:13:31.389Z"}
+PASS anonymous, self-change, protected roles and unsupported permission denied
+PASS user lifecycle, restricted grants, cross-organization denial, replay, stale versions and live permission revocation
+PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction

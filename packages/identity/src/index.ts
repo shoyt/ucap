@@ -11,6 +11,7 @@ import {
 
 import { directoryLogin } from "./directory.js";
 
+export { createVerifier, matches, type Verifier } from "./credentials.js";
 export { IdentityError };
 
 export type Principal = {
