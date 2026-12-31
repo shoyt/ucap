@@ -4,7 +4,7 @@ UCAP independently inspects approved work product snapshots and links each narro
 
 [Work plan and gate matrix](TODO.md) · [Architecture](docs/architecture.md) · [Threat model](docs/security/threat-model.md) · [HTTP contract](contracts/openapi.json) · [Verification record](docs/assurance/1a/README.md)
 
-[Scheduled reassessment and scoped expiry events](docs/reassessment.md)
+[Scheduled reassessment and scoped expiry events](docs/reassessment.md) · [Operations and upgrades](docs/operations.md)
 
 [Milestone 1c · Synthetic AI configuration checks and review](docs/assurance/1c/README.md)
 
@@ -45,7 +45,7 @@ python3 -I -B scripts/ucap.py show <assessment-id>
 
 Replace `<assessment-id>` with the returned UUID. The operator runs the launcher once per eligible job, oldest first. Run it again for additional queued jobs. The resident worker monitors leases and recovery. The launcher asks the supervisor to claim work, runs the isolated check and submits bounded observations. Neither the worker nor the API mounts the Docker socket. `show` can also inspect queued or interrupted operations. To cancel, run `python3 -I -B scripts/ucap.py cancel <assessment-id> <version>`.
 
-The [contradictory report](docs/assurance/1a/contradictory.json) shows a declared root user and inconsistent dependency pin despite the supplied success claim. Other allowed inputs are `good`, `bad`, `incomplete`, `unsupported` and `ucap`. The last covers only the project's deployment Dockerfile, root package manifest and root lockfile. A pass applies strictly to the two local checks. See [mapping limits](docs/frameworks.md) and [scoring](docs/decisions/003-jobs-scoring.md).
+The [contradictory report](docs/assurance/1a/contradictory.json) shows a declared root user and inconsistent dependency pin despite the supplied success claim. Other original inputs are `good`, `bad`, `incomplete`, `unsupported` and `ucap`. The last covers only the project's deployment Dockerfile, root package manifest and root lockfile. A pass applies strictly to the selected profile. The ai-good and ai-bad fixtures use three read-only checks in a separate profile. See [mapping limits](docs/frameworks.md) and [scoring](docs/decisions/003-jobs-scoring.md).
 
 ## Public API
 

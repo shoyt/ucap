@@ -279,6 +279,17 @@ request 409 GET "evidence/$goodEvidence" '' "$token"
 request 409 GET "assessments/$good" '' "$token"
 [[ $(sql "SELECT state FROM evidence_objects WHERE id='$goodEvidence'") == quarantined ]]
 echo 'PASS expired observations blocked, corrupted object quarantined'
+bash scripts/metrics.sh > "$UCAP_RESULTS/metrics.json"
+python3 -I -B - "$UCAP_RESULTS/metrics.json" <<'PY'
+import json,sys
+metrics=json.load(open(sys.argv[1]))
+assert set(metrics)=={"observedAt","recentWorkers","jobs","oldestQueuedSeconds","expiredLeases",
+                      "evidence","olderKeyDependencies","latestRotation","serviceCredentialsExpiringWithinDay"}
+assert metrics["recentWorkers"] >= 1 and metrics["expiredLeases"]==0
+assert metrics["evidence"]["quarantined"]==1 and metrics["latestRotation"]=="completed"
+assert metrics["jobs"]["completed"]>=8 and metrics["olderKeyDependencies"]==0
+print("PASS aggregate operations snapshot detects quarantine, completed rotation and worker health")
+PY
 # Exercise the public CLI in the same isolated deployment.
 export UCAP_PORT=${base#http://127.0.0.1:}
 export UCAP_PORT=${UCAP_PORT%/v1}

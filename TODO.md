@@ -2,7 +2,7 @@
 
 **Milestone 1d · Production assurance and release readiness — synthetic scope only**
 
-**Next action ·** Recheck the 1c proof and earlier gates, then verify scoped scheduling and release readiness. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
+**Next action ·** Review [1d evidence and open release checks](docs/assurance/1d/README.md) before any production decision. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
@@ -121,13 +121,13 @@ Update each row after execution. Replace `Not run` with the actual result and li
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
-| 1d-01 | Rerun all gates, interfaces, migrations and a fresh installation through assessment. Verify schedules, scoped triggers and repeatable drift detection. | [Scoped schedule and expiry checks](docs/reassessment.md) added. Verify against hosted API. |
-| 1d-02 | Measure throughput, latency, resource use, queue pressure, expired leases and recovery under load and failure. Record host, limits, first bottleneck and defects. | Local quota and forced recovery checks passed. Verify measurements under enforced container limits. |
-| 1d-03 | Restore PostgreSQL, encrypted objects, manifests and historical key access in a separate deployment. Verify history and integrity. | [Synthetic restore](docs/security/restore.md) passed through 1c. Repeat with subsequent revisions. |
-| 1d-04 | Execute security, dependency, secrets, static, container, mutation, system and browser checks. Retain SBOM, provenance, signing results and exceptions. | [Release checks](docs/assurance/1d/README.md) in progress. Tracked source scan and disposable signature tested locally. |
-| 1d-05 | Verify production isolation, authorized scope and supported controls. Confirm unsupported arbitrary execution remains disabled. | Not run |
-| 1d-06 | Reproduce UCAP self-assessment with an independent harness. Retain manifest, findings, evidence, gaps and human review needs. | Not run |
-| 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | Not run |
+| 1d-01 | Rerun all gates, interfaces, migrations and a fresh installation through assessment. Verify schedules, scoped triggers and repeatable drift detection. | [Scoped schedule and expiry checks](docs/reassessment.md) added. [Hosted API passed](https://github.com/shoyt/ucap/actions/runs/53057444697). |
+| 1d-02 | Measure throughput, latency, resource use, queue pressure, expired leases and recovery under load and failure. Record host, limits, first bottleneck and defects. | [Bounded queue profile passed](docs/assurance/1d/queue.json). Sustained end-to-end capacity remains unmeasured. |
+| 1d-03 | Restore PostgreSQL, encrypted objects, manifests and historical key access in a separate deployment. Verify history and integrity. | [Synthetic restore](docs/security/restore.md) passed again on c3ac35c. No off-host restore. |
+| 1d-04 | Execute security, dependency, secrets, static, container, mutation, system and browser checks. Retain SBOM, provenance, signing results and exceptions. | [Release checks](docs/assurance/1d/README.md) in progress. [Hosted inventory and signing rehearsal passed](https://github.com/shoyt/ucap/actions/runs/53057730729). OS package review remains open. |
+| 1d-05 | Verify production isolation, authorized scope and supported controls. Confirm unsupported arbitrary execution remains disabled. | Blocked for production. No production host or scope authorized. Synthetic runner isolation passed. |
+| 1d-06 | Reproduce UCAP self-assessment with an independent harness. Retain manifest, findings, evidence, gaps and human review needs. | [Verified bounded self-check](docs/assurance/1d/ucap.json) and [limitations](docs/assurance/1d/README.md). |
+| 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | [Operations guide](docs/operations.md) and aggregate counters added. External release remains on hold. |
 
 ## Close each milestone
 

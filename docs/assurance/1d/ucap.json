@@ -1,0 +1,112 @@
+{
+  "assessment": {
+    "assessmentId": "eabee4af-fcfa-4611-b8d8-010d966f794b",
+    "assetId": "0b349ab7-66f6-4a66-a321-c3908d01e456",
+    "status": "completed",
+    "version": 3,
+    "errorCode": null,
+    "report": {
+      "evidenceId": "23eeacfa-16f2-4ad0-9b92-71d16fe68eab",
+      "manifest": {
+        "imageId": "sha256:8a3e35bf7c47293ba65fddb005bb198de13eac0d2da1fc49f8f87633d7706156",
+        "profile": "fixture@1.0.0",
+        "fixture": "ucap",
+        "snapshotDigest": "5916d5a629183196f741718d89a1e2dac9055fafdb428247c23ba68a61290c0a",
+        "evaluator": "ucap-static@1.1.0",
+        "runtime": "node@26.15.1",
+        "method": "independent-static",
+        "classification": "internal-configuration",
+        "scope": "approved-fixtures",
+        "constraints": {
+          "network": "none",
+          "cpu": 0.5,
+          "memoryMiB": 256,
+          "processes": 64,
+          "deadlineSeconds": 120
+        },
+        "observedAt": "2026-12-31T23:47:54.642Z",
+        "collectionAuthorization": "c69e0ab4-2fec-4ca3-9640-ce5f09bf51d2",
+        "assessmentId": "eabee4af-fcfa-4611-b8d8-010d966f794b",
+        "assetId": "0b349ab7-66f6-4a66-a321-c3908d01e456",
+        "retention": "synthetic-local",
+        "limitations": "Declarations only. No runtime or full-framework conclusion."
+      },
+      "method": "weighted@1.0.0",
+      "score": 10,
+      "coverage": 1,
+      "weights": {
+        "verified": 2,
+        "conclusive": 2,
+        "total": 2
+      },
+      "gate": "pass",
+      "blockers": [],
+      "findings": [
+        {
+          "procedure": "container-user",
+          "controlId": "LOCAL-01",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare a numeric non-root final user in the supported container recipe.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.9.2",
+          "limitation": "No runtime identity or documentation verification.",
+          "state": "verified"
+        },
+        {
+          "procedure": "lock-consistency",
+          "controlId": "LOCAL-02",
+          "weight": 1,
+          "mandatory": true,
+          "critical": false,
+          "requirement": "Keep the supported root dependency declarations consistent with the lockfile.",
+          "relatedTask": "nist.sp.800-218@1.1:PW.4.4",
+          "limitation": "No dependency safety or lifecycle conclusion.",
+          "state": "verified"
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "evidenceId": "23eeacfa-16f2-4ad0-9b92-71d16fe68eab",
+    "manifest": {
+      "imageId": "sha256:8a3e35bf7c47293ba65fddb005bb198de13eac0d2da1fc49f8f87633d7706156",
+      "profile": "fixture@1.0.0",
+      "fixture": "ucap",
+      "snapshotDigest": "5916d5a629183196f741718d89a1e2dac9055fafdb428247c23ba68a61290c0a",
+      "evaluator": "ucap-static@1.1.0",
+      "runtime": "node@26.15.1",
+      "method": "independent-static",
+      "classification": "internal-configuration",
+      "scope": "approved-fixtures",
+      "constraints": {
+        "network": "none",
+        "cpu": 0.5,
+        "memoryMiB": 256,
+        "processes": 64,
+        "deadlineSeconds": 120
+      },
+      "observedAt": "2026-12-31T23:47:54.642Z",
+      "collectionAuthorization": "c69e0ab4-2fec-4ca3-9640-ce5f09bf51d2",
+      "assessmentId": "eabee4af-fcfa-4611-b8d8-010d966f794b",
+      "assetId": "0b349ab7-66f6-4a66-a321-c3908d01e456",
+      "retention": "synthetic-local",
+      "limitations": "Declarations only. No runtime or full-framework conclusion."
+    },
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "container-user",
+          "outcome": "verified",
+          "detail": "Dockerfile line 15 declares final-stage USER 1000. Effective runtime identity untested."
+        },
+        {
+          "procedure": "lock-consistency",
+          "outcome": "verified",
+          "detail": "7 exact root dependency pins match both lockfile v3 root metadata and node_modules entries. Workspaces and transitive dependencies untested."
+        }
+      ]
+    }
+  }
+}
