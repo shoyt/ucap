@@ -78,7 +78,9 @@ const messages: Record<string, string> = {
   FINDING_NOT_CURRENT: "Only a current failed finding is eligible. Refresh to review the evidence.",
   GATE_BLOCKED: "The current gate is blocked. Refresh to review the findings.",
   ALREADY_APPROVED: "This assessment already has an approval. Refresh to see it.",
-  VERSION_OR_STATE_CONFLICT: "The assessment changed. Refresh before reviewing again.",
+  VERSION_OR_STATE_CONFLICT: "The record changed. Refresh before trying again.",
+  KEY_UNAVAILABLE:
+    "The host must provide a distinct staged key and all historical versions. Check the mounts before retrying.",
   DUPLICATE: "That name or grant already exists. Choose another.",
   VERSION_CONFLICT:
     "Someone else saved a change. Close the editor and refresh before trying again.",

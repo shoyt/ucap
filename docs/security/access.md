@@ -52,3 +52,11 @@ Choose a report. Read the profile, scope limitations, gate, score and coverage. 
 3. An identical retry returns the original record while the report and permissions remain eligible. A second approval or changed request conflicts. After an uncertain response, use `GET /v1/assessments/{assessmentId}/approval` with assessment and evidence read access to check the recorded reviewer, evidence, ticket, job version and time.
 
 Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment.
+
+## Asset registry
+
+Select **Asset registry** at local sign-in. The registry shows the latest 100 registrations with effective asset read access. Search filters that list by name, fixture or ID. The console indicates when additional registrations exist. Check the asset ID and pinned digest before requesting an assessment.
+
+Assessment history lists the ten latest requests for the selected asset when the account has assessment read access. The status describes execution. Inspect authenticated evidence and findings before drawing conclusions. A user with permission to start assessments can choose **Start assessment** and confirm with **Queue assessment**. The host operator runs the isolated assessment procedure. Use **Refresh assets** to see progress. If delivery is uncertain, check the history and retry the existing confirmation to reuse its request identifier. Dismissing the confirmation or signing out discards that identifier.
+
+The corresponding `GET /v1/assets` response contains `assets` and `truncated`. Each asset includes read and start capabilities and scoped history. The server rechecks access when a request is submitted. Unavailable history is distinct from an empty history. Registry visibility alone confers no access to evidence.

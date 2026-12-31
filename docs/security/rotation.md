@@ -32,3 +32,9 @@ Cancellation stops further envelope commits. Activation and completed writes per
 Check `activeVersion`, `latest.state`, `remaining` and `retained`. Counts refer to keys older than the current active version. Completion covers verified rows. Pending, quarantined and deleting rows can still depend on old keys. GET includes the latest 25 events with operator and correlation references. Preserve database audit records and review historical reads after rotation.
 
 Keep all historical versions for this milestone. Backups, retained objects and recovery points may depend on them even when counts reach zero. There is no automated retirement. A full restore requires consistent database, object and key backups and verification of historical access in isolation. Use the [synthetic restore rehearsal](restore.md) to check these dependencies. Production restore and retirement remain unverified.
+
+## Browser administration
+
+Sign into Access administration with the original local administrator account. Choose **Activity** and then **Key rotation**. The dialog shows the installation's active key, latest job state, remaining and retained counts, and up to 25 events. Expand an event for operator, rotation and request identifiers.
+
+Stage the key and check recovery copies on the host before starting. Enter a ticket such as `ROT-123`, confirm the installation-wide change and select the offered action. The confirmation is a browser safeguard and does not verify the backup. The server validates permissions, mounted keys, ticket format and job version. Select **Refresh status** after a connection error or to see worker progress. Refresh clears the confirmation. Verify completion and historical access before treating a rotation as finished.

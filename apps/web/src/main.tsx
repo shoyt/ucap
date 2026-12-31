@@ -21,9 +21,11 @@ import {
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Assets } from "./Assets";
 import { type Access, type Account, ApiError, api, failure, type Login, labels } from "./client";
 import { type Edit, Editor } from "./Editor";
 import { Reviewer } from "./Reviewer";
+import { Rotation } from "./Rotation";
 import "./style.css";
 
 const pages = [
@@ -60,12 +62,14 @@ function Credentials({
   start,
   notice,
 }: {
-  start: (l: Login, d: Access | null) => void;
+  start: (l: Login, d: Access | null, registry: boolean) => void;
   notice: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice);
-  const [review, setReview] = useState(false);
+  const [workspace, setWorkspace] = useState("admin");
+  const review = workspace === "review";
+  const registry = workspace === "assets";
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -78,8 +82,8 @@ function Credentials({
         username: data.get("username"),
         password: data.get("password"),
       });
-      const access = review ? null : await api<Access>("admin/access", session.token);
-      start(session, access);
+      const access = review || registry ? null : await api<Access>("admin/access", session.token);
+      start(session, access, registry);
     } catch (e) {
       setError(failure(e));
       if (session) await api("session", session.token, "DELETE").catch(() => undefined);
@@ -93,11 +97,15 @@ function Credentials({
         <Brand />
         <div className="intro">
           <div className="kicker">Engineering assurance</div>
-          <h1>{review ? "Assessment review" : "Access administration"}</h1>
+          <h1>
+            {registry ? "Asset registry" : review ? "Assessment review" : "Access administration"}
+          </h1>
           <p>
-            {review
-              ? "Inspect findings and their evidence before signing off on a passing report."
-              : "Control who can inspect assets, run assessments and read evidence."}
+            {registry
+              ? "Inspect authorized snapshots, start assessments and follow request history."
+              : review
+                ? "Inspect findings and their evidence before signing off on a passing report."
+                : "Control who can inspect assets, run assessments and read evidence."}
           </p>
         </div>
         <small>Uniform Compliance and Assurance Platform</small>
@@ -110,13 +118,14 @@ function Credentials({
           Workspace
           <select
             disabled={busy}
-            value={review ? "review" : "admin"}
+            value={workspace}
             onChange={(e) => {
-              setReview(e.target.value === "review");
+              setWorkspace(e.target.value);
               setError("");
             }}
           >
             <option value="admin">Access administration</option>
+            <option value="assets">Asset registry</option>
             <option value="review">Assessment review</option>
           </select>
         </label>
@@ -310,6 +319,7 @@ function Console({
               <h1>{title}</h1>
               <p>{desc}</p>
             </div>
+            {page === 3 && <Rotation token={token} expired={expired} />}
             {page !== 3 && (
               <Button
                 variant="contained"
@@ -584,7 +594,11 @@ function Console({
   );
 }
 function App() {
-  const [session, setSession] = useState<{ login: Login; access: Access | null }>();
+  const [session, setSession] = useState<{
+    login: Login;
+    access: Access | null;
+    registry: boolean;
+  }>();
   const [notice, setNotice] = useState("");
   const [dark, setDark] = useState(false);
   const theme = useMemo(
@@ -628,7 +642,14 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       {session ? (
-        session.access ? (
+        session.registry ? (
+          <Assets
+            token={session.login.token}
+            exit={exit}
+            dark={dark}
+            toggle={() => setDark(!dark)}
+          />
+        ) : session.access ? (
           <Console
             session={{ login: session.login, access: session.access }}
             exit={exit}
@@ -646,9 +667,9 @@ function App() {
       ) : (
         <Credentials
           notice={notice}
-          start={(login, access) => {
+          start={(login, access, registry) => {
             setNotice("");
-            setSession({ login, access });
+            setSession({ login, access, registry });
           }}
         />
       )}

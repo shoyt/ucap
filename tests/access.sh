@@ -19,6 +19,7 @@ credentials=$(printf '{"username":"console-admin","password":"%s"}' "$secret")
 printf %s "$credentials" | dc run --no-deps --rm -T bootstrap
 request 200 POST session "$credentials"
 admin=$(field token)
+request 401 GET assets
 request 401 GET admin/access
 request 200 GET admin/access '' "$admin"
 actor=$(field actorId)
@@ -110,6 +111,14 @@ request 200 GET "assets/$second" '' "$reader_token"
 request 403 POST "assets/$asset/assessments" '' "$reader_token"
 request 200 POST "assets/$second/assessments" '' "$reader_token"
 job=$(field id)
+request 200 GET assets '' "$reader_token"
+python3 -c 'import json,sys
+a={item["assetId"]:item for item in json.load(sys.stdin)["assets"]}
+first,second,job=sys.argv[1:]
+assert set(a)=={first,second}
+assert not a[first]["canStart"] and not a[first]["canRead"] and a[first]["history"]==[]
+assert a[second]["canStart"] and a[second]["canRead"]
+assert a[second]["history"][0]["assessmentId"]==job' "$asset" "$second" "$job" <<<"$result"
 key=$(uuid)
 request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","expectedVersion":1}' "$reader_token"
 request 404 GET "assessments/$job/approval" '' "$reader_token"
@@ -135,6 +144,9 @@ key=$(uuid)
 request 409 PUT "admin/teams/$team" "$update" "$admin"
 request 403 GET "assets/$second" '' "$reader_token"
 request 200 GET "assets/$asset" '' "$reader_token"
+request 200 GET assets '' "$reader_token"
+[[ $result == *"$asset"* && $result != *"$second"* && $result != *"$job"* ]]
+echo 'PASS asset registry filters tenant, scoped actions, history and live removal'
 echo 'PASS team scope, replay, escalation denial, foreign references, rollback, version conflict and live removal preserving direct access'
 request 200 PUT "admin/users/$reader" '{"disabled":true,"grants":[],"expectedVersion":1}' "$admin"
 request 401 GET session '' "$reader_token"

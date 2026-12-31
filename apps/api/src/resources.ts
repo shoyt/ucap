@@ -107,6 +107,37 @@ export class Resources {
     correlationId: string,
   ) {
     const { organizationId, userId } = actor;
+    if (operation === "assetRegistry") {
+      const { rows } = await this.pool.query(
+        `WITH rights AS (
+          SELECT DISTINCT g.asset_id,p.permission
+          FROM sessions s JOIN users u ON (u.organization_id,u.id)=(s.organization_id,s.user_id)
+          JOIN effective_grants g ON (g.organization_id,g.user_id)=(s.organization_id,s.user_id)
+          JOIN role_permissions p ON p.role_id=g.role_id
+          WHERE s.organization_id=$1 AND s.user_id=$2 AND s.id=$3 AND NOT u.disabled
+            AND s.credential_generation=u.credential_generation AND s.revoked_at IS NULL AND s.expires_at>now()
+            AND s.directory_version IS NOT DISTINCT FROM u.directory_version
+            AND (u.directory_role IS NULL OR u.directory_role=g.role_id)
+        ), visible AS (
+          SELECT a.id,a.name,a.fixture,a.snapshot_digest,a.authorized_at,
+            bool_or(permission='assessment.start') AS can_start,
+            bool_or(permission='assessment.read') AS can_read
+          FROM assets a JOIN rights r ON r.asset_id IS NULL OR r.asset_id=a.id
+          WHERE a.organization_id=$1
+          GROUP BY a.id HAVING bool_or(permission='asset.read')
+          ORDER BY a.authorized_at DESC,a.id DESC LIMIT 101
+        )
+        SELECT v.id AS "assetId",v.name,v.fixture,v.snapshot_digest AS "snapshotDigest",
+          v.can_start AS "canStart",v.can_read AS "canRead",
+          ARRAY(SELECT jsonb_build_object('assessmentId',a.id,'requestedAt',a.requested_at,'status',j.status)
+            FROM assessments a JOIN jobs j ON j.id=a.id AND j.organization_id=a.organization_id
+            WHERE v.can_read AND a.asset_id=v.id AND a.organization_id=$1
+            ORDER BY a.requested_at DESC,a.id DESC LIMIT 10) AS history
+        FROM visible v ORDER BY v.authorized_at DESC,v.id DESC`,
+        [organizationId, userId, actor.sessionId],
+      );
+      return { assets: rows.slice(0, 100), truncated: rows.length > 100 };
+    }
     if (operation === "reviewQueue") {
       // Only return discovery metadata. Reports still require verified evidence reads.
       const { rows } = await this.pool.query(

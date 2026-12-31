@@ -106,6 +106,25 @@ try {
   );
   await click("Activity");
   await row("deploy-check").getByText("Revoked credential").waitFor();
+  await click("Key rotation");
+  await dialog.getByText("Active key v2").waitFor();
+  await dialog.getByLabel("Change ticket").fill("ROT-321");
+  assert(await button("Start rotation").isDisabled());
+  await dialog.getByRole("checkbox").check();
+  await dialog.locator("summary").first().click();
+  assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await page.screenshot({ path: `${out}/rotation-mobile.png` });
+  // No v3 key is staged in this disposable project.
+  await click("Start rotation");
+  await dialog.getByText(/distinct staged key/).waitFor();
+  await click("Refresh status");
+  await dialog.getByText("Active key v2").waitFor();
+  assert(await button("Start rotation").isDisabled());
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.screenshot({ path: `${out}/rotation.png` });
+  await click("Close");
+  await dialog.waitFor({ state: "hidden" });
+  console.log("PASS rotation history, recovery confirmation, missing key denial and refresh");
   assert(
     await page.evaluate(() => [localStorage.length, sessionStorage.length].every((x) => x === 0)),
   );
@@ -117,6 +136,31 @@ try {
   await page.getByText("No completed assessments in your review scope.").waitFor();
   await click("Sign out");
   await page.getByLabel("Workspace").waitFor();
+  await page.getByLabel("Workspace").selectOption("assets");
+  await signIn("audit-user", pw);
+  await page.getByLabel("Search assets").fill("Orders");
+  await page.getByRole("heading", { name: "Orders" }).waitFor();
+  assert.equal(await button("Start assessment").count(), 0);
+  await click("Sign out");
+  await page.getByLabel("Workspace").selectOption("assets");
+  await signIn(username, password);
+  await page.getByLabel("Search assets").fill("Invoices");
+  await page.getByRole("heading", { name: "Invoices" }).waitFor();
+  await click("Start assessment");
+  await click("Queue assessment");
+  await page.getByText(/Assessment request accepted for Invoices/).waitFor();
+  await page.getByText("queued", { exact: true }).waitFor();
+  await page.screenshot({ path: `${out}/assets.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Refresh assets");
+  await page.getByText("queued", { exact: true }).waitFor();
+  await page.screenshot({ path: `${out}/assets-mobile.png`, fullPage: true });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click("Sign out");
+  await page.getByLabel("Workspace").waitFor();
+  console.log(
+    "PASS asset search, read-only controls, confirmed submission and persistent queued history",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "PASS browser",

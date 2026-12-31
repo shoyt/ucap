@@ -1877,6 +1877,103 @@
             "type": "boolean"
           }
         }
+      },
+      "AssetRegistry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assets",
+          "truncated"
+        ],
+        "properties": {
+          "assets": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "assetId",
+                "name",
+                "fixture",
+                "snapshotDigest",
+                "canStart",
+                "canRead",
+                "history"
+              ],
+              "properties": {
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
+                },
+                "fixture": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "bad",
+                    "incomplete",
+                    "unsupported",
+                    "contradictory",
+                    "ucap"
+                  ]
+                },
+                "snapshotDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "canStart": {
+                  "type": "boolean"
+                },
+                "canRead": {
+                  "type": "boolean"
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "assessmentId",
+                      "requestedAt",
+                      "status"
+                    ],
+                    "properties": {
+                      "assessmentId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "requestedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "queued",
+                          "running",
+                          "interrupted",
+                          "completed",
+                          "failed",
+                          "canceled"
+                        ]
+                      }
+                    }
+                  },
+                  "maxItems": 10
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },
@@ -2533,6 +2630,33 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "assetRegistry",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRegistry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Latest 50 completed assessments in the local reviewer's authorized scope"
       }
     },
     "/v1/assets/{assetId}": {
