@@ -10,8 +10,9 @@ async function finish() {
   const job = await readAttempt();
   const { jobId, fence, result } = job;
   try {
-    if (job.error !== undefined) throw Error("SANDBOX_FAILED");
+    // A denied heartbeat also causes the launcher to send a sandbox error.
     const scope = await target(job);
+    if (job.error !== undefined) throw Error("SANDBOX_FAILED");
     validateResult(result);
     if (typeof job.imageId !== "string" || !/^sha256:[0-9a-f]{64}$/.test(job.imageId))
       throw Error("INVALID_RESULT");

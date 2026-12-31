@@ -71,11 +71,21 @@ request 409 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.rea
 request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"expectedVersion":2}' "$admin"
 request 200 GET "assets/$asset" '' "$reader_token"
 key=$(uuid)
-team_body=$(printf '{"name":"Billing","memberIds":["%s"],"grants":%s}' "$reader" "${grants/$asset/$second}")
+# The direct role remains read-only. Only the team can authorize this job.
+request 200 POST admin/roles '{"name":"Team assessors","permissions":["asset.read","assessment.start"]}' "$admin"
+assessor=$(field id)
+key=$(uuid)
+team_grants=$(printf '[{"roleId":"%s","assetId":"%s"}]' "$assessor" "$second")
+team_body=$(printf '{"name":"Billing","memberIds":["%s"],"grants":%s}' "$reader" "$team_grants")
 request 403 POST admin/teams "$team_body" "$reader_token"
 request 403 POST admin/teams "${team_body/$reader/$actor}" "$admin"
-request 403 POST admin/teams "${team_body/$role/$root}" "$admin"
-request 404 POST admin/teams "${team_body/$role/$foreign_role}" "$admin"
+request 403 POST admin/teams "${team_body/$assessor/$root}" "$admin"
+request 404 POST admin/teams "${team_body/$assessor/$foreign_role}" "$admin"
+directory_user=$(sql "INSERT INTO users(organization_id,username,provider,password_profile,directory_dn,
+  directory_subject,directory_group,directory_role)
+  SELECT organization_id,'mapped-reader','ldap',NULL,'uid=mapped-reader,dc=example,dc=test',
+  gen_random_uuid(),'cn=readers,dc=example,dc=test',id FROM roles WHERE id='$role' RETURNING id")
+request 403 POST admin/teams "${team_body/$reader/$directory_user}" "$admin"
 outside=$(sql "INSERT INTO users(organization_id,username,provider,password_profile) VALUES('$other','external','service',null) RETURNING id")
 request 404 POST admin/teams "${team_body/$reader/$outside}" "$admin"
 foreign_asset=$(sql "INSERT INTO assets(id,organization_id,name,fixture,snapshot_digest,authorized_by)
@@ -92,11 +102,29 @@ unset key
 request 200 GET "assets/$second" '' "$reader_token"
 request 403 GET admin/access '' "$reader_token"
 key=$(uuid)
-update=$(printf '{"name":"Billing","memberIds":[],"grants":%s,"expectedVersion":1}' "${grants/$asset/$second}")
+update=$(printf '{"name":"Billing","memberIds":[],"grants":%s,"expectedVersion":1}' "$team_grants")
 request 404 PUT "admin/teams/$foreign_team" "$update" "$admin"
-request 404 PUT "admin/teams/$team" "${update/$role/$foreign_role}" "$admin"
+request 404 PUT "admin/teams/$team" "${update/$assessor/$foreign_role}" "$admin"
 request 200 GET "assets/$second" '' "$reader_token"
+request 403 POST "assets/$asset/assessments" '' "$reader_token"
+request 200 POST "assets/$second/assessments" '' "$reader_token"
+job=$(field id)
+attempt=$(dc exec -T worker node apps/worker/dist/claim.js)
+[[ $(result=$attempt field jobId) == "$job" ]]
+heartbeat() { printf %s "$attempt" | dc exec -T worker node apps/worker/dist/heartbeat.js; }
+[[ $(heartbeat) == '{"active":true}' ]]
+key=$(uuid)
 request 200 PUT "admin/teams/$team" "$update" "$admin"
+[[ $(heartbeat) == '{"active":false}' ]]
+failure=$(python3 -c 'import json,sys; print(json.dumps(dict(json.load(sys.stdin),error="SANDBOX_FAILED")))' <<<"$attempt")
+if printf %s "$failure" | dc exec -T worker node apps/worker/dist/finish.js; then exit 1; fi
+[[ $(sql "SELECT status||':'||error_code FROM jobs WHERE id='$job'") == failed:SCOPE_REVOKED ]]
+[[ $(sql "SELECT count(*) FROM job_events WHERE job_id='$job' AND status='failed' AND error_code='SCOPE_REVOKED'") == 1 ]]
+[[ $(sql "SELECT count(*) FROM reports WHERE assessment_id='$job'") == 0 ]]
+[[ $(sql "SELECT count(*) FROM evidence_objects WHERE assessment_id='$job'") == 0 ]]
+key=$(uuid)
+request 403 POST "assets/$second/assessments" '' "$reader_token"
+echo 'PASS mapped LDAP membership denied, team-only job claimed, heartbeat stopped after removal, revoked job failed without report or evidence'
 key=$(uuid)
 request 409 PUT "admin/teams/$team" "$update" "$admin"
 request 403 GET "assets/$second" '' "$reader_token"
@@ -146,7 +174,7 @@ key=$(uuid)
 request 409 POST "$path/credentials" '{"days":1,"expectedVersion":6}' "$admin"
 unset key
 request 200 GET admin/access '' "$admin"
-[[ $(sql "SELECT count(*) FROM access_changes") == 14 ]]
+[[ $(sql "SELECT count(*) FROM access_changes") == 15 ]]
 logs=$(dc logs api worker)
 audit=$(sql 'SELECT details FROM access_changes')
 for sensitive in "$pw" "$secret" "$first" "$fresh" "$admin"; do

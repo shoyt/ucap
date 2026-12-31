@@ -1,0 +1,16 @@
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+Verified 009-teams.sql
+PASS anonymous, self-change, protected roles and unsupported permission denied
+{"jobId":"caa448b6-2269-41a2-bb50-5a87cae1296c","code":"SCOPE_REVOKED"}
+PASS mapped LDAP membership denied, team-only job claimed, heartbeat stopped after removal, revoked job failed without report or evidence
+PASS team scope, replay, escalation denial, foreign references, rollback, version conflict and live removal preserving direct access
+PASS user lifecycle, restricted grants, cross-organization denial, replay, stale versions and live permission revocation
+PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction
+PASS browser 156.0.8078.79 admin role, permission update, team membership and removal, scoped grants, credential issuance and revocation, narrow viewport, logout and non-admin denial
