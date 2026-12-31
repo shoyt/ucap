@@ -1,10 +1,10 @@
 # UCAP work plan
 
-**Milestone 1c · Intelligent assurance — in progress within existing scope**
+**Milestone 1d · Production assurance and release readiness — synthetic scope only**
 
-**Next action ·** Review [1c evidence](docs/assurance/1c/README.md) and verify the approved disposable local MCP behavior rubric. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
+**Next action ·** Recheck the 1c proof and earlier gates, then verify scoped scheduling and release readiness. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
-**Verification ·** [1b gate report and limitations](docs/assurance/1b/gate.md) for source `8829d72`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
+**Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.
 
@@ -106,18 +106,18 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1b-06 | Run the separately versioned TS/JS SDK quickstart and CI example on a fresh deployment. Measure setup effort and test contract drift, authorization, retries and idempotency. | [SDK 0.1.0](sdk/javascript/README.md) and [verification](docs/assurance/1b/README.md). [Hosted quickstart and gate passed](https://github.com/shoyt/ucap/actions/runs/53039109311). |
 | 1b-07 | Verify versioned imports, mapping limits and evaluator extension contracts. Follow the single-host installation, administration, diagnostic and SDK guides. | [Pinned NIST recheck and extension procedure](docs/frameworks.md), mapping tests and diagnostics passed. [Installer replay and comparison passed](https://github.com/shoyt/ucap/actions/runs/53041228463). |
 
-### 1c · Intelligent assurance — in progress
+### 1c · Intelligent assurance — passed for the approved scope
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
-| 1c-01 | Rerun all earlier gates. | [Prior regression passed](https://github.com/shoyt/ucap/actions/runs/53041228463). Rerun on each push. |
+| 1c-01 | Rerun all earlier gates. | [Prior regression passed](https://github.com/shoyt/ucap/actions/runs/53056458912). Rerun on each push. |
 | 1c-02 | Test provider-independent interfaces with no model configured and during provider outages. Verify deterministic operation and default-deny external transmission. | Local checks passed with the provider disabled, denied and unavailable. See [verification](docs/assurance/1c/README.md). |
 | 1c-03 | Verify scoped OWASP, NIST and MCP profiles and NICE responsibility mappings. Detect deliberate agent, skill and MCP configuration defects with traceable static observations. | [Hosted static profile passed](https://github.com/shoyt/ucap/actions/runs/53055746337) including both AI fixtures, restoration, UI and independent report comparison. |
-| 1c-04 | Apply a bounded rubric to a real, expressly approved target. Record observations and limits. Mark blocked if unavailable, even if the harness passes. | Approved for the disposable local MCP server only. [Seven-step behavioral rubric](docs/assurance/1c/README.md) and negative tests added. Require a hosted server trace before passing. |
+| 1c-04 | Apply a bounded rubric to a real, expressly approved target. Record observations and limits. Mark blocked if unavailable, even if the harness passes. | [All seven steps passed](docs/assurance/1c/proof/mcp.json) on the approved isolated local server. |
 | 1c-05 | Test hostile instructions and model outputs against tool permissions, budgets, validation and redaction. Trace findings to models, evidence and uncertainty. | Denied tool requests and external providers in the trusted adapter tests. No live model or model-generated findings. |
-| 1c-06 | Display actual AI findings and provenance. Trigger reassessment by revision change and evidence expiry. Show drift while preserving history. | Partial. [Snapshot drift and explicit reassessment](docs/assurance/1c/README.md). Static configuration view added. No automated scheduler. |
+| 1c-06 | Display actual AI findings and provenance. Trigger reassessment by revision change and evidence expiry. Show drift while preserving history. | [Passed](docs/assurance/1c/gate.md) for expiry, historical snapshot drift and UI. Automated scheduling belongs to 1d. |
 
-### 1d · Production assurance and release readiness — on hold
+### 1d · Production assurance and release readiness — in progress
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
@@ -157,3 +157,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Confirmed GitHub push access and published both team checkpoints. Added one historical approval per passing assessment, restricted to another local account. | Verify the hosted completed-report cases. Keep risk acceptance separate from sign-off. |
 | 2026-12-31 | [Approval fix passed](https://github.com/shoyt/ucap/actions/runs/53023615698). Added review discovery and sign-off for local reviewers, masking asset names without asset.read. | Verify hosted Chrome results and keep sign-off separate from risk acceptance. |
 | 2026-12-31 | [Reviewer checks passed](https://github.com/shoyt/ucap/actions/runs/53027529059). Added scoped risk decisions and remediation with a shared finding history. | Check Chrome and PostgreSQL governance results. Keep 1b open. |
+| 2026-12-31 | Owner approved synthetic AI configuration checks and the isolated local MCP behavioral target. [1c passed](docs/assurance/1c/gate.md) after the IPC readiness correction. | Keep the same approved targets in 1d. No production deployment. |

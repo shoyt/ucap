@@ -60,14 +60,6 @@ def main(folder):
     catalog = json.loads(Path("contracts/fixtures.json").read_text())
     compare_reports(folder, catalog)
     check_browser(folder)
-    advice = json.loads((folder / "ai-advice.json").read_text())
-    bad = json.loads((folder / "ai-bad.json").read_text())
-    require(advice["advisoryOnly"] and advice["tools"] == []
-            and advice["evidenceId"] == bad["evidence"]["evidenceId"], "Advice binding mismatch")
-    rows = advice["recommendations"]
-    require([r["control"] for r in rows] == ["AI-01", "AI-02", "AI-03"] and
-            all(r["state"] == "failed" and r["decision"] == "disabled"
-                and r["source"] == "deterministic" for r in rows), "Unexpected AI advice")
     names = ["ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)

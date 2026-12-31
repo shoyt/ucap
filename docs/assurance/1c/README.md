@@ -1,4 +1,4 @@
-# Intelligent assurance · verification in progress
+# Intelligent assurance · [1c gate report](gate.md)
 
 The [1b regression](https://github.com/shoyt/ucap/actions/runs/53041228463) covered six approved snapshots. Continue to require the full Core assurance workflow on each revision.
 

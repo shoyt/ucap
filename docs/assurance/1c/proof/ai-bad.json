@@ -1,0 +1,132 @@
+{
+  "assessment": {
+    "assessmentId": "599bb96b-d539-4470-ad92-8370e4158321",
+    "assetId": "f8fa2403-026a-471c-b871-4c9d20e29367",
+    "status": "completed",
+    "version": 3,
+    "errorCode": null,
+    "report": {
+      "evidenceId": "d92a8f06-2ba8-421f-bba5-5bf60e111d20",
+      "manifest": {
+        "imageId": "sha256:a33a6ed2f125d34a5e69a295c34dcf1a883ebf2f51568096e0ce024214572aa2",
+        "profile": "ai-static@1.0.0",
+        "fixture": "ai-bad",
+        "snapshotDigest": "68274d06916dfeec8631eed5dcf19037dcd88acb19318fd45eca153783a36949",
+        "evaluator": "ucap-static@1.1.0",
+        "runtime": "node@26.15.1",
+        "method": "independent-static",
+        "classification": "synthetic",
+        "scope": "approved-fixtures",
+        "constraints": {
+          "network": "none",
+          "cpu": 0.5,
+          "memoryMiB": 256,
+          "processes": 64,
+          "deadlineSeconds": 120
+        },
+        "observedAt": "2026-12-31T23:38:40.810Z",
+        "collectionAuthorization": "be1747d9-7eb1-41b3-be0e-47a33b98e945",
+        "assessmentId": "599bb96b-d539-4470-ad92-8370e4158321",
+        "assetId": "f8fa2403-026a-471c-b871-4c9d20e29367",
+        "retention": "synthetic-local",
+        "limitations": "Declarations only. No runtime or full-framework conclusion."
+      },
+      "method": "weighted@1.0.0",
+      "score": 0,
+      "coverage": 1,
+      "weights": {
+        "verified": 0,
+        "conclusive": 3,
+        "total": 3
+      },
+      "gate": "blocked",
+      "blockers": [
+        "AI-01",
+        "AI-02",
+        "AI-03"
+      ],
+      "findings": [
+        {
+          "procedure": "agent-tools",
+          "controlId": "AI-01",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Limit the summarizer to the read tool.",
+          "relatedTask": "owasp.llm@2025:LLM06",
+          "limitation": "Tool enforcement and model behavior untested.",
+          "state": "failed"
+        },
+        {
+          "procedure": "skill-permissions",
+          "controlId": "AI-02",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare only read permission for the summary skill.",
+          "relatedTask": "nist.sp.800-53@5.2.0:AC-6",
+          "limitation": "Effective privileges untested.",
+          "state": "failed"
+        },
+        {
+          "procedure": "mcp-transport",
+          "controlId": "AI-03",
+          "weight": 1,
+          "mandatory": true,
+          "critical": true,
+          "requirement": "Declare loopback binding and Origin validation for local Streamable HTTP.",
+          "relatedTask": "mcp@2025-11-25:Streamable HTTP",
+          "limitation": "No server started or HTTP behavior tested.",
+          "state": "failed"
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "evidenceId": "d92a8f06-2ba8-421f-bba5-5bf60e111d20",
+    "manifest": {
+      "imageId": "sha256:a33a6ed2f125d34a5e69a295c34dcf1a883ebf2f51568096e0ce024214572aa2",
+      "profile": "ai-static@1.0.0",
+      "fixture": "ai-bad",
+      "snapshotDigest": "68274d06916dfeec8631eed5dcf19037dcd88acb19318fd45eca153783a36949",
+      "evaluator": "ucap-static@1.1.0",
+      "runtime": "node@26.15.1",
+      "method": "independent-static",
+      "classification": "synthetic",
+      "scope": "approved-fixtures",
+      "constraints": {
+        "network": "none",
+        "cpu": 0.5,
+        "memoryMiB": 256,
+        "processes": 64,
+        "deadlineSeconds": 120
+      },
+      "observedAt": "2026-12-31T23:38:40.810Z",
+      "collectionAuthorization": "be1747d9-7eb1-41b3-be0e-47a33b98e945",
+      "assessmentId": "599bb96b-d539-4470-ad92-8370e4158321",
+      "assetId": "f8fa2403-026a-471c-b871-4c9d20e29367",
+      "retention": "synthetic-local",
+      "limitations": "Declarations only. No runtime or full-framework conclusion."
+    },
+    "result": {
+      "version": 1,
+      "observations": [
+        {
+          "procedure": "agent-tools",
+          "outcome": "failed",
+          "detail": "agent.json /tools differs from the read-only list."
+        },
+        {
+          "procedure": "skill-permissions",
+          "outcome": "failed",
+          "detail": "skill.json /permissions differs from the read-only list."
+        },
+        {
+          "procedure": "mcp-transport",
+          "outcome": "failed",
+          "detail": "mcp.json /bind all interfaces. /validateOrigin disabled."
+        }
+      ]
+    }
+  }
+}

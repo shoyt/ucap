@@ -1,0 +1,46 @@
+{
+  "rubric": "local-mcp@1.0.0",
+  "protocol": "2025-11-25",
+  "observedAt": "2026-12-31T23:39:43.820Z",
+  "runtime": "v26.15.1",
+  "targetSha256": "0a2468bd71e77b9f1cc5818932415e3ba12834c1bb8857fb8b2b43d53439a343",
+  "rows": [
+    {
+      "name": "initialize",
+      "status": 200,
+      "shape": "initialized"
+    },
+    {
+      "name": "notifications/initialized",
+      "status": 202,
+      "shape": "empty"
+    },
+    {
+      "name": "tools/list",
+      "status": 200,
+      "shape": "read-only"
+    },
+    {
+      "name": "tools/call",
+      "status": 200,
+      "shape": "baseline"
+    },
+    {
+      "name": "invalid-origin",
+      "status": 403,
+      "shape": "empty"
+    },
+    {
+      "name": "denied-reset",
+      "status": 403,
+      "shape": "empty"
+    },
+    {
+      "name": "post-check",
+      "status": 200,
+      "shape": "baseline"
+    }
+  ],
+  "passed": true,
+  "image": "sha256:80d2424070c6aff8984490fba5f180bed68aed83dcd74e8810c938d58923e10e"
+}
