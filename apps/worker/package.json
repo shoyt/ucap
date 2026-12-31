@@ -1,0 +1,10 @@
+{
+  "name": "@ucap/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ucap/core": "0.1.0",
+    "@ucap/evidence": "0.1.0"
+  }
+}

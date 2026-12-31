@@ -1,0 +1,46 @@
+name: Core assurance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Validate the control plane
+        run: |
+          mkdir -p results
+          npm ci --ignore-scripts
+          npm run check
+          npm audit
+          npm run build
+          UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=results/vitest.json
+          python3 -I -B tests/isolation.py
+      - name: Configure rootless Docker on this disposable Linux runner
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y uidmap docker-ce-rootless-extras slirp4netns dbus-user-session
+          sudo systemctl disable --now docker.socket docker.service containerd.service
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          dockerd-rootless-setuptool.sh install
+          docker context use rootless
+      - name: Run the local verification pipeline
+        env:
+          UCAP_RESULTS: results
+        run: bash scripts/check-system.sh
+      - name: Retain test results from the disposable project
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: assurance-results
+          path: results
+          retention-days: 14

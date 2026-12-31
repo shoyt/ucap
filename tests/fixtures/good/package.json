@@ -1,0 +1,8 @@
+{
+  "name": "controlled-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "sample": "1.0.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "source": "synthetic application owner",
+  "result": "pass",
+  "claims": [
+    "Final image declares a nonzero numeric user.",
+    "The manifest and lockfile agree."
+  ]
+}

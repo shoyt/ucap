@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { Pool, type PoolClient } from "pg";
+export function createPool(): Pool {
+  const role = process.env.UCAP_ROLE;
+  if (!role || !["worker", "api", "bootstrap"].includes(role))
+    throw Error("Missing service identity");
+  const password = readFileSync(`/run/${role}/password`, "utf8");
+  if (!/^[a-f0-9]{64}$/.test(password)) throw Error("Invalid credentials");
+  const pool = new Pool({
+    host: "db",
+    database: "ucap",
+    user: `ucap_${role}`,
+    password,
+    max: role === "api" ? 8 : 3,
+    connectionTimeoutMillis: 2500,
+    statement_timeout: 5000,
+    idle_in_transaction_session_timeout: 5000,
+    application_name: `ucap-${role}`,
+  });
+  pool.on("error", () => log("database.disconnected"));
+  return pool;
+}
+export async function transaction<T>(
+  pool: Pool,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const result = await fn(c);
+    await c.query("COMMIT");
+    return result;
+  } catch (err) {
+    await c.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+export function log(event: string, fields: Record<string, string | number> = {}) {
+  console.log(JSON.stringify({ event, time: new Date().toISOString(), ...fields }));
+}
+
+export * from "./jobs.js";
+export * from "./profile.js";

@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Test only a fresh, uniquely named deployment. Use the locally built image.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export COMPOSE_PROJECT_NAME="ucap-ci-$(cat /proc/sys/kernel/random/uuid)"
+export UCAP_PORT=0
+cleanup() { docker compose down --volumes --timeout 8; }
+trap cleanup EXIT
+dc() { docker compose "$@"; }
+sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
+dc up -d --wait db
+dc exec -T db bash /migrations/migrate.sh
+dc up -d --no-deps --wait worker api
+base="http://$(dc port api 3000)/v1"
+secret=$(openssl rand -hex 24)
+credentials=$(printf '{"username":"fixture-admin","password":"%s"}' "$secret")
+bootstrap() { printf %s "$credentials" | dc run --no-deps --rm -T bootstrap; }
+bootstrap
+if bootstrap; then echo "Repeated bootstrap succeeded" >&2; exit 1; fi
+before=$(sql 'SELECT id FROM users')
+[[ -n "$before" ]]
+dc exec -T db bash /migrations/migrate.sh
+[[ $(sql 'SELECT id FROM users') == "$before" ]]
+echo 'PASS bootstrap, second use denied, migration replay preserved user'
+request(){
+  local expected=$1 method=$2 path=$3 body=${4-} bearer=${5-} raw
+  local args=(--silent --show-error --max-time 12 --request "$method" --write-out $'\n%{http_code}')
+  if [[ -n "$body" ]]; then args+=(-H 'Content-Type: application/json' --data-binary @-); fi
+  if [[ -n "$bearer" ]]; then exec 3<<<"Authorization: Bearer $bearer"; args+=(-H @/dev/fd/3); fi
+  if [[ -n "${key-}" ]]; then args+=(-H "Idempotency-Key: $key"); fi
+  raw=$(printf %s "$body" | curl "${args[@]}" "$base/$path")
+  [[ ${raw##*$'\n'} == "$expected" ]] || { echo "FAIL $method $path expected $expected, got ${raw##*$'\n'}" >&2; exit 1; }
+  result=${raw%$'\n'*}
+}
+field(){ python3 -c 'import json,sys;print(json.load(sys.stdin)[sys.argv[1]])' "$1" <<<"$result"; }
+request 200 GET ready
+request 401 GET session
+request 400 POST session '{}'
+request 401 POST session '{"username":"fixture-admin","password":"bad-credentials"}'
+request 200 POST session "$credentials"
+token=$(field token)
+request 200 GET session '' "$token"
+[[ $(field userId) == "$before" ]]
+echo 'PASS login, invalid input and missing credentials'
+key=$(cat /proc/sys/kernel/random/uuid)
+registration='{"name":"Controlled fixture","fixture":"good","authorizeReadOnly":true}'
+request 401 POST assets "$registration"
+request 400 POST assets '{"name":"unsafe","fixture":"../../etc","authorizeReadOnly":true}' "$token"
+request 400 POST assets '{"name":"no","fixture":"good","authorizeReadOnly":false}' "$token"
+request 200 POST assets "$registration" "$token"
+asset=$(field id)
+request 200 POST assets "$registration" "$token"
+[[ $(field id) == "$asset" ]]
+request 409 POST assets '{"name":"Changed","fixture":"bad","authorizeReadOnly":true}' "$token"
+unset key
+request 200 GET "assets/$asset" '' "$token"
+[[ $(field fixture) == good ]]
+[[ $(field assetId) == "$asset" ]]
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST "assets/$asset/assessments" '' "$token"
+job=$(field id)
+request 200 POST "assets/$asset/assessments" '' "$token"
+[[ "$(field id)" == "$job" && $(sql "SELECT count(*) FROM jobs") == 1 ]]
+unset key
+request 200 GET "assessments/$job" '' "$token"
+[[ $(field status) == queued && $(field report) == None ]]
+request 409 POST "assessments/$job/cancel" '{"expectedVersion":9}' "$token"
+request 200 POST "assessments/$job/cancel" '{"expectedVersion":1}' "$token"
+request 200 GET "assessments/$job" '' "$token"
+[[ $(field status) == canceled ]]
+echo 'PASS approved snapshots, idempotency, queued operation, version conflict and cancellation'
+sql "UPDATE role_grants SET asset_id='$asset'"
+key=$(cat /proc/sys/kernel/random/uuid)
+request 403 POST assets "$registration" "$token"
+unset key
+request 200 GET "assets/$asset" '' "$token"
+request 403 GET "assets/$(cat /proc/sys/kernel/random/uuid)" '' "$token"
+sql 'UPDATE role_grants SET asset_id=NULL'
+sql 'UPDATE users SET disabled=true'
+request 401 GET session '' "$token"
+sql 'UPDATE users SET disabled=false'
+echo 'PASS scoped role grants and disabled account'
+# Exercise public reads after each independently launched job. Keep only sanitized reports.
+for fixture in good bad incomplete unsupported contradictory ucap; do
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST assets "{\"name\":\"$fixture\",\"fixture\":\"$fixture\",\"authorizeReadOnly\":true}" "$token"
+  selected=$(field id)
+  key=$(cat /proc/sys/kernel/random/uuid)
+  request 200 POST "assets/$selected/assessments" '' "$token"
+  run=$(field id)
+  unset key
+  if ! bash scripts/assess.sh; then
+    sql "SELECT status,error_code FROM jobs WHERE id='$run'"
+    exit 1
+  fi
+  request 200 GET "assessments/$run" '' "$token"
+  report=$result
+  eid=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["report"]["evidenceId"])' <<<"$report")
+  request 200 GET "evidence/$eid" '' "$token"
+  python3 - "$fixture" "$report" "$result" <<'PY'
+import json, sys, os, pathlib
+fixture = sys.argv[1]
+report, evidence = map(json.loads, sys.argv[2:])
+summary = report['report']
+assert report['status'] == 'completed'
+assert summary['manifest'] == evidence['manifest']
+assert summary['manifest']['assessmentId'] == report['assessmentId']
+assert summary['manifest']['fixture'] == fixture
+assert summary['manifest']['imageId'] == pathlib.Path('.local/evaluator.id').read_text().strip()
+assert summary['manifest']['snapshotDigest'] == json.load(open('contracts/fixtures.json'))[fixture]
+expected = {'good':'verified','bad':'failed','contradictory':'failed','ucap':'verified','incomplete':'insufficient','unsupported':'unsupported'}[fixture]
+assert len(summary['findings']) == len(evidence['result']['observations']) == 2
+assert all(f['state'] == expected for f in summary['findings'])
+assert all(o['outcome'] == expected and o['detail'] for o in evidence['result']['observations'])
+assert summary['score'] == (10 if expected == 'verified' else 0)
+assert summary['gate'] == ('pass' if expected == 'verified' else 'blocked')
+assert summary['coverage'] == (1 if expected in ('verified','failed') else 0)
+if fixture == 'contradictory':
+    assert json.load(open('tests/fixtures/contradictory/attestation.json'))['result']=='pass'
+print('PASS',fixture,expected,summary['gate'])
+if os.environ.get('UCAP_RESULTS'):
+    path = pathlib.Path(os.environ['UCAP_RESULTS'])
+    path.mkdir(parents=True,exist_ok=True)
+    (path/(fixture+'.json')).write_text(json.dumps({'assessment':report,'evidence':evidence},indent=2)+'\n')
+PY
+  if [[ "$fixture" == good ]]; then
+    good=$run
+    goodEvidence=$eid
+    goodAsset=$selected
+  fi
+done
+request 401 GET "evidence/$goodEvidence"
+sql "UPDATE role_grants SET asset_id='$asset'"
+request 403 GET "assets/$goodAsset" '' "$token"
+request 403 GET "assessments/$good" '' "$token"
+request 403 GET "evidence/$goodEvidence" '' "$token"
+sql 'UPDATE role_grants SET asset_id=NULL'
+other=$(sql "INSERT INTO organizations (name) VALUES ('Other') RETURNING id")
+sql "INSERT INTO users(organization_id,username,password_hash,password_salt)
+     SELECT '$other','isolated',password_hash,password_salt FROM users WHERE id='$before';
+     INSERT INTO roles(organization_id,name) VALUES ('$other','Assessor');
+     INSERT INTO role_permissions SELECT id,unnest(ARRAY['asset.read','assessment.read','evidence.read']) FROM roles WHERE organization_id='$other';
+     INSERT INTO role_grants(organization_id,user_id,role_id)
+     SELECT '$other',u.id,r.id FROM users u JOIN roles r ON r.organization_id=u.organization_id WHERE u.organization_id='$other'"
+request 200 POST session "${credentials/fixture-admin/isolated}"
+otherToken=$(field token)
+request 404 GET "assets/$goodAsset" '' "$otherToken"
+request 404 GET "assessments/$good" '' "$otherToken"
+request 404 GET "evidence/$goodEvidence" '' "$otherToken"
+echo 'PASS cross-organization and scoped asset/assessment/evidence denials'
+sql "UPDATE reports SET collected_at=now()-interval '2 days' WHERE assessment_id='$good'"
+request 200 GET "assessments/$good" '' "$token"
+python3 -c 'import json,sys; r=json.load(sys.stdin)["report"];assert r["gate"]=="blocked" and r["score"]==0 and all(x["state"]=="stale" for x in r["findings"])' <<<"$result"
+object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
+dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
+request 409 GET "evidence/$goodEvidence" '' "$token"
+request 409 GET "assessments/$good" '' "$token"
+[[ $(sql "SELECT state FROM evidence_objects WHERE id='$goodEvidence'") == quarantined ]]
+echo 'PASS expired observations blocked, corrupted object quarantined'
+# Exercise the public CLI in the same isolated deployment.
+export UCAP_PORT=${base#http://127.0.0.1:}
+export UCAP_PORT=${UCAP_PORT%/v1}
+cli() { printf %s "$credentials" | python3 -I -B scripts/ucap.py "$@"; }
+result=$(cli submit good --authorize-read-only)
+run=$(field assessmentId)
+bash scripts/assess.sh
+cli show "$run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["assessment"]["report"]["gate"]=="pass" and r["evidence"]["result"]["version"]==1'
+echo 'PASS CLI registration, operation status, finding and evidence retrieval'
+request 200 DELETE session '' "$token"
+request 401 GET session '' "$token"
+for i in 1 2 3 4 5; do request 401 POST session '{"username":"unknown","password":"invalid-credentials"}'; done
+request 429 POST session '{"username":"unknown","password":"invalid-credentials"}'
+request 200 POST session "$credentials"
+expired=$(field token)
+sql "UPDATE sessions SET created_at=now()-interval '16 minutes',expires_at=now()-interval '1 minute'"
+request 401 GET session '' "$expired"
+echo 'PASS session expiration, revocation and login throttle'
+if dc logs api worker | grep -Fq -e "$secret" -e "$token"; then echo 'Sensitive logs' >&2; exit 1; fi
+echo 'PASS no fixture password or bearer token in application logs'

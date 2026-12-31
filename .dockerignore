@@ -1,0 +1,15 @@
+**
+!package*.json
+!.npmrc
+!tsconfig*.json
+!deploy/
+!deploy/provision.mjs
+!contracts/
+!packages/
+!apps/
+**/node_modules
+**/dist
+**/*.test.ts
+**/.env*
+**/*.key
+**/*.pem

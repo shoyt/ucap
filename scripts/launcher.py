@@ -1,0 +1,325 @@
+"""Trusted WSL operator command. Nothing from the request selects executable code."""
+
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import signal
+import stat
+import subprocess
+import sys
+import time
+import uuid
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG = ROOT / 'contracts/fixtures.json'
+DOCKER = ['/usr/bin/docker', '--context', 'rootless']
+IMAGE = 'ucap-evaluator:1a'
+PROCEDURES = {'container-user', 'lock-consistency'}
+OUTCOMES = {'verified', 'failed', 'insufficient', 'unsupported'}
+INPUTS = ('Dockerfile', 'package-lock.json', 'package.json')
+LIMIT = 1024 * 1024
+DEADLINE = 120
+HEARTBEAT = 10
+
+
+class Refused(Exception):
+    """Never expose raw exceptions or a sandbox diagnostic to callers."""
+
+
+def require(value):
+    if not value:
+        raise Refused()
+
+
+def unique(entries):
+    result = dict(entries)
+    require(len(result) == len(entries))
+    return result
+
+
+def decode(raw):
+    return json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+
+
+def fields(value, *expected):
+    require(type(value) is dict and set(value) == set(expected))
+
+
+def validate(raw):
+    message = decode(raw)
+    fields(message, 'version', 'observations')
+    require(type(message['version']) is int and message['version'] == 1)
+    observations = message['observations']
+    require(type(observations) is list and len(observations) == 2)
+    remaining = PROCEDURES.copy()
+    for observation in observations:
+        fields(observation, 'procedure', 'outcome', 'detail')
+        require(observation['procedure'] in remaining)
+        remaining.remove(observation['procedure'])
+        require(observation['outcome'] in OUTCOMES)
+        detail = observation['detail']
+        require(isinstance(detail, str) and re.fullmatch(r'[ -~]{1,512}', detail) and detail.strip())
+    return message
+
+
+def mount_id(fd):
+    for line in Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines():
+        if line.startswith('mnt_id:'):
+            return int(line.split()[1])
+    raise Refused()
+
+
+@contextlib.contextmanager
+def opened(path, flags, parent=None):
+    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def read_file(parent, name):
+    # No scripts, decoders, archive readers or links. Read at most the configured cap.
+    require(name in (*INPUTS, 'attestation.json'))
+    before = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size <= LIMIT)
+    with opened(name, os.O_RDONLY | os.O_NONBLOCK, parent) as fd:
+        require(mount_id(fd) == mount_id(parent))
+        require(os.path.samestat(before, os.fstat(fd)))
+        data = bytearray()
+        while len(data) <= LIMIT:
+            block = os.read(fd, min(65536, LIMIT + 1 - len(data)))
+            if not block:
+                break
+            data.extend(block)
+        after = os.fstat(fd)
+        require(after.st_nlink == 1 and before.st_size == len(data) == after.st_size)
+        require(before.st_ctime_ns == after.st_ctime_ns)
+        return bytes(data).replace(b'\r\n', b'\n')
+
+
+def fixture(name, root=ROOT):
+    require(name in ('good', 'bad', 'incomplete', 'unsupported', 'contradictory', 'ucap'))
+    directories = () if name == 'ucap' else ('tests', 'fixtures', name)
+    names = ('package.json',) if name == 'incomplete' else INPUTS
+    if name == 'contradictory':
+        names += ('attestation.json',)
+
+    with contextlib.ExitStack() as stack:
+        def enter(component, parent=None):
+            fd = stack.enter_context(opened(component, os.O_RDONLY | os.O_DIRECTORY, parent))
+            if parent is not None:
+                require(mount_id(fd) == mount_id(parent))
+            return fd
+
+        parent = enter(root)
+        for component in directories:
+            parent = enter(component, parent)
+        if directories:
+            require(set(os.listdir(parent)) == set(names))
+        data = {}
+        for filename in sorted(names):
+            base = enter('deploy', parent) if name == 'ucap' and filename == 'Dockerfile' else parent
+            data[filename] = read_file(base, filename)
+        return data
+
+
+def digest(data):
+    pairs = [[name, hashlib.sha256(data[name]).hexdigest()] for name in sorted(data)]
+    return hashlib.sha256(json.dumps(pairs, separators=(',', ':')).encode()).hexdigest()
+
+
+def prepare(job, path):
+    name = job['fixture']
+    catalog = decode(CATALOG.read_bytes())
+    require(name in catalog and catalog[name] == job['snapshotDigest'])
+    data = fixture(name)
+    require(digest(data) == catalog[name])
+    path.mkdir()
+    path.chmod(0o755)
+    for name, value in data.items():
+        with (path / name).open('xb') as out:
+            out.write(value)
+        (path / name).chmod(0o444)
+    path.chmod(0o555)
+    require(digest({f.name: f.read_bytes() for f in path.iterdir()}) == job['snapshotDigest'])
+
+
+def docker(*arguments, payload=None, timeout=10):
+    # Trusted control commands only. Sandbox streams go through bounded_capture.
+    return subprocess.run(
+        [*DOCKER, *arguments], input=json.dumps(payload).encode() if payload else b'',
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=ROOT, check=True,
+        timeout=timeout,
+    ).stdout
+
+
+def worker(command, payload=None):
+    require(command in ('claim', 'heartbeat', 'finish'))
+    return docker('compose', '-f', 'compose.yaml', 'exec', '-T', 'worker',
+                  'node', f'apps/worker/dist/{command}.js', payload=payload,
+                  timeout=5 if command == 'heartbeat' else 15)
+
+
+def runtime(*, require_pin=False):
+    require(os.getuid() != 0)
+    for attempt in range(20):
+        try:
+            info = decode(docker('info', '--format', '{{json .}}'))
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 19:
+                raise
+            time.sleep(1)
+    require(info['OSType'] == 'linux' and info['CgroupDriver'] == 'systemd')
+    require(str(info['CgroupVersion']) == '2')
+    require({'name=rootless', 'name=seccomp,profile=builtin'} <= set(info['SecurityOptions']))
+    image, = decode(docker('image', 'inspect', IMAGE))
+    require(re.fullmatch(r'sha256:[a-f0-9]{64}', image['Id']))
+    require(not image['Config'].get('Volumes'))
+    require(all(v.split('=', 1)[0] in ('PATH', 'NODE_VERSION') for v in image['Config']['Env']))
+    if require_pin:
+        require(image['Id'] == (ROOT / '.local/evaluator.id').read_text().strip())
+    return image['Id']
+
+
+def options(name, path, image):
+    return [
+        *DOCKER, 'run', '--name', name, '--rm', '--pull', 'never', '--log-driver', 'none',
+        '--user', '65532:65532', '--network', 'none', '--ipc', 'none', '--cap-drop', 'ALL',
+        '--security-opt', 'no-new-privileges=true', '--read-only',
+        '--cpus', '0.5', '--memory', '256m', '--memory-swap', '256m', '--pids-limit', '64',
+        '--ulimit', 'nofile=128:128', '--ulimit', 'core=0:0',
+        '--mount', f'type=bind,src={path},dst=/snapshot,readonly,bind-recursive=disabled',
+        '--tmpfs', '/out:rw,noexec,nosuid,nodev,size=65536,uid=65532,gid=65532,mode=0700',
+        '--workdir', '/out', '--entrypoint', '/usr/bin/timeout',
+        image, '--signal=KILL', f'{DEADLINE}s', '/usr/local/bin/node', '/app/evaluate.mjs',
+    ]
+
+
+def bounded_capture(command, heartbeat):
+    deadline = time.monotonic() + DEADLINE
+    renewal = time.monotonic() + HEARTBEAT
+    output = bytearray()
+    errors = 0
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as proc, selectors.DefaultSelector() as selector:
+        try:
+            selector.register(proc.stdout, selectors.EVENT_READ)
+            selector.register(proc.stderr, selectors.EVENT_READ)
+            while selector.get_map() or proc.poll() is None:
+                now = time.monotonic()
+                require(now < deadline)
+                if now >= renewal:
+                    require(heartbeat())
+                    renewal = now + HEARTBEAT
+                for key, _ in selector.select(min(0.2, deadline - now, renewal - now)):
+                    block = os.read(key.fd, 4096)
+                    if not block:
+                        selector.unregister(key.fileobj)
+                    elif key.fileobj is proc.stdout:
+                        output.extend(block)
+                        require(len(output) <= 65536)
+                    else:
+                        errors += len(block)
+                        require(errors <= 8192)
+            require(proc.returncode == 0 and time.monotonic() < deadline)
+            return bytes(output)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def cleanup(directory):
+    # Only clean a private, recorded attempt after proving its container has stopped.
+    require(re.fullmatch(r'ucap-static-[a-f0-9]{32}', directory.name))
+    require(directory.is_dir() and not directory.is_symlink())
+    name = directory.name
+
+    def running():
+        return docker('ps', '-aq', '--filter', f'name=^/{name}$').strip()
+
+    if running():
+        docker('rm', '-f', name)
+        require(not running())
+    path = directory / 'input'
+    if path.exists():
+        require(path.is_dir() and not path.is_symlink())
+        path.chmod(0o700)
+        for child in path.iterdir():
+            child.unlink()
+        path.rmdir()
+    directory.rmdir()
+
+
+@contextlib.contextmanager
+def slot():
+    # Two operator launches may overlap. A crash releases flock for safe reconciliation.
+    root = Path.home() / '.ucap-run'
+    for directory in (root, root / '0', root / '1'):
+        directory.mkdir(mode=0o700, exist_ok=True)
+        info = directory.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid())
+        require(stat.S_IMODE(info.st_mode) == 0o700)
+    for directory in (root / '0', root / '1'):
+        with opened(directory, os.O_RDONLY | os.O_DIRECTORY) as fd:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            for prior in directory.iterdir():
+                cleanup(prior)
+            yield directory
+            return
+    raise Refused()
+
+
+def evaluate(image, job, directory, heartbeat):
+    attempt = directory / ('ucap-static-' + uuid.uuid4().hex)
+    attempt.mkdir(mode=0o700)
+    try:
+        prepare(job, attempt / 'input')
+        return validate(bounded_capture(options(attempt.name, attempt / 'input', image), heartbeat))
+    finally:
+        cleanup(attempt)
+
+
+def dispatch():
+    image = runtime(require_pin=True)
+    with slot() as directory:
+        job = decode(worker('claim'))
+        if job is None:
+            print('No eligible job')
+            return
+        fields(job, 'jobId', 'fence', 'snapshotDigest', 'fixture')
+        identity = {field: job[field] for field in ('jobId', 'fence')}
+        for value in identity.values():
+            require(str(uuid.UUID(value)) == value)
+
+        def heartbeat():
+            return decode(worker('heartbeat', identity)).get('active') is True
+
+        try:
+            result = evaluate(image, job, directory, heartbeat)
+        except (Exception, KeyboardInterrupt):
+            worker('finish', {**identity, 'error': 'SANDBOX_FAILED'})
+            raise
+        worker('finish', {**identity, 'imageId': image, 'result': result})
+        print('Assessment submitted')
+
+
+if __name__ == '__main__':
+    def interrupted(*_):
+        raise KeyboardInterrupt()
+
+    signal.signal(signal.SIGTERM, interrupted)
+    try:
+        dispatch()
+    except (Exception, KeyboardInterrupt):
+        sys.exit('Assessment dispatch failed. Review the operation status.')

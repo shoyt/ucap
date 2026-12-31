@@ -1,0 +1,7 @@
+# Synthetic fixture profile 1.0.0
+
+The [final NIST SP 800-218 SSDF 1.1 publication](https://csrc.nist.gov/pubs/sp/800/218/final) dates from February 2022. The database represents month precision using the first of the month. On 2026-12-31 we checked the [published Excel table](https://csrc.nist.gov/files/pubs/sp/800/218/final/docs/nist.sp.800-218.ssdf-table.xlsx) and recorded its SHA-256 and two original identifiers. Follow [NIST reuse terms](https://www.nist.gov/copyrights-disclaimers), including any exceptions for marked material. Only brief UCAP summaries and identifiers are included. No redistribution of the workbook.
+
+[Source verification](../scripts/verify-ssdf.ps1) accepts the single pinned version and verifies the two task strings in the reviewed shared-string table. A changed source requires review and a new adapter or migration. The [transactional import](../db/005-assessments.sql) is a curated subset with primary and foreign keys, duplicate rejection and no update or delete grants to services. It does not accept arbitrary workbooks. Inspect schema_history and frameworks.imported_at for the installation record.
+
+Both local rules apply only to explicitly authorized fixture snapshots. Each is mandatory with weight 1. LOCAL-01 is critical. The mappings to PW.9.2 and PW.4.4 are UCAP interpretations. They support investigation of default settings and component policy respectively. Neither parent task can be verified by either observation. No score for SSDF is computed.

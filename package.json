@@ -1,0 +1,32 @@
+{
+  "name": "ucap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uniform Compliance and Assurance Platform",
+  "license": "ISC",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=26.15.1 <27",
+    "npm": "^11.21.3"
+  },
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "npm run build && vitest run",
+    "check": "biome check .",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/express": "5.0.6",
+    "@biomejs/biome": "2.6.12",
+    "@apidevtools/swagger-parser": "13.1.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
