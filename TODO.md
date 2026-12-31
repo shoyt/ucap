@@ -1,10 +1,10 @@
 # UCAP work plan
 
-**Milestone 1b · Enterprise experience and integration — in progress**
+**Milestone 1c · Intelligent assurance — in progress within existing scope**
 
-**Next action ·** Check the corrected single-build installer and archive verification run against the [1b gate report](docs/assurance/1b/gate.md). Keep new assessment targets outside scope until separately approved under ADR-001. Active Directory compatibility remains unverified.
+**Next action ·** Review [1c evidence](docs/assurance/1c/README.md) and obtain approval for the proposed synthetic configuration checks. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
-**Verification ·** [Gate report and limitations](docs/assurance/1a/README.md) for source `f90ff2a`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
+**Verification ·** [1b gate report and limitations](docs/assurance/1b/gate.md) for source `8829d72`. Six pinned snapshots, two static procedures, synthetic evidence and the approved UCAP configuration subset only. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.
 
@@ -94,7 +94,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1a-11 | Register, start, poll and retrieve findings via the authorized public API or CLI on PostgreSQL. Retain CI and independent assessment artifacts. | [Passed locally](docs/assurance/1a/system.txt) · CLI and API with PostgreSQL, [self-check](docs/assurance/1a/ucap.json). [Hosted baseline passed](https://github.com/shoyt/ucap/actions/runs/53010854435) |
 | 1a-12 | Compare ADR-001 with actual host enforcement. Verify arbitrary execution stays disabled and disclose any synthetic-only restriction. | [Passed for approved scope](docs/decisions/001-isolation.md) · no target execution, no authorization beyond six snapshots |
 
-### 1b · Enterprise experience and integration — in progress
+### 1b · Enterprise experience and integration — passed for the approved synthetic scope
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
@@ -104,17 +104,17 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1b-04 | Audit, cancel, resume and interrupt key rotation during concurrent writes. Verify retention, restoration and historical access. | [Operator workflow](docs/security/rotation.md) and [test record](docs/assurance/1b/README.md). Concurrent publication passed. [Encrypted restore rehearsal](docs/security/restore.md) [passed on hosted synthetic data](https://github.com/shoyt/ucap/actions/runs/53036473667), including public reports. |
 | 1b-05 | Build accessible React/MUI screens for executive metrics, assets, assessments, history, findings, evidence and administration. Test real data, permissions, errors and recovery across viewports. Save assertions, screenshots and traces. | [Registry and rotation console](docs/assurance/1b/README.md) passed with scoped execution counts, read-only evidence, keyboard retry and focus restoration. Wider accessibility testing remains open. |
 | 1b-06 | Run the separately versioned TS/JS SDK quickstart and CI example on a fresh deployment. Measure setup effort and test contract drift, authorization, retries and idempotency. | [SDK 0.1.0](sdk/javascript/README.md) and [verification](docs/assurance/1b/README.md). [Hosted quickstart and gate passed](https://github.com/shoyt/ucap/actions/runs/53039109311). |
-| 1b-07 | Verify versioned imports, mapping limits and evaluator extension contracts. Follow the single-host installation, administration, diagnostic and SDK guides. | [Pinned NIST recheck and extension procedure](docs/frameworks.md), mapping tests and diagnostics passed. See the installer replay in the final verification run. |
+| 1b-07 | Verify versioned imports, mapping limits and evaluator extension contracts. Follow the single-host installation, administration, diagnostic and SDK guides. | [Pinned NIST recheck and extension procedure](docs/frameworks.md), mapping tests and diagnostics passed. [Installer replay and comparison passed](https://github.com/shoyt/ucap/actions/runs/53041228463). |
 
-### 1c · Intelligent assurance — on hold
+### 1c · Intelligent assurance — in progress
 
 | ID | Work and verification | Result and evidence |
 | --- | --- | --- |
-| 1c-01 | Rerun all earlier gates. | Not run |
-| 1c-02 | Test provider-independent interfaces with no model configured and during provider outages. Verify deterministic operation and default-deny external transmission. | Not run |
-| 1c-03 | Verify scoped OWASP, NIST and MCP profiles and NICE responsibility mappings. Detect deliberate agent, skill and MCP configuration defects with traceable static observations. | Not run |
-| 1c-04 | Apply a bounded rubric to a real, expressly approved target. Record observations and limits. Mark blocked if unavailable, even if the harness passes. | Not run |
-| 1c-05 | Test hostile instructions and model outputs against tool permissions, budgets, validation and redaction. Trace findings to models, evidence and uncertainty. | Not run |
+| 1c-01 | Rerun all earlier gates. | [Prior regression passed](https://github.com/shoyt/ucap/actions/runs/53041228463). Rerun on each push. |
+| 1c-02 | Test provider-independent interfaces with no model configured and during provider outages. Verify deterministic operation and default-deny external transmission. | Local checks passed with the provider disabled, denied and unavailable. See [verification](docs/assurance/1c/README.md). |
+| 1c-03 | Verify scoped OWASP, NIST and MCP profiles and NICE responsibility mappings. Detect deliberate agent, skill and MCP configuration defects with traceable static observations. | Blocked pending approval of additional synthetic checks under ADR-001. |
+| 1c-04 | Apply a bounded rubric to a real, expressly approved target. Record observations and limits. Mark blocked if unavailable, even if the harness passes. | Blocked. No real target approved. |
+| 1c-05 | Test hostile instructions and model outputs against tool permissions, budgets, validation and redaction. Trace findings to models, evidence and uncertainty. | Partial. Trusted test adapter only. No real model or model findings. |
 | 1c-06 | Display actual AI findings and provenance. Trigger reassessment by revision change and evidence expiry. Show drift while preserving history. | Not run |
 
 ### 1d · Production assurance and release readiness — on hold

@@ -4,7 +4,7 @@ Use the ChatGPT GitHub connection for `shoyt/ucap` on `main`. Select **Work in â
 
 From the repository root, run `bash scripts/cloud.sh setup` as the environment install command or on first checkout. Rerun after a lockfile or toolchain change. It selects the pinned Node and npm versions, using the ignored .local/cloud-runtime folder when necessary. It runs npm ci with lifecycle scripts disabled. Run `bash scripts/cloud.sh check` for formatting, lint, compilation, tests and the browser bundle.
 
-## Continue milestone 1b
+## Continue milestone 1c within the approved scope
 
 1. Work only in Codex Cloud. Verify GitHub access and start from current main. Read AGENTS.md in full, TODO.md, [access administration](security/access.md) and the [verification record](assurance/1b/README.md).
 2. Check the previous main workflow result. Use the [1b evidence map](assurance/1b/gate.md) to reconcile the current hosted result and TODO.md. Confirm the approved evaluation scope in ADR-001 before starting new target checks. See TODO.md for the latest checkpoint. Keep approval and governance work visible until verified. Stay within the authorized synthetic scope.

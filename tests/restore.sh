@@ -36,6 +36,18 @@ restore_case() (
     evidence[$id]=$(printf %s "$result" | sha256sum)
   done
 
+  local advice=''
+  if [[ -n ${goodEvidence-} ]]; then
+    request 200 GET "assessments/$bad" '' "$bearer"
+    advice=$("$runner" scripts/guidance.mjs <<<"$result")
+    python3 -I -B -c '
+import json,sys
+r=json.loads(sys.argv[1])
+assert r["evidenceId"] == json.load(sys.stdin)["report"]["evidenceId"]
+assert r["advisoryOnly"] and r["tools"] == [] and len(r["recommendations"]) == 2
+assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and row["state"]=="failed" for row in r["recommendations"])
+' "$advice" <<<"$result"
+  fi
   dc stop api worker
   local inventory="SELECT row_to_json(t)::text FROM (
     SELECT jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)) AS records FROM reports r
@@ -81,6 +93,11 @@ restore_case() (
     request 200 GET "evidence/$id" '' "$restored"
     [[ $(printf %s "$result" | sha256sum) == "${evidence[$id]}" ]]
   done
+  if [[ -n $advice ]]; then
+    request 200 GET "assessments/$bad" '' "$restored"
+    [[ $("$runner" scripts/guidance.mjs <<<"$result") == "$advice" ]]
+    echo 'PASS restored deterministic guidance and evidence reference with model disabled'
+  fi
   if [[ -z $ids ]]; then
     # The concurrent writer fixture spans two versions without creating public reports.
     dest exec -T worker node --input-type=module - "$total" <<'JS'

@@ -2,6 +2,10 @@
 
 **Overall SME implementation assessment 7.5/10. Specification assessment 8/10.** These are engineering judgments for the bounded local product. The implementation score is the equal-weight mean of the eight dimensions below. The specification defines falsifiable gates and clear trust boundaries. Decisions about data custody, wider target authorization and production recovery are still needed.
 
+**Disposition · Passed for the approved synthetic single-host scope at [8829d72](https://github.com/shoyt/ucap/commit/8829d72aa6faf6eda0e315f073531673e212c692).** [Core assurance 53041228463](https://github.com/shoyt/ucap/actions/runs/53041228463) passed on Ubuntu 24.04 with rootless Docker 29.10.2, Compose 5.8.1, PostgreSQL 18.7 and Chrome 158.0.8127.88. The main suite passed 45 tests with one skipped database case exercised in the isolated 18-test evidence suite. All 11 launcher tests passed. npm audit reported zero known vulnerabilities at run time. The installer, storage persistence and resource limits passed. All six independent report comparisons and 14 browser capture checks passed. The [artifact](https://github.com/shoyt/ucap/actions/runs/53041228463/artifacts/18360179690) has archive SHA-256 `2fe1ce3b6510f8274a01703c213d3903d5deeea7a4b01920acf1513abd3ade65`.
+
+The [directory port collision](https://github.com/shoyt/ucap/actions/runs/53037856499) and [duplicate evaluator build](https://github.com/shoyt/ucap/actions/runs/53040505602) are recorded in the run record. Both corrections passed on the final revision. The next work is model-independent operation and policy validation. Additional assessment procedures require an explicit extension of the scope recorded in ADR-001. No real AI target has been approved for behavioral evaluation.
+
 | Dimension | Score | Observations and limits |
 | --- | ---: | --- |
 | Architecture | 8 | Typed contract, isolated launcher, worker and API privileges. Single-host coordination only. |
