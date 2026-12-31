@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test only a fresh, uniquely named deployment. Use the locally built image.
+# Exercise the documented installer only in a fresh, uniquely named deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="ucap-ci-$(cat /proc/sys/kernel/random/uuid)"
@@ -8,9 +8,8 @@ cleanup() { docker compose down --volumes --timeout 8; }
 trap cleanup EXIT
 dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
-dc up -d --wait db
-dc exec -T db bash /migrations/migrate.sh
-dc up -d --no-deps --wait worker api
+bash scripts/start.sh
+echo "PASS documented single-host installer on a fresh project"
 base="http://$(dc port api 3000)/v1"
 secret=$(openssl rand -hex 24)
 credentials=$(printf '{"username":"fixture-admin","password":"%s"}' "$secret")
