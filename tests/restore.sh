@@ -36,17 +36,22 @@ restore_case() (
     evidence[$id]=$(printf %s "$result" | sha256sum)
   done
 
-  local advice=''
+  local -A advice=()
+  local run expected_state
   if [[ -n ${goodEvidence-} ]]; then
-    request 200 GET "assessments/$bad" '' "$bearer"
-    advice=$("$runner" scripts/guidance.mjs <<<"$result")
-    python3 -I -B -c '
+    for run in "$bad" "$contradictory"; do
+      expected_state=failed
+      if [[ $run == "$bad" ]]; then expected_state=stale; fi
+      request 200 GET "assessments/$run" '' "$bearer"
+      advice[$run]=$("$runner" scripts/guidance.mjs <<<"$result")
+      python3 -I -B -c '
 import json,sys
 r=json.loads(sys.argv[1])
 assert r["evidenceId"] == json.load(sys.stdin)["report"]["evidenceId"]
 assert r["advisoryOnly"] and r["tools"] == [] and len(r["recommendations"]) == 2
-assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and row["state"]=="failed" for row in r["recommendations"])
-' "$advice" <<<"$result"
+assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and row["state"]==sys.argv[2] for row in r["recommendations"]), sys.argv[2]
+' "${advice[$run]}" "$expected_state" <<<"$result"
+    done
   fi
   dc stop api worker
   local inventory="SELECT row_to_json(t)::text FROM (
@@ -93,10 +98,12 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
     request 200 GET "evidence/$id" '' "$restored"
     [[ $(printf %s "$result" | sha256sum) == "${evidence[$id]}" ]]
   done
-  if [[ -n $advice ]]; then
-    request 200 GET "assessments/$bad" '' "$restored"
-    [[ $("$runner" scripts/guidance.mjs <<<"$result") == "$advice" ]]
-    echo 'PASS restored deterministic guidance and evidence reference with model disabled'
+  if [[ -n ${goodEvidence-} ]]; then
+    for run in "$bad" "$contradictory"; do
+      request 200 GET "assessments/$run" '' "$restored"
+      [[ $("$runner" scripts/guidance.mjs <<<"$result") == "${advice[$run]}" ]]
+    done
+    echo 'PASS restored deterministic guidance and evidence references for stale and failed reports'
   fi
   if [[ -z $ids ]]; then
     # The concurrent writer fixture spans two versions without creating public reports.

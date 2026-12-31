@@ -17,7 +17,7 @@ The library accepts a trusted in-process adapter for testing. It rejects externa
 ## Evidence and limits
 
 - Run `UCAP_JOB_DB_TEST=1 bash scripts/cloud.sh check` in the configured cloud workspace. The local run passed 53 tests with one isolated case deferred. See `tests/guidance.test.ts` for denial, data minimization, failure, cancellation, output validation and provenance cases.
-- The rootless system suite checks that guidance from the authenticated failed assessment is identical after recovery into fresh volumes and a fresh login. Look for `PASS restored deterministic guidance` in the hosted system log.
+- The rootless system suite checks that guidance from both authenticated stale and failed assessments is identical after recovery into fresh volumes and a fresh login. Look for `PASS restored deterministic guidance` in the hosted system log.
 - [ADR-001](../../decisions/001-isolation.md) still governs all assessment procedures. New synthetic configuration checks need authorization. Real behavioral evaluation needs an expressly approved target. No AI-specific findings, behavioral results or AI drift verification are claimed.
 
 ## Snapshot drift and expiry

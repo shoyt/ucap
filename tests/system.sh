@@ -135,6 +135,8 @@ PY
     bad=$run
     badAsset=$selected
     badVersion=$(result=$report field version)
+  elif [[ "$fixture" == contradictory ]]; then
+    contradictory=$run
   elif [[ "$fixture" == ucap ]]; then
     ucapAsset=$selected
     ucapRun=$run
