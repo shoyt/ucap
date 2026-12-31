@@ -67,6 +67,38 @@ export class Resources {
     if (!approval) throw missing();
     return { ...approval, approvedAt: approval.approvedAt.toISOString() };
   }
+  private async govern(
+    operation: string,
+    actor: Principal,
+    params: Record<string, string>,
+    input: unknown,
+    correlationId: string,
+  ) {
+    const args = [actor.sessionId, params.assessmentId, params.controlId];
+    try {
+      const { rows } =
+        operation === "getGovernance"
+          ? await this.pool.query("SELECT finding_governance($1,$2,$3) AS value", args)
+          : await this.pool.query("SELECT govern_finding($1,$2,$3,$4,$5,$6) AS value", [
+              ...args,
+              params["Idempotency-Key"],
+              correlationId,
+              input,
+            ]);
+      return rows[0].value;
+    } catch (err) {
+      if (err instanceof Error && "code" in err) {
+        if (err.code === "42501") throw new Problem(403, "FORBIDDEN");
+        if (err.code === "P0002") throw missing();
+        if (
+          err.code === "P0001" &&
+          ["VERSION_OR_STATE_CONFLICT", "IDEMPOTENCY_CONFLICT"].includes(err.message)
+        )
+          throw new Problem(409, err.message);
+      }
+      throw err;
+    }
+  }
   async handle(
     operation: string,
     actor: Principal,
@@ -79,6 +111,7 @@ export class Resources {
       // Only return discovery metadata. Reports still require verified evidence reads.
       const { rows } = await this.pool.query(
         `SELECT a.id AS "assessmentId", CASE WHEN rights.show_name THEN s.name ELSE 'Restricted asset' END AS "assetName", r.collected_at AS "collectedAt",
+          rights.can_approve AS "canApprove",rights.can_govern AS "canGovern",
           a.requested_by=$2 AS "requestedByMe", v.assessment_id IS NOT NULL AS approved
         FROM assessments a JOIN jobs j ON j.id=a.id
         JOIN assets s ON s.organization_id=a.organization_id AND s.id=a.asset_id
@@ -87,14 +120,15 @@ export class Resources {
         JOIN users u ON u.id=$2 AND u.organization_id=a.organization_id
         CROSS JOIN LATERAL (
           SELECT bool_or(p.permission='asset.read') AS show_name,
-            count(DISTINCT p.permission) FILTER (WHERE p.permission IN
-              ('assessment.read','evidence.read','assessment.approve'))=3 AS can_review
+            bool_or(p.permission='assessment.approve') AS can_approve,
+            bool_or(p.permission IN ('risk.accept','remediation.manage','remediation.review')) AS can_govern,
+            bool_or(p.permission='assessment.read') AND bool_or(p.permission='evidence.read') AS can_read
           FROM effective_grants g JOIN role_permissions p ON p.role_id=g.role_id
           WHERE g.organization_id=a.organization_id AND g.user_id=u.id
             AND (g.asset_id IS NULL OR g.asset_id=a.asset_id)
         ) rights
         WHERE a.organization_id=$1 AND j.status='completed' AND u.provider='local'
-          AND NOT u.disabled AND rights.can_review
+          AND NOT u.disabled AND rights.can_read AND (rights.can_approve OR rights.can_govern)
         ORDER BY r.collected_at DESC,a.id DESC LIMIT 50`,
         [organizationId, userId],
       );
@@ -160,7 +194,15 @@ export class Resources {
       });
     }
     if (
-      !["cancel", "assessment", "evidence", "approveAssessment", "getApproval"].includes(operation)
+      ![
+        "cancel",
+        "assessment",
+        "evidence",
+        "approveAssessment",
+        "getApproval",
+        "getGovernance",
+        "governFinding",
+      ].includes(operation)
     )
       throw missing();
     const byEvidence = operation === "evidence";
@@ -187,6 +229,16 @@ export class Resources {
     if (operation === "getApproval") {
       await this.identity.require(actor, "evidence.read", assetId);
       return this.approval(organizationId, assessmentId);
+    }
+    const governance = operation === "getGovernance" || operation === "governFinding";
+    const decision = input as { action: string };
+    if (governance) {
+      await this.identity.require(actor, "evidence.read", assetId);
+      if (operation === "getGovernance" || decision.action !== "accept") {
+        return this.govern(operation, actor, params, input, correlationId);
+      }
+      if (job.status !== "completed") throw new Problem(409, "VERSION_OR_STATE_CONFLICT");
+      await this.identity.require(actor, "risk.accept", assetId);
     }
     const approving = operation === "approveAssessment";
     if (approving) {
@@ -222,9 +274,16 @@ export class Resources {
       if (byEvidence) return { evidenceId, manifest, result };
       const policy = await rules(this.pool);
       evaluation = evaluate(policy, result, stale);
-      if (!approving) return { ...summary, report: { evidenceId, manifest, ...evaluation } };
+      if (!approving && !governance)
+        return { ...summary, report: { evidenceId, manifest, ...evaluation } };
     } catch {
       throw new Problem(409, "EVIDENCE_UNAVAILABLE");
+    }
+    if (governance) {
+      const finding = evaluation.findings.find((f) => f.controlId === params.controlId);
+      if (finding?.state !== "failed") throw new Problem(409, "FINDING_NOT_CURRENT");
+      if (finding.critical || requestedBy === userId) throw new Problem(403, "FORBIDDEN");
+      return this.govern(operation, actor, params, input, correlationId);
     }
     if (evaluation.gate !== "pass") throw new Problem(409, "GATE_BLOCKED");
     try {

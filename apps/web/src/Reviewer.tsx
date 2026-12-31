@@ -3,6 +3,7 @@ import Button from "@mui/material/Button";
 import { ClipboardCheck, Moon, RefreshCw, Sun } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api, failure } from "./client";
+import { Governance } from "./Governance";
 import "./review.css";
 
 type Item = {
@@ -10,6 +11,8 @@ type Item = {
   assetName: string;
   collectedAt: string;
   requestedByMe: boolean;
+  canApprove: boolean;
+  canGovern: boolean;
   approved: boolean;
 };
 type Approval = { ticket: string; approvedAt: string; reviewerId: string };
@@ -25,6 +28,7 @@ type Assessment = {
     findings: {
       procedure: string;
       controlId: string;
+      critical: boolean;
       state: string;
       requirement: string;
       limitation: string;
@@ -87,6 +91,7 @@ function Report({
       busy ||
       error ||
       approval ||
+      !item.canApprove ||
       item.requestedByMe ||
       detail.assessment.report.gate !== "pass"
     )
@@ -164,6 +169,15 @@ function Report({
               {f.relatedTask} · {f.limitation}
             </small>
           </details>
+          {item.canGovern && (f.state === "failed" || f.state === "stale") && (
+            <Governance
+              path={path}
+              token={token}
+              control={f.controlId}
+              critical={f.critical}
+              expired={expired}
+            />
+          )}
         </section>
       ))}
       <details>
@@ -184,6 +198,7 @@ function Report({
         <p>Another reviewer must sign off on your assessment.</p>
       ) : (
         pass &&
+        item.canApprove &&
         !error && (
           <form onSubmit={sign}>
             <p>This records your review of the evidence. Release authorization is separate.</p>
@@ -206,6 +221,9 @@ function Report({
             </div>
           </form>
         )
+      )}
+      {pass && !approval && !item.canApprove && !item.requestedByMe && (
+        <p>Assessment approval requires a separate permission.</p>
       )}
       {error && <Alert severity="error">{error} Refresh before retrying.</Alert>}
     </article>

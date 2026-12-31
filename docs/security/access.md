@@ -41,7 +41,7 @@ Create a reviewer role with **Read assessments**, **Read evidence** and **Approv
 
 ### Browser review
 
-Sign out of administration. Select **Assessment review** under **Workspace** and sign in as the local reviewer. The list uses `GET /v1/reviews` and includes up to 50 recently collected completed assessments across assets with all three permissions. Add **Read assets** to show asset names. Without it, the list displays **Restricted asset** and a short assessment ID. Refresh to pick up changes.
+Sign out of administration. Select **Assessment review** under **Workspace** and sign in as the local reviewer. The list uses `GET /v1/reviews` and includes up to 50 recently collected completed assessments across assets with assessment and evidence read permissions plus either approval or [finding governance](governance.md) authority. Add **Read assets** to show asset names. Without it, the list displays **Restricted asset** and a short assessment ID. Refresh to pick up changes.
 
 Choose a report. Read the profile, scope limitations, gate, score and coverage. Expand **Observation** under each control and **Evidence source** to inspect the evaluator, evidence ID and snapshot digest. For an eligible passing assessment, enter a synthetic review ticket such as `QA-456` and select **Approve assessment**. After a connection error, refresh to check for an existing record before retrying. A previous approval stays visible when the current gate is blocked by age. If evidence fails verification, the report cannot be opened.
 

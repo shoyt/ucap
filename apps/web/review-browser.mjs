@@ -34,6 +34,36 @@ try {
   assert.equal(await list.getByRole("button").count(), 3);
   await page.getByText("Gate blocked").waitFor();
   assert.equal(await sign.count(), 0);
+  const critical = page.getByRole("region", { name: "Decisions for LOCAL-01" });
+  await critical.getByText(/Critical finding/).waitFor();
+  assert.equal(await critical.getByRole("button", { name: "Accept risk" }).count(), 0);
+  const decisions = page.getByRole("region", { name: "Decisions for LOCAL-02" });
+  const decide = async (action, ticket, reason) => {
+    await decisions.getByRole("button", { name: action, exact: true }).click();
+    await decisions.getByLabel("Ticket", { exact: true }).fill(ticket);
+    await decisions.getByLabel("Justification").fill(reason);
+    await decisions.getByRole("button", { name: "Confirm decision" }).click();
+    await decisions.getByText(`Recorded · ${action}`).waitFor();
+  };
+  await decide("Accept risk", "RISK-81", "Isolated fixture with restricted synthetic inputs.");
+  await decisions.getByText("Risk · active", { exact: true }).waitFor();
+  await decide(
+    "Close remediation",
+    "FIX-42",
+    "Reviewed the synthetic change and supporting ticket.",
+  );
+  await decisions.getByText("Remediation · closed", { exact: true }).waitFor();
+  await decisions.getByText("Decision history (6)").click();
+  await decisions.getByText("RISK-81 · Accept risk").waitFor();
+  await page.getByText("Gate blocked").waitFor();
+  await page.screenshot({ path: `${out}/governance.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: `${out}/governance-mobile.png`, fullPage: true });
+  await page.setViewportSize({ width: 1360, height: 900 });
+  console.log(
+    "PASS browser critical restriction, risk acceptance, independent closure, decision history and narrow layout",
+  );
   await choose("good");
   await page.getByText(/Signed off · QA-123/).waitFor();
   await page.getByText("Gate blocked").waitFor();

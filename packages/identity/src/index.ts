@@ -26,6 +26,7 @@ export type Permission =
   | "assessment.read"
   | "assessment.cancel"
   | "assessment.approve"
+  | "risk.accept"
   | "evidence.read";
 
 type Account = Verifier & { id: string; organization_id: string; disabled: boolean };

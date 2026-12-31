@@ -211,6 +211,8 @@ unset key
 request 200 GET "$approval" '' "$reviewToken"
 [[ $result == "$record" ]]
 echo 'PASS historical approval retained without overriding stale gate'
+source tests/governance.sh
+governance_cases
 # Extend the reviewer's scope for a second, independent browser approval.
 sql "INSERT INTO role_permissions VALUES('$reviewRole','asset.read');
      INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$ucapAsset' FROM users WHERE id='$reviewer'"
@@ -221,6 +223,7 @@ fi
 printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP_RESULTS:-.local/review}"
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
+governance_after_browser
 object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
 dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
 request 409 GET "evidence/$goodEvidence" '' "$token"

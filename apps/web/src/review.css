@@ -66,7 +66,7 @@
 .review-metrics b {
   font-size: 19px;
 }
-.review-report section {
+.review-report > section {
   border-top: 1px solid var(--line);
   padding: 16px 0;
 }
@@ -95,4 +95,36 @@
   .review-list {
     max-height: 160px;
   }
+}
+.governance {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 14px;
+}
+.governance legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.governance form,
+.governance-actions {
+  margin-top: 14px;
+}
+.governance-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.governance ol {
+  padding-left: 20px;
+}
+.governance li {
+  margin: 12px 0;
+}
+.governance textarea {
+  font: inherit;
+  resize: vertical;
+}
+.governance .review-action label {
+  min-width: 0;
 }

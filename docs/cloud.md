@@ -7,7 +7,7 @@ From the repository root, run `bash scripts/cloud.sh setup` as the environment i
 ## Continue milestone 1b
 
 1. Work only in Codex Cloud. Verify GitHub access and start from current main. Read AGENTS.md in full, TODO.md, [access administration](security/access.md) and the [verification record](assurance/1b/README.md).
-2. Check the previous main workflow result. Continue 1b-03 with risk acceptance and remediation governance. See TODO.md for the latest checkpoint. Keep approval and governance work visible until verified. Stay within the authorized synthetic scope.
+2. Check the previous main workflow result. Verify the 1b-03 governance checkpoint and continue the open 1b items in TODO.md. See TODO.md for the latest checkpoint. Keep approval and governance work visible until verified. Stay within the authorized synthetic scope.
 3. Record evidence and limitations in TODO.md and the verification record. Check the diff and upstream history. Push each significant verified checkpoint to main without force. Verify the remote SHA and the matching GitHub Actions run. If direct writes are unavailable, preserve the changes and report the exact permission or branch requirement.
 4. Use hosted Core assurance for rootless Docker, PostgreSQL, directory, isolation and Chrome checks. A successful cloud workspace check alone cannot close a gate.
 

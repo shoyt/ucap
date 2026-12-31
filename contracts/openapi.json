@@ -1402,6 +1402,12 @@
             },
             "approved": {
               "type": "boolean"
+            },
+            "canApprove": {
+              "type": "boolean"
+            },
+            "canGovern": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -1409,9 +1415,280 @@
             "assetName",
             "collectedAt",
             "requestedByMe",
-            "approved"
+            "approved",
+            "canApprove",
+            "canGovern"
           ],
           "additionalProperties": false
+        }
+      },
+      "Governance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assessmentId",
+          "assetId",
+          "controlId",
+          "evidenceId",
+          "version",
+          "actions",
+          "riskStatus",
+          "expiresAt",
+          "remediationStatus",
+          "ownerId",
+          "dueAt",
+          "events"
+        ],
+        "properties": {
+          "assessmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "controlId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_-]{1,64}$"
+          },
+          "evidenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "open",
+                "reopen",
+                "accept",
+                "submit",
+                "return",
+                "close",
+                "revoke"
+              ]
+            }
+          },
+          "riskStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "active",
+              "expired",
+              "revoked"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "remediationStatus": {
+            "type": "string",
+            "enum": [
+              "none",
+              "open",
+              "submitted",
+              "closed"
+            ]
+          },
+          "ownerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "action",
+                "actorId",
+                "version",
+                "ticket",
+                "justification",
+                "occurredAt",
+                "deadline",
+                "correlationId"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "reopen",
+                    "accept",
+                    "submit",
+                    "return",
+                    "close",
+                    "revoke"
+                  ]
+                },
+                "actorId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483646
+                },
+                "ticket": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$"
+                },
+                "justification": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 500,
+                  "pattern": "^\\S[^\\x00-\\x1f\\x7f]*\\S$"
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "deadline": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "correlationId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "GovernanceChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "expectedVersion",
+              "ticket",
+              "justification",
+              "days"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "reopen",
+                  "accept"
+                ]
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483646
+              },
+              "ticket": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$"
+              },
+              "justification": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 500,
+                "pattern": "^\\S[^\\x00-\\x1f\\x7f]*\\S$"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "expectedVersion",
+              "ticket",
+              "justification"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "submit",
+                  "return",
+                  "close",
+                  "revoke"
+                ]
+              },
+              "expectedVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483646
+              },
+              "ticket": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$"
+              },
+              "justification": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 500,
+                "pattern": "^\\S[^\\x00-\\x1f\\x7f]*\\S$"
+              }
+            }
+          }
+        ]
+      },
+      "GovernanceResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "replayed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "replayed": {
+            "type": "boolean"
+          }
         }
       }
     }
@@ -2505,6 +2782,117 @@
           }
         },
         "summary": "Latest 50 completed assessments in the local reviewer's authorized scope"
+      }
+    },
+    "/v1/assessments/{assessmentId}/findings/{controlId}/governance": {
+      "get": {
+        "operationId": "getGovernance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessmentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "controlId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Governance"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "governFinding",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GovernanceChange"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessmentId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "controlId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
