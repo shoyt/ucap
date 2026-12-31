@@ -8,7 +8,7 @@
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.
 
-**GitHub checkpoints** · The owner authorized committing and pushing each significant, verified step to the private shoyt/ucap main branch. Check the staged changes and remote history first. Record unresolved criteria and verify the remote commit after each push.
+**GitHub checkpoints** · The owner authorized committing and pushing each significant, verified step to the shoyt/ucap main branch. Check the staged changes and remote history first. Record unresolved criteria and verify the remote commit after each push.
 
 ## 1a work queue
 
@@ -149,3 +149,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | CLI selects local explicitly. Omitted provider remains local for existing v1 clients. Unsupported selections fail before local lookup. | [System results](docs/assurance/1b/local-system.txt). Keep 1b-02 open for real directory tests and recovery. |
 | 2026-12-31 | Hosted baseline passed on 8985fe8. Added explicit LDAPS sign-in with one preprovisioned group and role per account. Reviewed new lockfile and updated only the UCAP self-snapshot pin. | [Directory verification](docs/assurance/1b/README.md). Test administrator recovery next. |
 | 2026-12-31 | [LDAP CI passed](https://github.com/shoyt/ucap/actions/runs/53011836559). Verified ticketed local bootstrap administrator recovery during directory outage. No reset grants to runtime roles. | [Recovery limits](docs/security/recovery.md). Continue 1b-03 and keep AD compatibility open. |
+| 2026-12-31 | [Recovery CI passed](https://github.com/shoyt/ucap/actions/runs/53012617134). The owner authorized making shoyt/ucap public. Gitleaks 8.30.1 reported no leaks in the eight commits through 36290f9 or the logs and artifacts of the six hosted runs. | Continue to use synthetic data only. Production deployment and certification remain outside this authorization. |

@@ -46,7 +46,7 @@ The [environment check](../scripts/check-local-env.sh) uses a random Compose pro
 4. Follow [Docker's cgroup delegation instructions](https://docs.docker.com/engine/security/rootless/tips/#limiting-resources). This host scopes the systemd drop-in to `user@1000.service.d/ucap-delegate.conf` for the regular user, with `Delegate=cpu cpuset io memory pids` in the Service section. Use the actual UID on other hosts. Reload systemd before starting Docker.
 5. In the regular user's Ubuntu shell, run [`dockerd-rootless-setuptool.sh install`](https://docs.docker.com/engine/security/rootless/) and verify `docker context show` prints `rootless`. Run Docker as this user without sudo. Check `systemctl --user status docker` if startup fails.
 
-On this machine the default Ubuntu user is `steve` (UID 1000) with password login disabled and no sudo membership. Use `wsl -d Ubuntu-24.04 -u root` only for Ubuntu administration. No Windows Docker CLI is required.
+The tested Ubuntu setup uses an unprivileged account (UID 1000) with password login disabled and no sudo membership. Use `wsl -d Ubuntu-24.04 -u root` only for Ubuntu administration. No Windows Docker CLI is required.
 
 ### Environment verification on 2026-12-31
 

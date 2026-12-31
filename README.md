@@ -64,4 +64,4 @@ Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node t
 
 Use `docker compose logs --tail 60 api worker` to inspect sanitized events. Use `docker compose stop` to stop services, then rerun the installer to resume. Preserve the original PostgreSQL, encrypted evidence, password and key volumes together. Deleting volumes destroys data or its recovery dependencies. A partially missing secret set stops provisioning. Keep backups and independent key custody outside the project. [ADR-002](docs/decisions/002-evidence.md) describes publication and recovery limits.
 
-The private repository runs the local and directory suites on GitHub Actions. Publishing, production deployment and real confidential evidence require further review.
+GitHub Actions runs the local and isolated directory suites. UCAP is under development. Production deployment and use with confidential evidence require further review.
