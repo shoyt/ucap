@@ -40,8 +40,18 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y uidmap dbus-user-session slirp4netns docker-ce docker-ce-cli \
             containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
-          sudo systemctl disable --now docker.socket docker.service containerd.service
+          # Stop socket activation and check for a stale rootful socket before setup.
+          sudo systemctl mask --now docker.socket docker.service containerd.service
+          for unit in docker.socket docker.service containerd.service; do
+            test "$(systemctl is-active "$unit" || true)" = inactive
+          done
+          if sudo ss -xlH | grep -E '/(var/)?run/docker\.sock'; then exit 1; fi
+          if test -S /run/docker.sock; then sudo unlink /run/docker.sock; fi
+          sudo mkdir -p /etc/systemd/system/user@.service.d
+          printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/ucap.conf
+          sudo systemctl daemon-reload
           sudo loginctl enable-linger "$USER"
+          sudo systemctl set-property --runtime "user@$(id -u).service" Delegate="cpu cpuset io memory pids"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
           dockerd-rootless-setuptool.sh install
