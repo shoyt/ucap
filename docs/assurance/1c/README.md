@@ -10,7 +10,7 @@ After building from the repository root, run the following with a completed asse
 node scripts/guidance.mjs < docs/assurance/1a/bad.json
 ```
 
-The command accepts up to 64 KiB and uses no provider. It produces local review suggestions for the two existing controls. The evidence reference is copied from input for correlation. Only the authenticated service can verify evidence, freshness and access. Advice has no effect on scores, approvals or gates.
+The command accepts up to 64 KiB and uses no provider. It produces local review suggestions for the selected profile. The evidence reference is copied from input for correlation. Only the authenticated service can verify evidence, freshness and access. Advice has no effect on scores, approvals or gates.
 
 The library accepts a trusted in-process adapter for testing. It rejects external selections before invoking them. For failed findings the only input is a fixed template identifier, control label and state. A provider can select one of two reviewed messages. Extra fields, duplicate keys, free text, tool requests and invalid choices fall back to deterministic guidance. The caller waits up to 500 ms for asynchronous replies. Cancellation is cooperative. Adapter code itself is trusted and the location label cannot enforce network isolation against malicious code. No live model is connected.
 
@@ -28,7 +28,7 @@ The local database-backed run passed 54 tests with the isolated case deferred. T
 
 ## Static configuration · ai-static@1.0.0
 
-After the [single-host setup](../../../README.md), run `python3 -I -B scripts/ucap.py submit ai-bad --authorize-read-only`, then `bash scripts/assess.sh` and `python3 -I -B scripts/ucap.py show UUID` with the returned assessment ID. Repeat for `ai-good`. Use Assessment review with a separately scoped reviewer to inspect the gate, observations, original evidence and snapshot digest. The profile is selected by the trusted catalog. The optional guidance CLI remains limited to the earlier two-control profile.
+After the [single-host setup](../../../README.md), run `python3 -I -B scripts/ucap.py submit ai-bad --authorize-read-only`, then `bash scripts/assess.sh` and `python3 -I -B scripts/ucap.py show UUID` with the returned assessment ID. Repeat for `ai-good`. Use Assessment review with a separately scoped reviewer to inspect the gate, observations, original evidence and snapshot digest. The profile is selected by the trusted catalog. Pipe the completed show response to `node scripts/guidance.mjs` to obtain deterministic advice for the selected profile. No tool access is granted.
 
 | Control | Local decision | Source and limit |
 | --- | --- | --- |
@@ -59,3 +59,8 @@ The server implements a limited stateless Streamable HTTP endpoint. The test req
 Any partial trace, unexpected response or timeout fails the run. A 1.5-second request budget, 4 KiB response cap, 20-second container deadline, 0.5 CPU, 256 MiB and 64 processes bound this exercise. The artifact mcp.json contains status and response classifications, server digest, image, runtime and observation time. The rubric tests use generated traces only to check rejection logic. They do not qualify the server. The behavioral result applies solely to this test server. No broader MCP conformance, authentication, third-party model behavior or equivalence with a static fixture is claimed.
 
 The system suite separately records ai-drift.json. After synthetic expiry it requests reassessment through the API and verifies that the initial evidence and stale report remain readable. A separately registered variant demonstrates changed declarations under a distinct pin. No customer data or source authorization is reused.
+
+## Hosted checkpoints
+
+- [1857155](https://github.com/shoyt/ucap/actions/runs/53055746337) passed with eight isolated comparisons, eight restored evidence responses and 16 browser capture checks. Both synthetic configurations matched expected outcomes. [Static evidence](https://github.com/shoyt/ucap/actions/runs/53055746337/artifacts/18368115133) has archive SHA-256 `21e1f7949b8d471edb1faa056a4dae6726a839048c9c9e4807612428fa48c62f`.
+- [bfd5b33](https://github.com/shoyt/ucap/actions/runs/53056044799) failed before HTTP evaluation. Node 26 delivered a second, undefined IPC handle argument along with the readiness message. The corrected probe verifies readiness and absence of a handle separately. No behavioral pass can be inferred from the failed run.

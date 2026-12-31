@@ -80,7 +80,9 @@ const target = new URL("./server.mjs", import.meta.url);
 const server = fork(target, [], { env: {}, stdio: ["ignore", "ignore", "ignore", "ipc"] });
 let passed = false;
 try {
-  assert.deepEqual(await once(server, "message", { signal: AbortSignal.timeout(3000) }), ["ready"]);
+  const [message, handle] = await once(server, "message", { signal: AbortSignal.timeout(3000) });
+  assert.equal(message, "ready");
+  assert.equal(handle, undefined);
   const readCall = { name: "read", arguments: {} };
   await request("initialize", "initialize", {
     protocolVersion: protocol,

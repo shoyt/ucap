@@ -1,0 +1,18 @@
+{
+  "owasp.llm": {
+    "sha256": "c29dde4076c6061a3a15634ff7fd7f0561f6c95c14fe65333a8a349d8e1c77af",
+    "file": "owasp"
+  },
+  "nist.sp.800-53": {
+    "sha256": "64ca6b4161de51ab6af098a7d101d326f14c95e1abf721396cd8a049e8115eeb",
+    "file": "ac6"
+  },
+  "mcp": {
+    "sha256": "c9ce36cf406eca6178b7ec0a3de7d1487f2d187ddba13239e03d1e578956e18b",
+    "file": "mcp"
+  },
+  "nist.nice": {
+    "sha256": "3ad1d9d7e0d6b32895cb569f86c3bc05af2937a68e96eab4d1c9b3d9fa6e575e",
+    "file": "roles"
+  }
+}

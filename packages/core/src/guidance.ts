@@ -1,8 +1,14 @@
 // Optional advice operates on a copy of two closed-set labels. It never receives evidence.
 import { Buffer } from "node:buffer";
-import { profile } from "./profile.js";
+import { aiProfile, profile, profileFor } from "./profile.js";
 
 const actions = {
+  "AI-01": ["Restrict the summarizer to read.", "Review each agent tool against the summary task."],
+  "AI-02": ["Remove wildcard skill grants.", "Check the effective scope of the read permission."],
+  "AI-03": [
+    "Review loopback binding and Origin validation.",
+    "Verify local transport policy before deployment.",
+  ],
   "LOCAL-01": [
     "Review the final USER declaration.",
     "Check the intended numeric runtime identity.",
@@ -13,6 +19,10 @@ const actions = {
   ],
 } as const;
 type Control = keyof typeof actions;
+const controls: Record<string, readonly Control[]> = {
+  [profile]: ["LOCAL-01", "LOCAL-02"],
+  [aiProfile]: ["AI-01", "AI-02", "AI-03"],
+};
 type State = "verified" | "stale" | "unsupported" | "insufficient" | "failed";
 const states = new Set(["verified", "stale", "unsupported", "insufficient", "failed"]);
 const template = "fixture-review@1";
@@ -89,19 +99,22 @@ async function advise(control: Control, state: State, provider?: GuidanceProvide
 
 type Report = {
   evidenceId: string;
-  manifest: { profile: string };
+  manifest: { profile: string; fixture: string };
   findings: { controlId: string; state: string }[];
 };
 export async function guidance(report: Report, provider?: GuidanceProvider) {
+  const selected = profileFor(report.manifest.fixture);
+  const expected = controls[selected];
   if (
+    !expected ||
     typeof report.evidenceId !== "string" ||
-    report.manifest.profile !== profile ||
+    report.manifest.profile !== selected ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(report.evidenceId) ||
     !Array.isArray(report.findings) ||
-    report.findings.length !== 2
+    report.findings.length !== expected.length
   )
     throw Error("Unsupported report");
-  const inputs = (Object.keys(actions) as Control[]).map((control) => {
+  const inputs = expected.map((control) => {
     const finding = report.findings.find((f) => f.controlId === control);
     if (!finding || !states.has(finding.state)) throw Error("Unsupported finding");
     return { control, state: finding.state as State };
