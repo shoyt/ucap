@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const [, , base, out] = process.argv;
@@ -93,13 +93,27 @@ try {
   await page.getByLabel("Password").fill(password);
   await button("Sign in").click();
   await page.getByLabel("Search assets").fill("ucap");
-  await button("Completed 1").click();
-  await button("Inspect findings").click();
-  const dialog = page.getByRole("dialog");
+  // Keep a bounded trace of asserted steps. No DOM, request bodies or session headers.
+  const steps = [];
+  const began = performance.now();
+  const mark = (step) => steps.push({ step, ms: Math.round(performance.now() - began) });
+  await page.getByLabel("Search assets").press("Shift+Tab");
+  assert(await page.evaluate(() => document.activeElement?.matches("button:focus-visible")));
+  await button("Completed 1").press("Enter");
+  const inspect = button("Inspect findings");
+  await page.route("**/v1/evidence/*", (route) => route.abort("connectionreset"), { times: 1 });
+  await inspect.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Assessment evidence" });
+  await dialog.getByText(/verification was interrupted/).waitFor();
+  assert.equal(await dialog.getByText("Gate pass").count(), 0);
+  mark("interrupted-read-withheld-result");
+  await page.screenshot({ path: `${out}/lineage-error.png`, animations: "disabled" });
+  await dialog.getByRole("button", { name: "Retry" }).press("Enter");
   await dialog.getByText("Gate pass").waitFor();
   await dialog.getByText(/Signed off · QA-456/).waitFor();
   assert.equal(await sign.count(), 0);
-  await dialog.getByText("Evidence source", { exact: true }).click();
+  mark("retry-verified-gate-and-approval");
+  await dialog.getByText("Evidence source", { exact: true }).press("Enter");
   await dialog.getByText(/Evaluator image · sha256:/).waitFor();
   await dialog.getByText(/Collection authorization · /).waitFor();
   assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
@@ -110,6 +124,13 @@ try {
   await page.screenshot({ path: `${out}/lineage.png`, animations: "disabled" });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  assert(await inspect.evaluate((el) => document.activeElement === el));
+  mark("escape-restored-focus");
+  await writeFile(
+    `${out}/inspection-trace.json`,
+    JSON.stringify({ browser: browser.version(), steps }, null, 2),
+  );
+  console.log("PASS interrupted evidence withheld, keyboard retry verified, Escape restored focus");
   await button("Sign out").click();
   await page.getByLabel("Workspace").waitFor();
   console.log(

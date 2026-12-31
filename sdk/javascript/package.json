@@ -1,0 +1,15 @@
+{
+  "name": "@ucap/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": ["index.mjs", "dist/index.d.mts"],
+  "engines": { "node": ">=26.15.1 <27" },
+  "scripts": { "build": "node build.mjs" }
+}

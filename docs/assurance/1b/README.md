@@ -144,3 +144,15 @@ Use `UCAP_RESULTS=.local/lineage bash scripts/check-system.sh` for hosted checks
 ### Directory test port correction
 
 [26a3652 failed Core assurance](https://github.com/shoyt/ucap/actions/runs/53037856499). The system and evidence inspection assertions passed. During the directory hostname mismatch test, RootlessKit could not publish the recreated API on 127.0.0.1 port 32772 because the address was in use. The directory test now requests a port from the host kernel at each API start and checks the published endpoint. Only the matching loopback bind race retries, up to three attempts. `bash tests/directory/port-test.sh` passed locally with the host socket allocator and simulated Compose results for transient collision, repeated collisions and unrelated startup failure. Verify the complete real directory workflow in the matching hosted run.
+
+[c2f331f passed Core assurance](https://github.com/shoyt/ucap/actions/runs/53038410748). Confirmed the bounded port tests, real hostname mismatch, directory outage, independent recovery, registry and evidence details.
+
+### Keyboard recovery
+
+In Chromium 156.0.8078.79 the recorded fixture rehearsal passed a simulated connection reset on the evidence response. The browser withheld the gate, accepted a keyboard retry, showed the sign-off and returned focus after Escape. The hosted [review workflow](../../../apps/web/review-browser.mjs) performs this fault injection once with live API data. Inspect lineage-error.png and inspection-trace.json. The trace is limited to step names, elapsed times and browser version to exclude session headers. This is targeted keyboard coverage. Screen readers, full contrast coverage and wider assistive technology testing remain unverified.
+
+## 1b-06 · JavaScript client
+
+Run `bash scripts/check-sdk.sh` with the pinned Cloud toolchain. Five transport tests passed locally, covering loopback handling, request replay, authorization errors, abort, transient proxy responses and timeout. OpenAPI-derived declarations compiled in a fresh consumer of the offline tarball. A dedicated disposable API check passed scoped asset discovery, denied writes, replay, conflict and cancellation, and repeated the [quickstart](../../../sdk/javascript/README.md) submission with an independent local account. The local host cannot run the isolated assessor. The Cloud queue regression ran 44 cases with one skip and the web bundle passed with existing warnings.
+
+For the full CI example run `UCAP_RESULTS=.local/sdk bash scripts/check-system.sh`. Check sdk.txt, system.txt and access.txt in the matching hosted run. The example uses three steps after host setup, one non-admin account, four domain calls, two login/logout pairs and one isolated host invocation for a successful assessment. Replaying the submission adds a login/logout pair and two calls. The system suite checks a separate blocked report. No public package release, remote transport, webhook, evidence submission or arbitrary code execution is included.

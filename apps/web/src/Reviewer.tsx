@@ -66,6 +66,7 @@ export function Report({
   expired: () => void;
   onApproved?: () => void;
 }) {
+  const [attempt, retry] = useState(0);
   const [detail, setDetail] = useState<{ assessment: Assessment; evidence: Evidence }>();
   const [approval, setApproval] = useState<Approval>();
   const [busy, setBusy] = useState(false);
@@ -75,6 +76,7 @@ export function Report({
   const path = `assessments/${item.assessmentId}`;
   useEffect(() => {
     let active = true;
+    if (attempt > 0) setError("");
     async function load() {
       const assessment = await api<Assessment>(path, token);
       const evidence = await api<Evidence>(`evidence/${assessment.report.evidenceId}`, token);
@@ -90,12 +92,17 @@ export function Report({
     load().catch((e) => {
       if (!active) return;
       if (e instanceof ApiError && e.status === 401) expired();
-      else setError(message(e));
+      else
+        setError(
+          e instanceof ApiError
+            ? message(e)
+            : "Evidence verification was interrupted. No result is available.",
+        );
     });
     return () => {
       active = false;
     };
-  }, [path, token, expired]);
+  }, [path, token, expired, attempt]);
   async function sign(e: FormEvent) {
     e.preventDefault();
     if (
@@ -128,7 +135,9 @@ export function Report({
   }
   if (!detail)
     return error ? (
-      <Alert severity="error">{error}</Alert>
+      <Alert severity="error" action={<Button onClick={() => retry((n) => n + 1)}>Retry</Button>}>
+        {error}
+      </Alert>
     ) : (
       <p role="status">Verifying evidence…</p>
     );

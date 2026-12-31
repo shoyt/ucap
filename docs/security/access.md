@@ -66,3 +66,7 @@ The corresponding `GET /v1/assets` response contains `assets` and `truncated`. E
 The summary counts the latest request per asset in the current search results. **In progress** includes queued and running jobs. **Failed or interrupted** describes execution errors. **Restricted history** means the session lacks assessment read permission for that asset. Choose a count to filter the list. The summary covers only the visible registrations and does not measure control compliance.
 
 Choose **Inspect findings** on a completed request with assessment and evidence read access. The application requests the report, authenticated observations and existing approval again. Expand a control's observation for its detail and limitations. Expand **Evidence source** for the evaluator, runtime, image, snapshot, authorization, retention and object identifiers. This view is read-only. Decisions remain in **Assessment review**. A historical approval can coexist with a blocked gate after evidence ages.
+
+### Recover an interrupted read
+
+Open **Inspect findings** with Enter. If the evidence response is interrupted, the screen withholds the result until a new read succeeds. Choose **Retry** to repeat the authorized report, evidence and approval reads. Retry sends no decision. Press Escape to return to the history entry. If access has been removed, refresh the registry. Treat persistent integrity failures as unavailable evidence and investigate the deployment before relying on that assessment.

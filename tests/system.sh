@@ -241,6 +241,23 @@ run=$(field assessmentId)
 bash scripts/assess.sh
 cli show "$run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["assessment"]["report"]["gate"]=="pass" and r["evidence"]["result"]["version"]==1'
 echo 'PASS CLI registration, operation status, finding and evidence retrieval'
+# The SDK has a dedicated non-administrative test identity and its own login window.
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST admin/roles '{"name":"SDK operators","permissions":["asset.register","asset.read","assessment.start","assessment.read","evidence.read"]}' "$token"
+sdk_role=$(field id)
+sdk_login=$(printf '{"username":"sdk-operator","password":"%s"}' "$(openssl rand -hex 24)")
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST admin/users "${sdk_login%\}},\"grants\":[{\"roleId\":\"$sdk_role\",\"assetId\":null}]}" "$token"
+unset key
+sdk() { printf %s "$sdk_login" | node sdk/javascript/quickstart.mjs "$base" "$@"; }
+pair="$(cat /proc/sys/kernel/random/uuid),$(cat /proc/sys/kernel/random/uuid)"
+result=$(sdk submit --authorize-read-only "$pair")
+[[ $(sdk submit --authorize-read-only "$pair") == "$result" ]]
+sdk_run=$(field assessmentId)
+bash scripts/assess.sh
+sdk gate "$sdk_run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["passed"] and r["findings"]==2'
+if sdk gate "$bad"; then echo 'FAIL SDK accepted blocked report'; exit 1; else [[ $? == 1 ]]; fi
+echo 'PASS SDK registration, replay, isolated assessment, evidence and blocked CI exit'
 request 200 DELETE session '' "$token"
 request 401 GET session '' "$token"
 for i in 1 2 3 4 5; do request 401 POST session '{"username":"unknown","password":"invalid-credentials"}'; done
@@ -250,5 +267,5 @@ expired=$(field token)
 sql "UPDATE sessions SET created_at=now()-interval '16 minutes',expires_at=now()-interval '1 minute'"
 request 401 GET session '' "$expired"
 echo 'PASS session expiration, revocation and login throttle'
-if dc logs api worker | grep -Fq -e "$secret" -e "$token"; then echo 'Sensitive logs' >&2; exit 1; fi
+if dc logs api worker | grep -Fq -e "$secret" -e "$token" -e "$(result=$sdk_login field password)"; then echo 'Sensitive logs' >&2; exit 1; fi
 echo 'PASS no fixture password or bearer token in application logs'

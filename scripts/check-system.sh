@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export UCAP_RESULTS=${UCAP_RESULTS:-.local/results}
 mkdir -p "$UCAP_RESULTS"
+bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/build.sh
 python3 -I -B tests/isolation_runtime.py 2>&1 | tee "$UCAP_RESULTS/runtime.txt"
 python3 -I -B tests/isolation.py -v 2>&1 | tee "$UCAP_RESULTS/launcher.txt"

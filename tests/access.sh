@@ -60,6 +60,7 @@ request 409 POST admin/users "${local_user/$pw/$secret}" "$admin"
 unset key
 request 200 POST session "$login"
 reader_token=$(field token)
+printf '%s\n%s' "$reader_token" "$admin" | node sdk/javascript/access.mjs "$base" "$asset" "$second"
 request 403 GET admin/key-rotations '' "$reader_token"
 request 403 GET admin/access '' "$reader_token"
 request 200 GET "assets/$asset" '' "$reader_token"
