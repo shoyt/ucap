@@ -43,6 +43,9 @@ rotation_cases() {
   dc start worker
   request 200 GET "$path" '' "$bearer"
   [[ $(field activeVersion) == 2 && $(field remaining) == "$remaining" && $(field retained) == "$retained" ]]
+  source tests/restore.sh
+  restore_case
+  base="http://$(dc port api 3000)/v1"
   if [[ -n ${goodEvidence-} ]]; then
     (( count > 0 ))
     # Synthetic installation only. Exercise loss and restoration of a historical mount.
