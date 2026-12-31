@@ -51,9 +51,12 @@ jobs:
           printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/ucap.conf
           sudo systemctl daemon-reload
           sudo loginctl enable-linger "$USER"
-          sudo systemctl set-property --runtime "user@$(id -u).service" Delegate="cpu cpuset io memory pids"
+          sudo systemctl restart "user@$(id -u).service"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+          systemctl --user status --no-pager || systemctl --user list-units --failed
           dockerd-rootless-setuptool.sh install
           docker context use rootless
       - name: Run the local verification pipeline
