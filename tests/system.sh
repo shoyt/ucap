@@ -124,6 +124,11 @@ PY
     good=$run
     goodEvidence=$eid
     goodAsset=$selected
+    goodVersion=$(result=$report field version)
+  elif [[ "$fixture" == bad ]]; then
+    bad=$run
+    badAsset=$selected
+    badVersion=$(result=$report field version)
   fi
 done
 request 401 GET "evidence/$goodEvidence"
@@ -145,9 +150,55 @@ request 404 GET "assets/$goodAsset" '' "$otherToken"
 request 404 GET "assessments/$good" '' "$otherToken"
 request 404 GET "evidence/$goodEvidence" '' "$otherToken"
 echo 'PASS cross-organization and scoped asset/assessment/evidence denials'
+# Only the independent reviewer holds a scoped role. Explicitly grant the requester
+# approval permission in this disposable database to exercise the self-check too.
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST admin/roles '{"name":"Reviewers","permissions":["assessment.read","evidence.read","assessment.approve"]}' "$token"
+reviewRole=$(field id)
+sql "INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$goodAsset' FROM users WHERE id='$before'"
+reviewSecret=$(openssl rand -hex 24)
+reviewLogin=$(printf '{"username":"reviewer","password":"%s"}' "$reviewSecret")
+reviewGrants=$(printf '[{"roleId":"%s","assetId":"%s"},{"roleId":"%s","assetId":"%s"}]' "$reviewRole" "$goodAsset" "$reviewRole" "$badAsset")
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST admin/users "${reviewLogin%\}},\"grants\":$reviewGrants}" "$token"
+reviewer=$(field id)
+unset key
+request 200 POST session "$reviewLogin"
+reviewToken=$(field token)
+approval="assessments/$good/approval"
+decision=$(printf '{"expectedVersion":%s,"ticket":"QA-123"}' "$goodVersion")
+request 404 GET "$approval" '' "$reviewToken"
+key=$(cat /proc/sys/kernel/random/uuid)
+request 404 POST "$approval" "$decision" "$otherToken"
+request 403 POST "$approval" "$decision" "$token"
+request 403 POST "assessments/$run/approval" "$decision" "$reviewToken"
+request 409 POST "assessments/$bad/approval" "$(printf '{"expectedVersion":%s,"ticket":"QA-124"}' "$badVersion")" "$reviewToken"
+[[ $(field code) == GATE_BLOCKED ]]
+request 409 POST "$approval" '{"expectedVersion":1,"ticket":"QA-123"}' "$reviewToken"
+request 400 POST "$approval" '{"expectedVersion":3,"ticket":" "}' "$reviewToken"
+[[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
+request 200 POST "$approval" "$decision" "$reviewToken"
+record=$result
+[[ $(field reviewerId) == "$reviewer" && $(field evidenceId) == "$goodEvidence" ]]
+request 200 POST "$approval" "$decision" "$reviewToken"
+[[ $result == "$record" ]]
+request 409 POST "$approval" "${decision/QA-123/QA-456}" "$reviewToken"
+key=$(cat /proc/sys/kernel/random/uuid)
+request 409 POST "$approval" "$decision" "$reviewToken"
+unset key
+request 200 GET "$approval" '' "$token"
+[[ $result == "$record" && $(sql 'SELECT count(*) FROM assessment_approvals') == 1 ]]
+echo 'PASS independent sign-off, requester denial, foreign and out-of-scope denial, blocked gate, version and idempotency conflicts'
 sql "UPDATE reports SET collected_at=now()-interval '2 days' WHERE assessment_id='$good'"
 request 200 GET "assessments/$good" '' "$token"
 python3 -c 'import json,sys; r=json.load(sys.stdin)["report"];assert r["gate"]=="blocked" and r["score"]==0 and all(x["state"]=="stale" for x in r["findings"])' <<<"$result"
+key=$(cat /proc/sys/kernel/random/uuid)
+request 409 POST "$approval" "$decision" "$reviewToken"
+[[ $(field code) == GATE_BLOCKED ]]
+unset key
+request 200 GET "$approval" '' "$reviewToken"
+[[ $result == "$record" ]]
+echo 'PASS historical approval retained without overriding stale gate'
 object=$(sql "SELECT object_id FROM evidence_objects WHERE id='$goodEvidence'")
 dc exec -T worker node -e 'const fs=require("node:fs");const path="/evidence/"+process.argv[1];const b=fs.readFileSync(path);b[0]^=1;fs.writeFileSync(path,b)' "$object"
 request 409 GET "evidence/$goodEvidence" '' "$token"

@@ -54,6 +54,7 @@ export const labels: Record<string, string> = {
   "assessment.start": "Start assessments",
   "assessment.read": "Read assessments",
   "assessment.cancel": "Cancel assessments",
+  "assessment.approve": "Approve assessments (local reviewers)",
   "evidence.read": "Read evidence",
   "access.manage": "Manage access",
   adminCreateTeam: "Created team",

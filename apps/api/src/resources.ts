@@ -23,6 +23,7 @@ export class Problem extends Error {
 type Database = ReturnType<typeof createPool>;
 type Asset = { assetId: string; fixture: string; name: string; snapshotDigest: string };
 type Operation = {
+  requestedBy: string;
   assessmentId: string;
   assetId: string;
   status: string;
@@ -53,6 +54,18 @@ export class Resources {
     );
     if (!asset) throw missing();
     return asset;
+  }
+  private async approval(organizationId: string, assessmentId: string) {
+    const {
+      rows: [approval],
+    } = await this.pool.query(
+      `SELECT assessment_id AS "assessmentId", evidence_id AS "evidenceId", reviewer_id AS "reviewerId",
+      job_version AS "jobVersion",ticket,approved_at AS "approvedAt"
+      FROM assessment_approvals WHERE organization_id=$1 AND assessment_id=$2`,
+      [organizationId, assessmentId],
+    );
+    if (!approval) throw missing();
+    return approval;
   }
   async handle(
     operation: string,
@@ -121,19 +134,22 @@ export class Resources {
         return { id };
       });
     }
-    if (!["cancel", "assessment", "evidence"].includes(operation)) throw missing();
+    if (
+      !["cancel", "assessment", "evidence", "approveAssessment", "getApproval"].includes(operation)
+    )
+      throw missing();
     const byEvidence = operation === "evidence";
     const {
       rows: [job],
     } = await this.pool.query<Operation>(
-      `SELECT a.id AS "assessmentId",a.asset_id AS "assetId",j.status,j.version,j.error_code AS "errorCode",r.evidence_id AS "evidenceId",
+      `SELECT a.requested_by AS "requestedBy",a.id AS "assessmentId",a.asset_id AS "assetId",j.status,j.version,j.error_code AS "errorCode",r.evidence_id AS "evidenceId",
  r.collected_at<now()-interval '1 day' AS stale FROM assessments a
  JOIN jobs j ON j.id=a.id LEFT JOIN reports r ON r.assessment_id=a.id
  WHERE a.organization_id=$1 AND ${byEvidence ? "r.evidence_id" : "a.id"}=$2`,
       [organizationId, byEvidence ? params.evidenceId : params.assessmentId],
     );
     if (!job) throw missing();
-    const { assessmentId, assetId, evidenceId, stale, ...state } = job;
+    const { requestedBy, assessmentId, assetId, evidenceId, stale, ...state } = job;
     if (operation === "cancel") {
       await this.identity.require(actor, "assessment.cancel", assetId);
       const changed = await transaction(this.pool, (c) =>
@@ -143,6 +159,20 @@ export class Resources {
       return { status: "ok" };
     }
     await this.identity.require(actor, "assessment.read", assetId);
+    if (operation === "getApproval") {
+      await this.identity.require(actor, "evidence.read", assetId);
+      return this.approval(organizationId, assessmentId);
+    }
+    const approving = operation === "approveAssessment";
+    if (approving) {
+      await this.identity.require(actor, "assessment.approve", assetId);
+      if (requestedBy === userId) throw new Problem(403, "FORBIDDEN");
+      if (
+        job.status !== "completed" ||
+        (input as { expectedVersion: number }).expectedVersion !== job.version
+      )
+        throw new Problem(409, "VERSION_OR_STATE_CONFLICT");
+    }
     const summary = { assessmentId, assetId, ...state };
     if (job.status !== "completed") {
       if (byEvidence) throw missing();
@@ -150,6 +180,7 @@ export class Resources {
     }
     await this.identity.require(actor, "evidence.read", assetId);
     if (!evidenceId) throw new Problem(409, "EVIDENCE_UNAVAILABLE");
+    let evaluation: ReturnType<typeof evaluate>;
     try {
       const bytes = await this.evidence.read(
         { organizationId, assetId, actorId: userId, correlationId },
@@ -165,9 +196,34 @@ export class Resources {
         throw Error("WRONG_CONTEXT");
       if (byEvidence) return { evidenceId, manifest, result };
       const policy = await rules(this.pool);
-      return { ...summary, report: { evidenceId, manifest, ...evaluate(policy, result, stale) } };
+      evaluation = evaluate(policy, result, stale);
+      if (!approving) return { ...summary, report: { evidenceId, manifest, ...evaluation } };
     } catch {
       throw new Problem(409, "EVIDENCE_UNAVAILABLE");
     }
+    if (evaluation.gate !== "pass") throw new Problem(409, "GATE_BLOCKED");
+    try {
+      await this.pool.query("SELECT approve_assessment($1,$2,$3,$4,$5,$6,$7)", [
+        actor.sessionId,
+        assessmentId,
+        evidenceId,
+        job.version,
+        (input as { ticket: string }).ticket,
+        params["Idempotency-Key"],
+        correlationId,
+      ]);
+    } catch (err) {
+      if (err instanceof Error && "code" in err) {
+        if (err.code === "42501") throw new Problem(403, "FORBIDDEN");
+        if (err.code === "23505") throw new Problem(409, "ALREADY_APPROVED");
+        if (
+          err.code === "P0001" &&
+          ["VERSION_OR_STATE_CONFLICT", "IDEMPOTENCY_CONFLICT"].includes(err.message)
+        )
+          throw new Problem(409, err.message);
+      }
+      throw err;
+    }
+    return this.approval(organizationId, assessmentId);
   }
 }

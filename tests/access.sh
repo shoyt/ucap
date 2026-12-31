@@ -72,7 +72,7 @@ request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.rea
 request 200 GET "assets/$asset" '' "$reader_token"
 key=$(uuid)
 # The direct role remains read-only. Only the team can authorize this job.
-request 200 POST admin/roles '{"name":"Team assessors","permissions":["asset.read","assessment.start"]}' "$admin"
+request 200 POST admin/roles '{"name":"Team assessors","permissions":["asset.read","assessment.start","assessment.approve","assessment.read","evidence.read"]}' "$admin"
 assessor=$(field id)
 key=$(uuid)
 team_grants=$(printf '[{"roleId":"%s","assetId":"%s"}]' "$assessor" "$second")
@@ -109,6 +109,11 @@ request 200 GET "assets/$second" '' "$reader_token"
 request 403 POST "assets/$asset/assessments" '' "$reader_token"
 request 200 POST "assets/$second/assessments" '' "$reader_token"
 job=$(field id)
+key=$(uuid)
+request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","expectedVersion":1}' "$reader_token"
+request 404 GET "assessments/$job/approval" '' "$reader_token"
+[[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
+echo 'PASS requester with explicit approval permission cannot approve own queued job'
 attempt=$(dc exec -T worker node apps/worker/dist/claim.js)
 [[ $(result=$attempt field jobId) == "$job" ]]
 heartbeat() { printf %s "$attempt" | dc exec -T worker node apps/worker/dist/heartbeat.js; }

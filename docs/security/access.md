@@ -34,3 +34,13 @@ Sign in through `POST /v1/session` and use the bearer token on every request. Th
 Teams accept up to 100 local members and 32 asset-specific grants. Operators, protected accounts, service identities and LDAP identities are excluded. A team cannot confer administrator privileges or organization-wide registration. The access snapshot keeps direct grants on accounts and inherited grants on teams.
 
 The initial console supports up to 500 each of accounts, teams, roles and assets per organization and 32 grants per edit. Oversized snapshots fail explicitly. Use disablement and permission removal to preserve identities and history. Administrator delegation, directory mapping provisioning, general password reset and approval workflows remain separate work. The audit records contain actor, target, change details excluding credentials, request and correlation identifiers, version and time. Database-owner tampering and external audit anchoring remain outside this verification.
+
+## Sign off on a completed assessment
+
+Create a reviewer role with **Read assessments**, **Read evidence** and **Approve assessments (local reviewers)**. Grant it on the relevant asset to a separate local user. No account receives approval authority by default. Keep reviewer credentials under separate control. UCAP checks distinct account IDs and cannot establish that different people control those accounts.
+
+1. As the reviewer, inspect the current report with `GET /v1/assessments/{assessmentId}` and the referenced evidence. Use the assessment's version for the next request.
+2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"expectedVersion":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval.
+3. An identical retry returns the original record while the report and permissions remain eligible. A second approval or changed request conflicts. After an uncertain response, use `GET /v1/assessments/{assessmentId}/approval` with assessment and evidence read access to check the recorded reviewer, evidence, ticket, job version and time.
+
+Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment. Sign-off is API-only.
