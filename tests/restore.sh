@@ -87,8 +87,12 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
   # The new project has only its random, unused initial key. No source volume is shared.
   recover_copy "$key_secret" "$work/recovery/keys.gpg" |
     dest run --rm --no-deps -T provision tar -C /run/keys --unlink-first -xf -
-  dest up -d --no-deps --wait worker api
-  local base="http://$(dest port api 3000)/v1"
+  # RootlessKit may have reused the stopped source's port. Allocate both
+  # bindings in the host namespace, scoped to this disposable subshell.
+  source tests/directory/api.sh
+  local base
+  dest up -d --no-deps --wait worker
+  test_api dest
   request 401 GET session '' "$bearer"
   request 200 POST session "$credentials"
   restored=$(field token)
@@ -147,5 +151,7 @@ JS
     [[ $(printf %s "$result" | sha256sum) == "${evidence[$id]}" ]]
   done
   echo "PASS independent restored rotation completed for $total objects with $retained retained"
-  dc up -d --no-deps --wait worker api
+  dc up -d --no-deps --wait worker
+  test_api dc
+  echo 'PASS source API restarted on a verified loopback binding'
 )

@@ -161,3 +161,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 
 | 2026-12-31 | Verified a separate localhost installation, two encrypted recoveries and paired assessment measurements on bf4dae1. | [Measurements and boundaries](docs/assurance/1d/README.md). Keep production on hold. |
 | 2026-12-31 | [Paired workload checkpoint CI passed](https://github.com/shoyt/ucap/actions/runs/53064021883). Added image-layer comparisons and OS reports to signed rehearsal materials. | Retain all findings and require independent review before release. |
+| 2026-12-31 | [Restore restart failed on attempt 1](https://github.com/shoyt/ucap/actions/runs/53064833357/attempts/1) after evidence recovery. Corrected disposable loopback allocation. | [Regression and verification](docs/assurance/1d/README.md#restore-restart-regression). |

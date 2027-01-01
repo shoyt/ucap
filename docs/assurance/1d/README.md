@@ -61,3 +61,11 @@ After building, run `COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > 
 [Raw observations](throughput.json) show 120 distinct jobs, reports and evidence objects in 178.588 s. Pair latency p50 was 1,670.40 ms and p95 was 2,086.51 ms. The paced rate was 0.672 assessments/s. Database size rose from 9,967,295 to 11,327,167 bytes. Seven between-batch samples saw 3–4 connections including the observer and no remaining work. Service peaks were 122,048,512 bytes for API, 115,097,600 for database and 67,653,632 for worker. Each service had one CPU, 512 MiB and 96 PIDs. Evaluator and host overhead are separate.
 
 Limit use to the existing two launcher slots on the tested host. Pacing limited this sample. The separate queue burst hit the configured 32-job cap. Neither establishes peak throughput, multi-tenant capacity, long-term storage needs or a minimum host size. Other synthetic checks shared the host during this run.
+
+## Restore restart regression
+
+[Attempt 1 on 29cbb74](https://github.com/shoyt/ucap/actions/runs/53064833357/attempts/1) restored all eight evidence responses and completed rotation. Restarting the source API then failed because RootlessKit could not bind the original loopback port. The image and signing step did not run on that attempt.
+
+The disposable restore now allocates a host-selected loopback port for each API startup and confirms the published endpoint. Only a matching address-in-use error permits a retry, with a maximum of three attempts. The source and destination remain separate projects. The source session and historical key checks still run after restart. Installed deployments keep their configured ports.
+
+On the same WSL host, `bash tests/directory/port-test.sh` passed the simulated race, repeated collisions, wrong binding and unrelated error cases. `UCAP_RESULTS=.local/1d/port-fix bash tests/system.sh` passed the restored eight-object rotation, source API restart, historical key denial, recovery and SDK checks. Use the full workflow to verify the corrected commit, since rerunning the earlier commit uses the old port selection.
