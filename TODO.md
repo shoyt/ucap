@@ -129,6 +129,11 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1d-06 | Reproduce UCAP self-assessment with an independent harness. Retain manifest, findings, evidence, gaps and human review needs. | [Verified bounded self-check](docs/assurance/1d/ucap.json) and [limitations](docs/assurance/1d/README.md). |
 | 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | [Operations guide](docs/operations.md) and aggregate counters added. [Readiness report](docs/assurance/1d/readiness.md) holds production. |
 
+## Current corrective changes
+
+- Version-only concurrency: the 0.2.0 public contract and SDK replace the obsolete request field. A forward migration retains historical idempotency records and their original checksums. Local SDK tests (6/6), shell/Python syntax and contract structure passed; the first [hosted run](https://github.com/shoyt/ucap/actions/runs/53215712109) stopped at two formatting violations. Fixed the reported formatting; await full hosted regression.
+- Profile-aware approval: replace the fixed two-outcome assumption with exact profile control identity, applicability and evidence-state checks in a forward migration. Added disposable API/database negative cases and a three-control AI sign-off case. Do not mark verified until hosted tests complete.
+
 ## Close each milestone
 
 - Apply the permanent engineering and qualification mandate in AGENTS.md §28. No mandatory gap passes merely because a score or earlier milestone was favorable. Keep the eight-dimension scorecard and owner-only action register current.

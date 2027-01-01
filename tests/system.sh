@@ -148,8 +148,11 @@ PY
     aiGood=$run
     aiGoodAsset=$selected
     aiGoodEvidence=$eid
+    aiGoodVersion=$(result=$report field version)
   elif [[ "$fixture" == ai-bad ]]; then
     aiAsset=$selected
+    aiBad=$run
+    aiBadVersion=$(result=$report field version)
   elif [[ "$fixture" == ucap ]]; then
     ucapAsset=$selected
     ucapRun=$run
@@ -246,6 +249,38 @@ printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
 governance_after_browser
+# Exercise all supported profile approval rules after the original review-queue assertions.
+sql "INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$aiGoodAsset' FROM users WHERE id='$reviewer'"
+aiApproval="assessments/$aiGood/approval"
+aiDecision=$(printf '{"version":%s,"ticket":"QA-789"}' "$aiGoodVersion")
+key=$(cat /proc/sys/kernel/random/uuid)
+request 409 POST "assessments/$aiBad/approval" "$(printf '{"version":%s,"ticket":"QA-790"}' "$aiBadVersion")" "$reviewToken"
+[[ $(field code) == GATE_BLOCKED ]]
+request 409 POST "$aiApproval" '{"version":1,"ticket":"QA-789"}' "$reviewToken"
+# Independently challenge the final stored-report gate while the encrypted evidence
+# remains intact. Only a disposable database owner can alter these report rows.
+originalOutcomes=$(sql "SELECT encode(convert_to(outcomes::text,'UTF8'),'hex') FROM reports WHERE assessment_id='$aiGood'")
+[[ "$originalOutcomes" =~ ^[0-9a-f]+$ ]]
+for mutation in \
+  "outcomes-0" \
+  "jsonb_build_array(outcomes->0,outcomes->0,outcomes->2)" \
+  "jsonb_set(outcomes,'{0,controlId}',to_jsonb('foreign-control'::text))" \
+  "jsonb_set(outcomes,'{0,state}',to_jsonb('failed'::text))" \
+  "jsonb_set(outcomes,'{0,weight}',to_jsonb(2))"; do
+  sql "UPDATE reports SET outcomes=$mutation WHERE assessment_id='$aiGood'"
+  request 409 POST "$aiApproval" "$aiDecision" "$reviewToken"
+  [[ $(field code) == VERSION_OR_STATE_CONFLICT ]]
+  [[ $(sql "SELECT count(*) FROM assessment_approvals WHERE assessment_id='$aiGood'") == 0 ]]
+  sql "UPDATE reports SET outcomes=convert_from(decode('$originalOutcomes','hex'),'UTF8')::jsonb WHERE assessment_id='$aiGood'"
+done
+request 200 POST "$aiApproval" "$aiDecision" "$reviewToken"
+aiApprovalRecord=$result
+[[ $(field reviewerId) == "$reviewer" && $(field evidenceId) == "$aiGoodEvidence" ]]
+request 200 POST "$aiApproval" "$aiDecision" "$reviewToken"
+[[ $result == "$aiApprovalRecord" ]]
+request 409 POST "$aiApproval" "${aiDecision/QA-789/QA-790}" "$reviewToken"
+unset key
+echo 'PASS all supported passing profiles approved; missing, duplicate, foreign, failed and altered controls blocked'
 source tests/rotation.sh
 rotation_cases "$token"
 source tests/ai-drift.sh

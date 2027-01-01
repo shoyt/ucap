@@ -48,7 +48,7 @@ Choose a report. Read the profile, scope limitations, gate, score and coverage. 
 ### API review
 
 1. As the reviewer, inspect the current report with `GET /v1/assessments/{assessmentId}` and the referenced evidence. Use the assessment's version for the next request.
-2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"version":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval.
+2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"version":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval. The final database gate verifies the exact versioned profile control set and record context; both two-control and three-control passing profiles are eligible.
 3. An identical retry returns the original record while the report and permissions remain eligible. A second approval or changed request conflicts. After an uncertain response, use `GET /v1/assessments/{assessmentId}/approval` with assessment and evidence read access to check the recorded reviewer, evidence, ticket, job version and time.
 
 Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment.

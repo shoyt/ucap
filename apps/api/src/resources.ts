@@ -276,10 +276,7 @@ export class Resources {
     if (approving) {
       await this.identity.require(actor, "assessment.approve", assetId);
       if (requestedBy === userId) throw new Problem(403, "FORBIDDEN");
-      if (
-        job.status !== "completed" ||
-        (input as { version: number }).version !== job.version
-      )
+      if (job.status !== "completed" || (input as { version: number }).version !== job.version)
         throw new Problem(409, "VERSION_OR_STATE_CONFLICT");
     }
     const summary = { assessmentId, assetId, ...state };
