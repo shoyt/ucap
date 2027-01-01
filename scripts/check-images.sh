@@ -21,6 +21,6 @@ for service in api db evaluator; do
   id=$(docker image inspect --format '{{.Id}}' "$image")
   docker image save "$id" > "$tmp/image.tar"
   "$tmp/trivy" image --input "$tmp/image.tar" --offline-scan --skip-db-update --skip-version-check \
-    --scanners vuln --pkg-types os --no-progress --format json --output "$out/os-$service.json"
+    --scanners vuln --pkg-types os --list-all-pkgs --no-progress --format json --output "$out/os-$service.json"
   python3 -I -B scripts/image_review.py "$out" "$service" "$id" | tee -a "$out/os-review.ndjson"
 done

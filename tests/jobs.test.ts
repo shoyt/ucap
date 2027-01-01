@@ -68,9 +68,9 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
         "--security-opt",
         "no-new-privileges",
         "--tmpfs",
-        "/var/lib/postgresql:size=256m,uid=999,gid=999,mode=0700",
+        "/var/lib/postgresql:size=256m,uid=70,gid=70,mode=0700",
         "--tmpfs",
-        "/var/run/postgresql:size=4m,uid=999,gid=999,mode=0700",
+        "/var/run/postgresql:size=4m,uid=70,gid=70,mode=0700",
         "--tmpfs",
         "/tmp:size=16m,mode=1777",
         "--publish",
@@ -79,9 +79,9 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
         "POSTGRES_INITDB_ARGS=--auth-local=peer --auth-host=scram-sha-256",
         "--entrypoint",
         "/bin/sh",
-        "postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc",
+        "postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
         "-ec",
-        "umask 077; export POSTGRES_PASSWORD_FILE=/var/run/postgresql/password; openssl rand -hex 32 > $POSTGRES_PASSWORD_FILE; exec docker-entrypoint.sh postgres",
+        "umask 077; export POSTGRES_PASSWORD_FILE=/var/run/postgresql/password; password=$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]'); echo $password | grep -Eq '^[0-9a-f]{64}$'; echo $password > $POSTGRES_PASSWORD_FILE; exec docker-entrypoint.sh postgres",
       );
       started = true;
       const port = Number(/^127\.0\.0\.1:(\d+)$/.exec(docker("port", name, "5432/tcp"))?.[1]);

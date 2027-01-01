@@ -17,6 +17,10 @@ Run `bash scripts/diagnose.sh` for service availability and loopback readiness, 
 
 ## Upgrade and recover
 
+**Stop before an in-place upgrade from Debian PostgreSQL.** The Alpine 18.7 image uses UID 70 instead of 999 and musl instead of glibc. The database entrypoint rejects a mismatched volume owner. Ownership alone cannot prove compatibility. Never change ownership to bypass this guard or mount a Debian data directory in Alpine.
+
+For disposable fixtures use a new project with separate volumes. For retained data keep the previous revision, images and volumes intact. Require a separately tested logical export and restore into a fresh cluster before any cutover. Check locale and collation behavior, index and uniqueness constraints, roles, schema history, evidence, historical keys and revoked sessions. Drain pending self-assessments first and register the new Dockerfile digest. The automated same-image rehearsal does not qualify a cross-distribution migration. Apply the following steps only within a compatible deployment.
+
 1. Inventory the running revision, operator configuration, image IDs, schema history, key versions and approved pins. Pause external timers and submissions. Drain the queue and stop the dispatcher. Preserve evidence for active jobs and allow valid leases to finish.
 2. Confirm an independent, readable backup with the correct historical keys before changing software. The [synthetic recovery test](security/restore.md) uses disposable projects and deletes its archives. It supplies no backup of your installation. Do not upgrade irreplaceable data without a separately tested recovery process.
 3. Stop application writers with `docker compose stop api worker`. Preserve the database, keys, deployment secrets and volumes. Check out the reviewed revision, verify the environment and run `bash scripts/start.sh`. It rebuilds images and applies checksummed migrations in order. A mismatch is a stop condition. Never rewrite an applied migration or edit its recorded digest.

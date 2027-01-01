@@ -5,6 +5,7 @@
       "**/*.tsx",
       "**/*.mjs",
       "apps/web/src/*.css",
+      "!!.local",
       "!!**/dist",
       "!!**/node_modules"
     ]

@@ -14,8 +14,8 @@ for ((i=0; i<20; i++)); do
 done
 docker info --format '{{json .SecurityOptions}}' | grep -F '"name=rootless"'
 
-node=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
-pg=postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+node=node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+pg=postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 name="ucap-evidence-$(cat /proc/sys/kernel/random/uuid)"
 label="ucap.evidence.test=$name"
 pending=
@@ -51,7 +51,7 @@ POSTGRES_PASSWORD=$(openssl rand -hex 32)
 export POSTGRES_PASSWORD
 "${run[@]}" -d --name "$name" --network none --user postgres --cap-drop ALL \
   -e POSTGRES_PASSWORD -e POSTGRES_DB=ucap_evidence_test \
-  --tmpfs /var/lib/postgresql:uid=999,gid=999,size=256m "$pg" >/dev/null
+  --tmpfs /var/lib/postgresql:uid=70,gid=70,size=256m "$pg" >/dev/null
 ready() { docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -q; }
 for ((i=0; i<30; i++)); do
   ready && break

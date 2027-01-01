@@ -21,7 +21,7 @@ compose() {
   docker compose --env-file /dev/null -p "$project" -f - "$@" <<'YAML'
 services:
   db:
-    image: postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     user: postgres
     environment:
       POSTGRES_INITDB_ARGS: "--auth-local=peer --auth-host=scram-sha-256"
@@ -36,12 +36,14 @@ services:
       - data:/var/lib/postgresql
     tmpfs:
       - /tmp:size=16m,mode=1777
-      - /var/run/postgresql:size=4m,uid=999,gid=999,mode=0700
+      - /var/run/postgresql:size=4m,uid=70,gid=70,mode=0700
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         umask 077
-        openssl rand -hex 32 > /var/run/postgresql/init-password
+        password=$$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')
+        test "$${#password}" -eq 64
+        echo "$$password" > /var/run/postgresql/init-password
         export POSTGRES_PASSWORD_FILE=/var/run/postgresql/init-password
         exec docker-entrypoint.sh postgres -c listen_addresses=
     healthcheck:

@@ -12,6 +12,8 @@ UCAP independently inspects approved work product snapshots and links each narro
 
 ## Run locally
 
+**Use a fresh project for the Alpine PostgreSQL image.** Existing Debian database volumes require a separate [logical migration](docs/operations.md#upgrade-and-recover). Keep the previous installation intact.
+
 Follow the [environment guide](docs/development.md). From the project directory on Windows, enter Ubuntu with `wsl -d Ubuntu-24.04`. Run the remaining commands **inside Ubuntu** as the regular user with the rootless Docker context. The scripts use Bash, Python 3, curl, OpenSSL, tar and Docker Compose. Use a trusted checkout. Keep Ubuntu open while using the services on WSL.
 
 ```bash
@@ -33,7 +35,7 @@ For a lost local administrator password, follow the [trusted-host recovery proce
 
 ## Demonstrate an assessment
 
-When upgrading from 1a, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account. The LDAP dependency changed the approved UCAP lockfile digest. Finish any queued self-assessments before upgrading and register the new UCAP snapshot before requesting a new self-assessment.
+After migrating from 1a to a compatible fresh database, run `bash scripts/start.sh` before using the new CLI. The original API rejects the explicit provider field. Existing installations retain their administrator account. The LDAP dependency changed the approved UCAP lockfile digest. Finish any queued self-assessments before upgrading and register the new UCAP snapshot before requesting a new self-assessment.
 
 Submit the contradictory fixture. This records explicit read-only authorization for its exact snapshot. The CLI returns a request ID and an assessment ID. Supply the same request ID with `--request-id` to safely retry the same submission.
 
