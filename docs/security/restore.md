@@ -16,6 +16,15 @@ Review system.txt and access.txt in the results directory. The system test uses 
 4. Restore encrypted objects and the exact historical and active keys to separate volumes in the destination. Start the worker and API. Verify rejection of the original bearer token and require a fresh login. Check the canceled job state and progress. Compare all public evidence and manifest responses with the source. The separate synthetic writer case reads all verified objects across both key versions.
 5. Resume only the destination job. Check completion, retained dependencies and public evidence again. Restart the source with its original job still canceled. The test suites finish their independent source checks and discard the projects.
 
+## Measured recovery phases
+
+The signed index includes `restore-system.json` and `restore-access.json`. Before creating a destination the suite checks that copies missing the final 32 bytes of each of the three encrypted streams fail validation. It then validates the intact streams with the correct credentials. The check discards all output from partial copies. A failed test stops the rehearsal.
+
+- `snapshotMs` starts after application writers stop and ends after the three encrypted archives are written.
+- `validationMs`, `verifiedReadsMs` and `rotationCompleteMs` share a start immediately before validating the intact streams. These times are cumulative. Verified reads include destination provisioning, migrations, session rejection, fresh login and evidence checks. Rotation completion includes the resumed destination job and final integrity checks.
+
+The monotonic clock excludes deliberate transfer failures, preparation, operator response, off-site retrieval and source restart. The offline verifier checks phase order and matches the expected verification steps against each signed log. The system case has eight public responses, while the access case has eleven verified objects and one retained dependency. Neither test measures backup frequency, permissible data loss or end-to-end outage duration.
+
 ## Limits
 
 The same trusted runner handles both passphrases in memory. The temporary encrypted archives and recovery copy are deleted at teardown. This tests a consistent offline recovery point and separate key dependency on one host. It does not establish independent custody, off-site durability, online consistency, point-in-time recovery, production access review, key retirement or recovery time targets. In particular, an older backup can contain accounts and grants that have since been disabled. Reconcile current identities, revocations, outstanding jobs and retention obligations before connecting any real restored deployment. No production recovery or sensitive data use is authorized.

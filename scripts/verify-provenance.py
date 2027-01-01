@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from alpine_review import vendor_summary
 from image_review import release_summary, require_current
-from readiness import check_self, check_load
+from readiness import check_self, check_load, check_restore
 from verify_results import required_outputs, compare_reports, check_browser
 
 
@@ -73,6 +73,8 @@ def check(folder, current=False, review_key=None, review_signature=None):
     check_self(root, load("ucap.json"), provenance["images"])
     load_data = load("throughput.json")
     check_load(load_data, provenance["revision"], provenance["images"]["ucap-evaluator:1a"]["id"])
+    for scenario in ("system", "access"):
+        check_restore(load(f"restore-{scenario}.json"), scenario, (folder / f"{scenario}.txt").read_text())
     summary = release_summary(folder, provenance["images"]) + vendor_summary(folder) + "\n"
     require((folder / "release-review.md").read_bytes() == summary.encode(), "Release review mismatch")
     if current:

@@ -57,7 +57,7 @@ def check_browser(folder):
 
 
 def required_outputs(catalog):
-    names = ["throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)

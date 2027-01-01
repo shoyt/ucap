@@ -77,3 +77,25 @@ def check_load(data, revision, evaluator):
         require(limits["memory.max"] == "536870912" and limits["cpu.max"] == "100000 100000"
                 and limits["pids.max"] == "96" and int(limits["memory.peak"]) > 0,
                 "Unexpected load service limits")
+
+
+def check_restore(data, scenario, log):
+    total, retained = {"system": (8, 0), "access": (11, 1)}[scenario]
+    require(data["scenario"] == scenario and data["scope"] == "synthetic same-host recovery"
+            and data["verifiedObjects"] == total and data["retained"] == retained
+            and data["incompleteRejected"] == ["database", "objects", "keys"],
+            "Unexpected recovery coverage")
+    times = [data[key] for key in ("snapshotMs", "validationMs", "verifiedReadsMs", "rotationCompleteMs")]
+    require(all(type(t) is int and t > 0 for t in times) and times[1] < times[2] < times[3],
+            "Inconsistent recovery timings")
+    required = [
+        "PASS incomplete database, object and key archives rejected before restore",
+        "PASS encrypted snapshots and separate key recovery credentials",
+        ("PASS restored history, approvals, governance and 8 public evidence responses"
+         if scenario == "system" else "PASS restored 11 synthetic reads across both key versions"),
+        "PASS restored deployment rejected the source session and accepted fresh login",
+        f"PASS independent restored rotation completed for {total} objects with {retained} retained",
+        "PASS source API restarted on a verified loopback binding",
+    ]
+    require([line for line in log.splitlines() if line in required] == required,
+            "Missing or out-of-order recovery evidence")

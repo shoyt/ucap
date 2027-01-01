@@ -53,7 +53,10 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
 ' "${advice[$run]}" "$expected_state" <<<"$result"
     done
   fi
+  clock_ms() { python3 -I -B -c 'import time; print(time.monotonic_ns() // 1000000)'; }
+  local snapshot_start snapshot_end recovery_start checked reads_done rotation_done
   dc stop api worker
+  snapshot_start=$(clock_ms)
   local inventory="SELECT row_to_json(t)::text FROM (
     SELECT jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)) AS records FROM reports r
     UNION ALL SELECT jsonb_agg(to_jsonb(a) ORDER BY to_jsonb(a)) FROM assessment_approvals a
@@ -66,12 +69,26 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
   dc run --rm --no-deps -T worker tar -C /evidence -cf - . | protect "$data_secret" "$work/data/objects.gpg"
   dc run --rm --no-deps -T provision tar -C /run/keys -cf - local.1.key local.2.key |
     protect "$key_secret" "$work/recovery/keys.gpg"
+  snapshot_end=$(clock_ms)
   if recover_copy "$data_secret" "$work/recovery/keys.gpg" >/dev/null 2>&1; then
     echo 'FAIL data secret unlocked the recovery archive'; exit 1
   fi
+  # Simulate an incomplete transfer without modifying the source archives.
+  reject_short_copy() {
+    head -c -32 "$2" > "$work/partial.gpg"
+    [[ -s "$work/partial.gpg" ]]
+    if recover_copy "$1" "$work/partial.gpg" >/dev/null 2>&1; then
+      echo 'FAIL incomplete backup accepted'; exit 1
+    fi
+  }
+  for id in db objects; do reject_short_copy "$data_secret" "$work/data/$id.gpg"; done
+  reject_short_copy "$key_secret" "$work/recovery/keys.gpg"
+  echo 'PASS incomplete database, object and key archives rejected before restore'
+  recovery_start=$(clock_ms)
   # Verify complete streams before allowing any plaintext into the new deployment.
   for id in db objects; do recover_copy "$data_secret" "$work/data/$id.gpg" >/dev/null; done
   recover_copy "$key_secret" "$work/recovery/keys.gpg" >/dev/null
+  checked=$(clock_ms)
   echo 'PASS encrypted snapshots and separate key recovery credentials'
 
   dest up -d --wait db
@@ -136,6 +153,7 @@ JS
   else
     echo "PASS restored history, approvals, governance and ${#evidence[@]} public evidence responses"
   fi
+  reads_done=$(clock_ms)
   echo 'PASS restored deployment rejected the source session and accepted fresh login'
   key=$(cat /proc/sys/kernel/random/uuid)
   request 200 POST admin/key-rotations '{"action":"resume","target":2,"expectedVersion":3,"ticket":"RESTORE-1"}' "$restored"
@@ -150,8 +168,25 @@ JS
     request 200 GET "evidence/$id" '' "$restored"
     [[ $(printf %s "$result" | sha256sum) == "${evidence[$id]}" ]]
   done
+  rotation_done=$(clock_ms)
   echo "PASS independent restored rotation completed for $total objects with $retained retained"
   dc up -d --no-deps --wait worker
   test_api dc
   echo 'PASS source API restarted on a verified loopback binding'
+  local scenario=system
+  if [[ $COMPOSE_PROJECT_NAME == ucap-access-* ]]; then scenario=access; fi
+  local output=${UCAP_RESULTS:-.local/$scenario}
+  mkdir -p "$output"
+  python3 -I -B - "$scenario" "$total" "$retained" "$snapshot_start" "$snapshot_end" \
+    "$recovery_start" "$checked" "$reads_done" "$rotation_done" > "$output/restore-$scenario.json" <<'PYTHON'
+import json, sys
+total, retained, start, end, recovery, checked, reads, rotation = map(int, sys.argv[2:])
+print(json.dumps({
+    "scenario": sys.argv[1], "scope": "synthetic same-host recovery",
+    "verifiedObjects": total, "retained": retained,
+    "incompleteRejected": ["database", "objects", "keys"],
+    "snapshotMs": end - start, "validationMs": checked - recovery,
+    "verifiedReadsMs": reads - recovery, "rotationCompleteMs": rotation - recovery,
+}, indent=2))
+PYTHON
 )

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = Path(sys.argv.pop(1))
 verify = runpy.run_path(str(ROOT / "scripts/verify-provenance.py"))
 from image_review import database_window, require_current
-from readiness import check_load, check_self
+from readiness import check_load, check_self, check_restore
 from verify_results import check_browser, compare_reports
 
 
@@ -33,6 +33,18 @@ class Readiness(unittest.TestCase):
             require_current(folder, downloaded)
             for now in (downloaded - timedelta(seconds=1), due, due + timedelta(days=1)):
                 self.assertRaises(ValueError, require_current, folder, now)
+
+    def test_restore(self):
+        for scenario in ("system", "access"):
+            data = json.loads((FOLDER / f"restore-{scenario}.json").read_text())
+            log = (FOLDER / f"{scenario}.txt").read_text()
+            check_restore(data, scenario, log)
+            for key, value in (("verifiedObjects", 0), ("scope", "production"),
+                               ("incompleteRejected", ["database", "objects"]),
+                               ("validationMs", data["verifiedReadsMs"]), ("snapshotMs", -1)):
+                self.assertRaises(ValueError, check_restore, dict(data, **{key: value}), scenario, log)
+            self.assertRaises(ValueError, check_restore, data, scenario,
+                              log.replace("PASS restored deployment", "missing"))
 
     def test_workload(self):
         raw = (FOLDER / "throughput.json").read_text()
