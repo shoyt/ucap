@@ -17,14 +17,10 @@ export TRIVY_CACHE_DIR="$tmp/cache" TRIVY_DISABLE_TELEMETRY=true
 "$tmp/trivy" --version | tee "$out/scanner.txt"
 : > "$out/os-review.ndjson"
 for service in api db evaluator; do
-  case $service in
-    api) image=ucap-local:1a ;;
-    db) image=postgres:18.7@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc ;;
-    evaluator) image=ucap-evaluator:1a ;;
-  esac
+  image=$(python3 -I -B scripts/image_review.py --reference "$service")
   id=$(docker image inspect --format '{{.Id}}' "$image")
   docker image save "$id" > "$tmp/image.tar"
   "$tmp/trivy" image --input "$tmp/image.tar" --offline-scan --skip-db-update --skip-version-check \
     --scanners vuln --pkg-types os --no-progress --format json --output "$out/os-$service.json"
-  python3 -I -B scripts/image-review.py "$out" "$service" "$id" | tee -a "$out/os-review.ndjson"
+  python3 -I -B scripts/image_review.py "$out" "$service" "$id" | tee -a "$out/os-review.ndjson"
 done

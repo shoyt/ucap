@@ -56,16 +56,20 @@ def check_browser(folder):
     ], "Incomplete evidence read trace")
 
 
-def main(folder):
-    catalog = json.loads(Path("contracts/fixtures.json").read_text())
-    compare_reports(folder, catalog)
-    check_browser(folder)
+def required_outputs(catalog):
     names = ["metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)
+    return names
+
+
+def main(folder):
+    catalog = json.loads(Path("contracts/fixtures.json").read_text())
+    compare_reports(folder, catalog)
+    check_browser(folder)
     digests = {}
-    for name in names:
+    for name in required_outputs(catalog):
         file = folder / name
         require(file.is_file() and file.stat().st_size > 0, f"Missing result {name}")
         with file.open("rb") as stream:

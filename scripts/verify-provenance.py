@@ -5,6 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from image_review import release_summary
+from verify_results import required_outputs
+
 
 def require(valid, message):
     if not valid:
@@ -40,13 +44,16 @@ def check(folder):
     require(set(provenance["materials"]) == {"verification.json", "sbom.json", "queue.json",
                                             "secret-scan.json", "vitest.json", "scanner.txt",
                                             "os-api.json", "os-evaluator.json", "os-db.json",
-                                            "os-review.ndjson"}, "Missing material")
+                                            "os-review.ndjson", "release-review.md"}, "Missing material")
     verify(provenance["materials"])
     results = load("verification.json")
     require(results["revision"] == provenance["revision"], "Test revision mismatch")
-    require({"ucap.json", "mcp.json", "metrics.json", "ai-drift.json"} <= set(results["sha256"]),
-            "Missing test output")
+    catalog = json.loads((root / "contracts/fixtures.json").read_text())
+    require(set(required_outputs(catalog)) == set(results["sha256"]), "Unexpected test inventory")
     verify(results["sha256"])
+    summary = release_summary(folder, provenance["images"])
+    require((folder / "release-review.md").read_bytes() == summary.encode(), "Release review mismatch")
+    print(summary)
     print("PASS rehearsal signature and", len(results["sha256"]), "indexed test results")
     print("Key bundled with the rehearsal. Independent signer identity unverified.")
 
