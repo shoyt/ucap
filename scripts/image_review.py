@@ -1,5 +1,6 @@
 """Compare the offline OS reports with immutable local image layers."""
 from collections import Counter
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -9,21 +10,44 @@ import sys
 
 IMAGES = {
     "api": "ucap-local:1a",
-    "db": "postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+    "db": "ucap-db:1d",
     "evaluator": "ucap-evaluator:1a",
 }
 
 
 def image_record(service, image):
     config = image["Config"]
-    # PostgreSQL relies on the Compose user override. Keep absent image metadata explicit.
     uid = config.get("User")
-    if service != "db":
-        required = {"api": "1000", "evaluator": "65532:65532"}
-        if uid != required[service] or config.get("Volumes"):
-            raise ValueError("Unexpected image user or volumes")
+    required = {"api": "1000", "evaluator": "65532:65532", "db": "postgres"}
+    if uid != required[service] or (service != "db" and config.get("Volumes")):
+        raise ValueError("Unexpected image user or volumes")
     return {"id": image["Id"], "layers": image["RootFS"]["Layers"],
             "user": uid, "architecture": image["Architecture"]}
+
+
+def package_version(pkg):
+    epoch = str(pkg["Epoch"]) + ":" if pkg.get("Epoch") else ""
+    release = "-" + pkg["Release"] if pkg.get("Release") else ""
+    return epoch + pkg["Version"] + release
+
+
+def database_status(folder):
+    lines = (folder / "scanner.txt").read_text().splitlines()
+
+    def timestamp(field):
+        value, = [line.strip().split(": ", 1)[1] for line in lines
+                  if line.strip().startswith(field + ": ")]
+        if not value.endswith(" +0000 UTC"):
+            raise ValueError("Expected UTC scanner timestamp")
+        return datetime.fromisoformat(value.removesuffix(" +0000 UTC"))
+
+    updated = timestamp("UpdatedAt")
+    due = timestamp("NextUpdate")
+    downloaded = timestamp("DownloadedAt")
+    if updated >= due or downloaded < updated:
+        raise ValueError("Inconsistent advisory database timestamps")
+    status = "past scheduled refresh" if downloaded >= due else "within update window"
+    return f"Advisory database updated {updated:%Y-%m-%d %H:%M} UTC ({status} at download)."
 
 
 def inspect_report(report, layers, service):
@@ -37,9 +61,18 @@ def inspect_report(report, layers, service):
     if result["Class"] != "os-pkgs" or result["Type"] != family:
         raise ValueError("Missing expected OS analysis")
     package = "libxml2" if service == "db" else "zlib1g"
-    versions = [pkg["Version"] for pkg in result.get("Packages", []) if pkg["Name"] == package]
+    versions = [package_version(pkg) for pkg in result.get("Packages", []) if pkg["Name"] == package]
     if len(versions) != 1 or not versions[0]:
         raise ValueError(f"Missing or ambiguous {package} inventory")
+    reviewed = {package: versions[0]}
+    if service == "db":
+        pins = Path(__file__).resolve().parents[1] / "deploy/postgres.sha256"
+        expected = {Path(line.split()[1]).stem for line in pins.read_text().splitlines()}
+        patched = {pkg["Name"]: package_version(pkg) for pkg in result["Packages"]
+                   if pkg["Name"] in ("busybox", "busybox-binsh", "ssl_client", "krb5-libs")}
+        if len(patched) != 4 or {f"{k}-{v}" for k, v in patched.items()} != expected:
+            raise ValueError("PostgreSQL package revisions differ from reviewed pins")
+        reviewed.update(patched)
     findings = result.get("Vulnerabilities", [])
     for value in [metadata["ImageID"], *layers]:
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
@@ -51,7 +84,7 @@ def inspect_report(report, layers, service):
         raise ValueError("Invalid OS findings")
     return {
         "family": family,
-        "reviewedPackage": {package: versions[0]},
+        "reviewedPackage": reviewed,
         "priorAdvisories": sorted({row["VulnerabilityID"] for row in findings
                                    if row["VulnerabilityID"] in ("CVE-2023-45853", "CVE-2026-6653")}),
         "os": metadata["OS"]["Name"],
@@ -71,6 +104,8 @@ def release_summary(folder, images):
         "## Production on hold",
         "",
         "Synthetic rehearsal only. Independent risk review and release approval remain open.",
+        "",
+        database_status(folder),
         "",
         "| Service | Package matches | Critical | High | Fixed version listed | Prior CVE matches |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",

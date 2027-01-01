@@ -7,6 +7,7 @@ for ((i=0;i<20;i++)); do
   sleep 1
 done
 docker info --format '{{json .SecurityOptions}}' | grep -F '"name=rootless"'
+bash scripts/build-db.sh
 tar --exclude=node_modules --exclude=dist --exclude='.env*' --exclude='*.key' --exclude='*.pem' -cf - \
   .dockerignore .npmrc package*.json tsconfig*.json deploy/Dockerfile deploy/provision.mjs apps packages contracts |
   docker build -f deploy/Dockerfile -t ucap-local:1a -

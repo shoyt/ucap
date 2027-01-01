@@ -15,7 +15,7 @@ done
 docker info --format '{{json .SecurityOptions}}' | grep -F '"name=rootless"'
 
 node=node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
-pg=postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+pg=ucap-db:1d
 name="ucap-evidence-$(cat /proc/sys/kernel/random/uuid)"
 label="ucap.evidence.test=$name"
 pending=

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from image_review import IMAGES, image_record, inspect_report, release_summary
+from image_review import IMAGES, image_record, inspect_report, package_version, release_summary
 
 
 class Review(unittest.TestCase):
@@ -14,6 +14,11 @@ class Review(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
+        (self.folder / "scanner.txt").write_text("""Vulnerability DB:
+  UpdatedAt: 2026-12-31 07:08:14.143578721 +0000 UTC
+  NextUpdate: 2027-01-01 07:08:14.1435781 +0000 UTC
+  DownloadedAt: 2027-01-01 15:22:23.782908997 +0000 UTC
+""")
         self.images = {}
         self.rows = []
         for i, (service, name) in enumerate(IMAGES.items()):
@@ -31,6 +36,10 @@ class Review(unittest.TestCase):
                     {"Severity": "HIGH", "FixedVersion": "2", "VulnerabilityID": "CVE-2023-45853"},
                 ] if service == "api" else []}],
             }
+            if service == "db":
+                report["Results"][0]["Packages"].extend(
+                    {"Name": pkg, "Version": "1.22.5-r0" if pkg == "krb5-libs" else "1.38.0-r13"}
+                    for pkg in ("busybox", "busybox-binsh", "ssl_client", "krb5-libs"))
             (self.folder / f"os-{service}.json").write_text(json.dumps(report))
             self.images[name] = {"id": layers[1], "layers": layers}
             self.rows.append(dict(service=service, dockerId=layers[1], **inspect_report(report, layers, service)))
@@ -39,11 +48,22 @@ class Review(unittest.TestCase):
         (self.folder / "os-review.ndjson").write_text("\n".join(map(json.dumps, self.rows)))
         return release_summary(self.folder, self.images)
 
-    def test_database_without_image_user(self):
+    def test_debian_revision(self):
+        self.assertEqual(package_version({"Epoch": 1, "Version": "1.2", "Release": "3"}),
+                         "1:1.2-3")
+
+    def test_refresh_status(self):
+        self.assertIn("past scheduled refresh", self.summary())
+        path = self.folder / "scanner.txt"
+        path.write_text(path.read_text().replace("15:22", "05:22"))
+        self.assertIn("within update window", self.summary())
+        path.write_text("")
+        self.assertRaises(ValueError, self.summary)
+
+    def test_required_image_users(self):
         image = {"Config": {}, "Id": "example", "RootFS": {"Layers": ["layer"]},
                  "Architecture": "amd64"}
-        self.assertIsNone(image_record("db", image)["user"])
-        for service in ("api", "evaluator"):
+        for service in IMAGES:
             self.assertRaises(ValueError, image_record, service, image)
 
     def test_hold_and_counts(self):
@@ -70,6 +90,11 @@ class Review(unittest.TestCase):
 
     def test_reordered_layers(self):
         self.images[IMAGES["evaluator"]]["layers"].reverse()
+        self.assertRaises(ValueError, self.summary)
+
+    def test_stale_database_packages(self):
+        path = self.folder / "os-db.json"
+        path.write_text(path.read_text().replace("1.38.0-r13", "1.38.0-r9"))
         self.assertRaises(ValueError, self.summary)
 
     def test_missing_reviewed_package(self):
