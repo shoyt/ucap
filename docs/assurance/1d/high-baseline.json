@@ -1,0 +1,89 @@
+{
+  "CVE-2025-69720": [
+    "libtinfo6",
+    "ncurses-base",
+    "ncurses-bin"
+  ],
+  "CVE-2026-119373": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-119374": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-119379": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-119586": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-146838": [
+    "libc-bin",
+    "libc6"
+  ],
+  "CVE-2026-154739": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-154740": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-159452": [
+    "libsqlite3-0"
+  ],
+  "CVE-2026-16742": [
+    "libsystemd0",
+    "libudev1"
+  ],
+  "CVE-2026-54369": [
+    "libacl1"
+  ],
+  "CVE-2026-76642": [
+    "bsdutils",
+    "libblkid1",
+    "liblastlog2-2",
+    "libmount1",
+    "libsmartcols1",
+    "libuuid1",
+    "login",
+    "mount",
+    "util-linux"
+  ],
+  "CVE-2026-78408": [
+    "bsdutils",
+    "libblkid1",
+    "liblastlog2-2",
+    "libmount1",
+    "libsmartcols1",
+    "libuuid1",
+    "login",
+    "mount",
+    "util-linux"
+  ],
+  "CVE-2026-78409": [
+    "bsdutils",
+    "libblkid1",
+    "liblastlog2-2",
+    "libmount1",
+    "libsmartcols1",
+    "libuuid1",
+    "login",
+    "mount",
+    "util-linux"
+  ],
+  "CVE-2026-78410": [
+    "bsdutils",
+    "libblkid1",
+    "liblastlog2-2",
+    "libmount1",
+    "libsmartcols1",
+    "libuuid1",
+    "login",
+    "mount",
+    "util-linux"
+  ],
+  "CVE-2026-91094": [
+    "dpkg"
+  ],
+  "CVE-2026-9538": [
+    "perl-base"
+  ]
+}

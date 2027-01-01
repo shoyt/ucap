@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Inspect the three runtime images by immutable local ID, without starting them.
+# Inspect the three runtime images by immutable local ID, without starting their services.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(docker context show) == rootless ]]
@@ -24,3 +24,7 @@ for service in api db evaluator; do
     --scanners vuln --pkg-types os --list-all-pkgs --no-progress --format json --output "$out/os-$service.json"
   python3 -I -B scripts/image_review.py "$out" "$service" "$id" | tee -a "$out/os-review.ndjson"
 done
+curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 90 \
+  https://secdb.alpinelinux.org/v3.25/main.json -o "$out/alpine-main.json"
+evaluator=$(docker image inspect --format '{{.Id}}' ucap-evaluator:1a)
+python3 -I -B scripts/alpine_review.py "$out" "$evaluator"

@@ -49,16 +49,16 @@ def verify(image, attempt):
     command = launcher.options(attempt.name, path, image)
     # Keep the production entrypoint, signal and resource limits. Replace only
     # the duration and program in the test process, never in the launcher.
-    launcher.require(command[-4:] == [
-        '--signal=KILL', f'{launcher.DEADLINE}s', '/usr/local/bin/node', '/app/evaluate.mjs',
+    launcher.require(command[-5:] == [
+        '-s', 'KILL', str(launcher.DEADLINE), '/usr/local/bin/node', '/app/evaluate.mjs',
     ])
     base = command[:-3]
-    subprocess.run([*base, '10s', '/usr/local/bin/node', '-e', PROBE],
+    subprocess.run([*base, '10', '/usr/local/bin/node', '-e', PROBE],
                    stdin=subprocess.DEVNULL, check=True, timeout=20,
                    env={**os.environ, 'UCAP_CANARY': 'synthetic'})
     launcher.require(canary.read_bytes() == b'synthetic')
     started = time.monotonic()
-    result = subprocess.run([*base, '1s', '/usr/bin/sleep', '30'],
+    result = subprocess.run([*base, '1', '/bin/sleep', '30'],
                             stdin=subprocess.DEVNULL, timeout=15)
     elapsed = time.monotonic() - started
     launcher.require(result.returncode == 137 and 1 <= elapsed < 15)

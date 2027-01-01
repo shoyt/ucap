@@ -7,10 +7,26 @@ for ((i=0;i<20;i++)); do
   sleep 1
 done
 docker info --format '{{json .SecurityOptions}}' | grep -F '"name=rootless"'
-bash scripts/build-db.sh
+case "$(docker info --format '{{.Architecture}}')" in
+  x86_64|amd64) arch=x86_64 ;;
+  aarch64|arm64) arch=aarch64 ;;
+  *) echo "No reviewed Alpine package set for this architecture" >&2; exit 1 ;;
+esac
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir "$tmp/$arch"
+grep "  $arch/" deploy/alpine.sha256 > "$tmp/packages.sha256"
+[[ $(wc -l < "$tmp/packages.sha256") == 6 ]]
+while read -r digest file; do
+  [[ $file =~ ^$arch/[a-z0-9._-]+\.apk$ ]]
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 90 \
+    "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/$file" -o "$tmp/$file"
+done < "$tmp/packages.sha256"
+(cd "$tmp" && sha256sum --strict -c packages.sha256)
+docker build --network none -t ucap-db:1d -f deploy/postgres.Dockerfile "$tmp"
 tar --exclude=node_modules --exclude=dist --exclude='.env*' --exclude='*.key' --exclude='*.pem' -cf - \
   .dockerignore .npmrc package*.json tsconfig*.json deploy/Dockerfile deploy/provision.mjs apps packages contracts |
-  docker build -f deploy/Dockerfile -t ucap-local:1a -
+  docker build --build-context patches="$tmp" -f deploy/Dockerfile -t ucap-local:1a -
 mkdir -p .local
-docker build --network none -t ucap-evaluator:1a evaluator
+docker build --build-context patches="$tmp" --network none -t ucap-evaluator:1a evaluator
 docker image inspect --format '{{.Id}}' ucap-evaluator:1a > .local/evaluator.id

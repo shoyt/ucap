@@ -203,8 +203,8 @@ def options(name, path, image):
         '--ulimit', 'nofile=128:128', '--ulimit', 'core=0:0',
         '--mount', f'type=bind,src={path},dst=/snapshot,readonly,bind-recursive=disabled',
         '--tmpfs', '/out:rw,noexec,nosuid,nodev,size=65536,uid=65532,gid=65532,mode=0700',
-        '--workdir', '/out', '--entrypoint', '/usr/bin/timeout',
-        image, '--signal=KILL', f'{DEADLINE}s', '/usr/local/bin/node', '/app/evaluate.mjs',
+        '--workdir', '/out', '--init', '--entrypoint', '/usr/bin/timeout',
+        image, '-s', 'KILL', str(DEADLINE), '/usr/local/bin/node', '/app/evaluate.mjs',
     ]
 
 

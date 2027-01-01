@@ -95,7 +95,7 @@ options=(
   --ulimit nofile=128:128 --ulimit core=0:0
   --mount "type=bind,src=$base/input,dst=/snapshot,readonly,bind-recursive=disabled"
   --tmpfs /out:rw,noexec,nosuid,nodev,size=65536,uid=65532,gid=65532,mode=0700
-  --workdir /out --entrypoint /usr/bin/timeout
+  --workdir /out --init --entrypoint /usr/bin/timeout
 )
 probe=$(cat <<'JS'
 const fs = require('node:fs')
@@ -126,11 +126,11 @@ console.log(process.version, 'isolation checks passed')
 JS
 )
 export UCAP_CANARY=synthetic
-docker run "${options[@]}" "$img" --signal=KILL 10s /usr/local/bin/node -e "$probe" </dev/null
+docker run "${options[@]}" "$img" -s KILL 10 /usr/local/bin/node -e "$probe" </dev/null
 test "$(cat "$base/input/canary")" = synthetic
 result=0
 start=$SECONDS
-docker run "${options[@]}" "$img" --signal=KILL 1s /usr/bin/sleep 30 </dev/null || result=$?
+docker run "${options[@]}" "$img" -s KILL 1 /bin/sleep 30 </dev/null || result=$?
 elapsed=$((SECONDS - start))
 test "$result" = 137
 test "$elapsed" -ge 1 && test "$elapsed" -lt 15 || exit 1

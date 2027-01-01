@@ -8,6 +8,11 @@ import subprocess
 import sys
 
 
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE = json.loads((ROOT / "docs/assurance/1d/high-baseline.json").read_text())
+PRIOR = set(BASELINE) | {"CVE-2023-45853", "CVE-2026-6653"}
+PRIOR_PACKAGES = {name for names in BASELINE.values() for name in names}
+
 IMAGES = {
     "api": "ucap-local:1a",
     "db": "ucap-db:1d",
@@ -51,7 +56,7 @@ def database_status(folder):
 
 
 def inspect_report(report, layers, service):
-    family = "alpine" if service == "db" else "debian"
+    family = "alpine"
     metadata = report["Metadata"]
     if not layers or metadata["DiffIDs"] != layers:
         raise ValueError("Image filesystem differs from the scanned layers")
@@ -60,19 +65,23 @@ def inspect_report(report, layers, service):
     result, = report["Results"]
     if result["Class"] != "os-pkgs" or result["Type"] != family:
         raise ValueError("Missing expected OS analysis")
-    package = "libxml2" if service == "db" else "zlib1g"
+    package = "libxml2" if service == "db" else "zlib"
     versions = [package_version(pkg) for pkg in result.get("Packages", []) if pkg["Name"] == package]
     if len(versions) != 1 or not versions[0]:
         raise ValueError(f"Missing or ambiguous {package} inventory")
     reviewed = {package: versions[0]}
+    pins = (ROOT / "deploy/alpine.sha256").read_text().splitlines()
+    expected = {Path(line.split()[1]).stem for line in pins}
+    required = {"busybox", "busybox-binsh", "ssl_client", "musl", "musl-utils"}
     if service == "db":
-        pins = Path(__file__).resolve().parents[1] / "deploy/postgres.sha256"
-        expected = {Path(line.split()[1]).stem for line in pins.read_text().splitlines()}
-        patched = {pkg["Name"]: package_version(pkg) for pkg in result["Packages"]
-                   if pkg["Name"] in ("busybox", "busybox-binsh", "ssl_client", "krb5-libs")}
-        if len(patched) != 4 or {f"{k}-{v}" for k, v in patched.items()} != expected:
-            raise ValueError("PostgreSQL package revisions differ from reviewed pins")
-        reviewed.update(patched)
+        required.add("krb5-libs")
+    else:
+        expected = {item for item in expected if not item.startswith("krb5-libs-")}
+    packages = result["Packages"]
+    patched = {pkg["Name"]: package_version(pkg) for pkg in packages if pkg["Name"] in required}
+    if set(patched) != required or {f"{k}-{v}" for k, v in patched.items()} != expected:
+        raise ValueError("Alpine package revisions differ from reviewed pins")
+    reviewed.update(patched)
     findings = result.get("Vulnerabilities", [])
     for value in [metadata["ImageID"], *layers]:
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", value):
@@ -85,8 +94,9 @@ def inspect_report(report, layers, service):
     return {
         "family": family,
         "reviewedPackage": reviewed,
+        "priorHighPackages": sorted(PRIOR_PACKAGES.intersection(pkg["Name"] for pkg in packages)),
         "priorAdvisories": sorted({row["VulnerabilityID"] for row in findings
-                                   if row["VulnerabilityID"] in ("CVE-2023-45853", "CVE-2026-6653")}),
+                                   if row["VulnerabilityID"] in PRIOR}),
         "os": metadata["OS"]["Name"],
         "imageConfig": metadata["ImageID"],
         "counts": dict(Counter(row["Severity"] for row in findings)),
@@ -121,6 +131,7 @@ def release_summary(folder, images):
         lines.append(f"| {service} | {sum(counts.values())} | {counts.get('CRITICAL', 0)} "
                      f"| {counts.get('HIGH', 0)} | {review['fixedVersionAvailable']} | "
                      f"{', '.join(review['priorAdvisories']) or 'None'} |")
+    lines.extend(["", f"Prior CVE matches cover {len(BASELINE)} high and two critical advisories at any severity."])
     return "\n".join(lines) + "\n"
 
 

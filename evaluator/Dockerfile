@@ -1,4 +1,6 @@
-FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+RUN --network=none --mount=type=bind,from=patches,target=/packages apk --no-network add --no-cache /packages/*/musl*.apk /packages/*/busybox*.apk /packages/*/ssl_client-*.apk
 COPY evaluate.mjs config.mjs /app/
 USER 65532:65532
-ENTRYPOINT ["/usr/bin/timeout", "--signal=KILL", "120s", "/usr/local/bin/node", "/app/evaluate.mjs"]
+# Keep a parent for the timeout target even outside the launcher.
+ENTRYPOINT ["/bin/sh", "-c", "/usr/bin/timeout -s KILL 120 /usr/local/bin/node /app/evaluate.mjs; exit $?"]

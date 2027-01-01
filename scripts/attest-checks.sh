@@ -12,6 +12,7 @@ python3 -I -B - "$out" <<'PY'
 import hashlib, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path("scripts").resolve()))
+from alpine_review import vendor_summary
 from image_review import IMAGES, image_record, release_summary
 folder = Path(sys.argv[1])
 def run(*cmd):
@@ -29,8 +30,8 @@ revision = run("git","rev-parse","HEAD")
 if json.loads((folder/"verification.json").read_text())["revision"] != revision:
     raise SystemExit("Unexpected verification revision")
 files = ["verification.json","sbom.json","queue.json","secret-scan.json","vitest.json"]
-files.extend(["os-api.json","os-db.json","os-evaluator.json","os-review.ndjson","scanner.txt"])
-(folder/"release-review.md").write_text(release_summary(folder, images))
+files.extend(["alpine-main.json", "alpine-comparisons.json", "os-api.json","os-db.json","os-evaluator.json","os-review.ndjson","scanner.txt"])
+(folder/"release-review.md").write_text(release_summary(folder, images) + vendor_summary(folder) + "\n")
 files.append("release-review.md")
 manifest = dict(scope="Synthetic CI rehearsal only",revision=revision, images=images,
                 tree=run("git","rev-parse","HEAD^{tree}"),lockfile=digest(Path("package-lock.json")),

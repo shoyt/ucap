@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from alpine_review import vendor_summary
 from image_review import release_summary
 from verify_results import required_outputs
 
@@ -43,7 +44,7 @@ def check(folder):
             and provenance["lockfile"] == digest(root / "package-lock.json"), "Checkout mismatch")
     require(set(provenance["materials"]) == {"verification.json", "sbom.json", "queue.json",
                                             "secret-scan.json", "vitest.json", "scanner.txt",
-                                            "os-api.json", "os-evaluator.json", "os-db.json",
+                                            "alpine-main.json", "alpine-comparisons.json", "os-api.json", "os-evaluator.json", "os-db.json",
                                             "os-review.ndjson", "release-review.md"}, "Missing material")
     verify(provenance["materials"])
     results = load("verification.json")
@@ -51,7 +52,7 @@ def check(folder):
     catalog = json.loads((root / "contracts/fixtures.json").read_text())
     require(set(required_outputs(catalog)) == set(results["sha256"]), "Unexpected test inventory")
     verify(results["sha256"])
-    summary = release_summary(folder, provenance["images"])
+    summary = release_summary(folder, provenance["images"]) + vendor_summary(folder) + "\n"
     require((folder / "release-review.md").read_bytes() == summary.encode(), "Release review mismatch")
     print(summary)
     print("PASS rehearsal signature and", len(results["sha256"]), "indexed test results")

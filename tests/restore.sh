@@ -86,7 +86,7 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
     dest run --rm --no-deps -T worker tar -C /evidence -xf -
   # The new project has only its random, unused initial key. No source volume is shared.
   recover_copy "$key_secret" "$work/recovery/keys.gpg" |
-    dest run --rm --no-deps -T provision tar -C /run/keys --unlink-first -xf -
+    dest run --rm --no-deps -T provision tar -C /run/keys -xf -
   # RootlessKit may have reused the stopped source's port. Allocate both
   # bindings in the host namespace, scoped to this disposable subshell.
   source tests/directory/api.sh
