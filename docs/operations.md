@@ -34,6 +34,8 @@ From the approved checkout on the dedicated regular Linux account, start after t
 bash scripts/assess.sh --serve
 ```
 
+The launcher resolves only the local rootless context metadata, verifies a regular-user-owned Unix socket under a non-group/world-writable user-owned parent, rejects remote/environment redirection, and invokes that pinned local socket explicitly. Host-account compromise and kernel trust remain out of scope of this control.
+
 This loop uses the same fenced claim, immutable evaluator pin, bounded isolated sandbox, heartbeat, finish, and staging reconciliation as the one-job command. It does not mount a Docker socket in any service. Each process drains one attempt at a time; the existing two private host slots cap concurrent attempts. An empty queue is polled every two seconds; failures retry with bounded 2–30 second exponential backoff. The resident worker remains responsible for expired-lease recovery. Stop with SIGTERM or Ctrl-C; an interrupted attempt is failed or recovered through the lease, not silently completed. An abrupt termination may require lease expiry and the next launch's staging reconciliation.
 
 For a supervised candidate, a user-owned service definition can run this foreground command with a fixed working directory and the preflight-qualified rootless Docker context. Example (replace the path and project with the actual approved values; no unit is installed by UCAP):

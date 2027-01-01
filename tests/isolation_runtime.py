@@ -1,5 +1,4 @@
 """Repeat the ADR-001 canary and timeout checks with the real launch restrictions."""
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -55,11 +54,11 @@ def verify(image, attempt):
     base = command[:-3]
     subprocess.run([*base, '10', '/usr/local/bin/node', '-e', PROBE],
                    stdin=subprocess.DEVNULL, check=True, timeout=20,
-                   env={**os.environ, 'UCAP_CANARY': 'synthetic'})
+                   env={**launcher.docker_environment(), 'UCAP_CANARY': 'synthetic'})
     launcher.require(canary.read_bytes() == b'synthetic')
     started = time.monotonic()
     result = subprocess.run([*base, '1', '/bin/sleep', '30'],
-                            stdin=subprocess.DEVNULL, timeout=15)
+                            stdin=subprocess.DEVNULL, timeout=15, env=launcher.docker_environment())
     elapsed = time.monotonic() - started
     launcher.require(result.returncode == 137 and 1 <= elapsed < 15)
     launcher.require(not launcher.docker(

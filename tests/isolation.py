@@ -1,6 +1,8 @@
 """WSL-side negative tests. They never claim work or contact the Compose deployment."""
 import json
 import os
+import stat
+from types import SimpleNamespace
 from pathlib import Path
 import sys
 import tempfile
@@ -102,10 +104,45 @@ class Transport(unittest.TestCase):
                 with self.assertRaises(launcher.Refused):
                     launcher.bounded_capture(['/usr/bin/sleep','30'], lambda: False)
 
+    def test_local_endpoint_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'docker.sock'
+            path.touch()
+            socket_info = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o600, st_uid=os.getuid())
+            endpoint = ('unix://' + str(path)).encode()
+            with patch.dict(os.environ, {}, clear=True), \
+                 patch.object(launcher.subprocess, 'run') as run, \
+                 patch.object(Path, 'lstat', return_value=socket_info):
+                run.return_value.stdout = endpoint
+                command = launcher.select_local_docker()
+                self.assertEqual(command, [launcher.DOCKER_CLI, '--host', endpoint.decode()])
+                with patch.object(launcher, 'DOCKER', command):
+                    self.assertEqual(launcher.docker_command(), command)
+                self.assertEqual(run.call_args.args[0][1:4], ['context', 'inspect', 'rootless'])
+                for unsafe in (b'ssh://example.invalid', b'tcp://example.invalid:2375',
+                               b'unix:///missing/socket', b'unix://relative'):
+                    run.return_value.stdout = unsafe
+                    with self.assertRaises((launcher.Refused, OSError)):
+                        launcher.select_local_docker()
+                run.return_value.stdout = endpoint
+                with patch.object(launcher.os, 'getuid', return_value=os.getuid() + 1), \
+                     self.assertRaises(launcher.Refused):
+                    launcher.select_local_docker()
+                run.reset_mock()
+                with patch.dict(os.environ, {'DOCKER_HOST': 'tcp://example.invalid'}), \
+                     self.assertRaises(launcher.Refused):
+                    launcher.select_local_docker()
+                run.assert_not_called()
+                socket_info.st_mode = stat.S_IFREG | 0o600
+                with patch.object(launcher, 'DOCKER', command), self.assertRaises(launcher.Refused):
+                    launcher.docker_command()
+
     def test_wrong_runtime(self):
         for info in [{'OSType':'windows'}, {'OSType':'linux','CgroupDriver':'none'},
                      {'OSType':'linux','CgroupDriver':'systemd','CgroupVersion':'2','SecurityOptions':[]}]:
-            with patch.object(launcher,'docker',return_value=json.dumps(info).encode()):
+            with patch.object(launcher, 'select_local_docker', return_value=['synthetic']), \
+                 patch.object(launcher, 'DOCKER', None), \
+                 patch.object(launcher,'docker',return_value=json.dumps(info).encode()):
                 with self.assertRaises(launcher.Refused):
                     launcher.runtime()
 

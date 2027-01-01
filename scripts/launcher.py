@@ -18,7 +18,8 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / 'contracts/fixtures.json'
-DOCKER = ['/usr/bin/docker', '--context', 'rootless']
+DOCKER = None
+DOCKER_CLI = '/usr/bin/docker'
 IMAGE = 'ucap-evaluator:1a'
 PROCEDURES = {'container-user', 'lock-consistency'}
 OUTCOMES = {'verified', 'failed', 'insufficient', 'unsupported'}
@@ -156,12 +157,53 @@ def prepare(job, path):
     require(digest({f.name: f.read_bytes() for f in path.iterdir()}) == job['snapshotDigest'])
 
 
+def local_socket(path):
+    require(path.is_absolute())
+    # Resolve once to a regular local pathname; refuse symlink/socket drift
+    # when a later command checks the already selected canonical path.
+    info = path.lstat()
+    parent = path.parent.stat()
+    require(stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid())
+    require(parent.st_uid == os.getuid() and not parent.st_mode & 0o022)
+    return path
+
+
+def docker_environment():
+    return {key: value for key, value in os.environ.items()
+            if key not in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS',
+                           'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')}
+
+
+def select_local_docker():
+    require(os.getuid() != 0)
+    require(not any(os.getenv(key) for key in
+                    ('DOCKER_HOST', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH')))
+    require(os.getenv('DOCKER_CONTEXT', 'rootless') == 'rootless')
+    # Inspection of the local context metadata does not contact its daemon.
+    endpoint = subprocess.run(
+        [DOCKER_CLI, 'context', 'inspect', 'rootless', '--format', '{{.Endpoints.docker.Host}}'],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        cwd=ROOT, env=docker_environment(), timeout=5, check=True,
+    ).stdout.decode('utf-8').strip()
+    require(endpoint.startswith('unix:///'))
+    path = local_socket(Path(endpoint.removeprefix('unix://')).resolve(strict=True))
+    return [DOCKER_CLI, '--host', f'unix://{path}']
+
+
+def docker_command():
+    require(DOCKER is not None)
+    endpoint = DOCKER[2]
+    require(endpoint.startswith('unix:///'))
+    local_socket(Path(endpoint.removeprefix('unix://')))
+    return DOCKER
+
+
 def docker(*arguments, payload=None, timeout=10):
     # Trusted control commands only. Sandbox streams go through bounded_capture.
     return subprocess.run(
-        [*DOCKER, *arguments], input=json.dumps(payload).encode() if payload else b'',
+        [*docker_command(), *arguments], input=json.dumps(payload).encode() if payload else b'',
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=ROOT, check=True,
-        timeout=timeout,
+        env=docker_environment(), timeout=timeout,
     ).stdout
 
 
@@ -173,7 +215,9 @@ def worker(command, payload=None):
 
 
 def runtime(*, require_pin=False):
-    require(os.getuid() != 0)
+    global DOCKER
+    DOCKER = None
+    DOCKER = select_local_docker()
     for attempt in range(20):
         try:
             info = decode(docker('info', '--format', '{{json .}}'))
@@ -196,7 +240,7 @@ def runtime(*, require_pin=False):
 
 def options(name, path, image):
     return [
-        *DOCKER, 'run', '--name', name, '--rm', '--pull', 'never', '--log-driver', 'none',
+        *docker_command(), 'run', '--name', name, '--rm', '--pull', 'never', '--log-driver', 'none',
         '--user', '65532:65532', '--network', 'none', '--ipc', 'none', '--cap-drop', 'ALL',
         '--security-opt', 'no-new-privileges=true', '--read-only',
         '--cpus', '0.5', '--memory', '256m', '--memory-swap', '256m', '--pids-limit', '64',
@@ -214,7 +258,7 @@ def bounded_capture(command, heartbeat):
     output = bytearray()
     errors = 0
     with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE) as proc, selectors.DefaultSelector() as selector:
+                          stderr=subprocess.PIPE, env=docker_environment()) as proc, selectors.DefaultSelector() as selector:
         try:
             selector.register(proc.stdout, selectors.EVENT_READ)
             selector.register(proc.stderr, selectors.EVENT_READ)

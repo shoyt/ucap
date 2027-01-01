@@ -49,7 +49,9 @@ try {
   }
   assert.deepEqual(await counts(), { attempts: 0, total_attempts: 30 });
   assert.equal(await reserveLogin(pool, key), undefined);
-  console.log("PASS concurrent admission, transactional credit rollback, stale window and total cap");
+  console.log(
+    "PASS concurrent admission, transactional credit rollback, stale window and total cap",
+  );
 } finally {
   try {
     await pool.query("DELETE FROM login_windows WHERE account_key=$1", [key]);

@@ -14,6 +14,8 @@
 
 **Authentication checkpoint ·** Forward migration 016 separates the five failed/in-flight reservation budget from a 30-total-admission cap. Local and LDAP credit the reserved slot only in the transaction committing successful session issuance. Added actual PostgreSQL concurrent/rollback/old-window tests, successful local and directory login tests, and retained failed-guess denial/expiry tests. Exact hosted qualification pending; targeted global-account denial and shared-peer pressure remain residual risks.
 
+**Host and authentication CI checkpoint ·** [Run 53218152213](https://github.com/shoyt/ucap/actions/runs/53218152213) stopped at a single formatter issue in the new login-budget test, before database verification. Corrected formatting. Launcher now pins a validated local user-owned Unix socket, rejects remote/environment redirects and checks the socket before each command; local negative tests plus hosted runtime verification required.
+
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.
