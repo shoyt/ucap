@@ -29,3 +29,33 @@ Compare the downloaded archive digest with the GitHub Actions digest from the in
 [73c0deb](https://github.com/shoyt/ucap/actions/runs/53057730729) passed the synthetic release rehearsal. The downloaded [archive](https://github.com/shoyt/ucap/actions/runs/53057730729/artifacts/18368980440) matched SHA-256 `f2c7246c7cbac9abf725825cad36661e3d33fcfffa6a8fbf07e6cbd5d6bd8861`. The disposable signature, Git tree, lockfile, five materials and 38 indexed output digests were independently rechecked after download. The inventory had 319 components. Gitleaks reported one reviewed digest match and zero unreviewed findings. The next workflow adds [operational counters](../../operations.md) to the index.
 
 Use UCAP for the approved synthetic demonstrations only. Gate 1d remains open. A production-equivalent host and its authorization boundary have not been supplied. There is no production key custodian, trust anchor or off-host restore evidence. Sustained sizing, OS package vulnerability review and external accessibility and security review remain outstanding. A passing CI run cannot authorize deployment. The product owner must identify the intended host, permitted deployment scope and signing authority before production qualification or release.
+
+## Local installation, recovery and paired assessments · 2026-12-31
+
+[Workflow 53058398592](https://github.com/shoyt/ucap/actions/runs/53058398592) passed on bf4dae1. The [archive](https://github.com/shoyt/ucap/actions/runs/53058398592/artifacts/18367334228) SHA-256 matched `26b2db454d36b1f2c866ea54cfe5ceffa3a12d495b99cb4bc753a09053f82170`. After extraction, `python3 -I -B scripts/verify-provenance.py .local/1d/hosted-53058398592` verified the signature, commit, tree, lockfile, five materials and 39 results. The public key arrived with the archive.
+
+The separate local run used Windows, Ubuntu 24.04 under WSL 2, 12 visible logical processors and 15 GiB guest RAM. Rootless Docker 29.10.2, Compose 5.8.1, PostgreSQL 18.7, Python 3.12.3, Node 26.15.1, npm 11.21.3 and Chrome 159.0.8154.113. The existing installation on 3710 remained separate. For a new trusted checkout on a host where the following project name, volumes and loopback port are unused, run in Ubuntu
+
+```bash
+export COMPOSE_PROJECT_NAME=ucap-1d UCAP_PORT=3711
+bash scripts/start.sh
+bash scripts/diagnose.sh
+docker compose port api 3000
+python3 -I -B tests/isolation_runtime.py
+python3 -I -B tests/isolation.py
+python3 -I -B tests/isolation_docker.py
+```
+
+All 13 migrations applied, health and readiness passed on 127.0.0.1 and the runtime killed the deadline probe in 1.42 seconds. All 12 launcher tests passed. No persistent administrator was created. Follow the [bootstrap instructions](../../../README.md) in the same shell. Keep the project name and port together for all operator commands. Build scripts use shared image tags, so retain previous images before rebuilding on a shared host.
+
+For the [local checks](local-checks.txt) the Windows shell ran `npm ci --ignore-scripts --no-audit`, `npm run check`, `npm audit` and `npm test` with UCAP_JOB_DB_TEST=1. 66 cases passed. The skipped database case ran in the 18-case Linux suite. No npm advisories were reported. Reproduce the complete sequence on a prepared Linux host with `UCAP_RESULTS=.local/1d bash scripts/check-system.sh`. Locally the component scripts ran separately with the same results directory, Windows Node and Chrome for browser tests and the pinned Linux Node image for `bash scripts/check-sdk.sh`. The first attempt to verify 1c preceded creation of verification.json. Running `python3 -I -B scripts/verify_results.py .local/1d` before `python3 -I -B scripts/verify-1c.py .local/1d` corrected the order. Both passed, as did tests/proof.py and tests/reassess.py.
+
+Eight independent comparisons and 16 screenshot checks passed. Two encrypted backup rehearsals used disposable sources and separate destinations. The first matched all eight evidence responses and preserved approvals and decisions. The second read 11 objects across two key versions. Both rejected the original session and completed resumed rotation. These archives were destroyed at test teardown. No existing installation was backed up or modified by the restore tests.
+
+### End-to-end profile
+
+After building, run `COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > .local/1d/throughput.json` with both launcher slots free. The [benchmark](../../../tests/throughput.py) added in this checkpoint measured the application at bf4dae1. It provisions a disposable project, registers good and contradictory fixtures and runs 60 pairs, starting at least three seconds apart. Each pair includes concurrent submissions, two launcher processes and authenticated reads of reports and encrypted evidence through the API. Both the favorable and blocked outcomes must match. No job states or clocks are changed.
+
+[Raw observations](throughput.json) show 120 distinct jobs, reports and evidence objects in 178.588 s. Pair latency p50 was 1,670.40 ms and p95 was 2,086.51 ms. The paced rate was 0.672 assessments/s. Database size rose from 9,967,295 to 11,327,167 bytes. Seven between-batch samples saw 3–4 connections including the observer and no remaining work. Service peaks were 122,048,512 bytes for API, 115,097,600 for database and 67,653,632 for worker. Each service had one CPU, 512 MiB and 96 PIDs. Evaluator and host overhead are separate.
+
+Limit use to the existing two launcher slots on the tested host. Pacing limited this sample. The separate queue burst hit the configured 32-job cap. Neither establishes peak throughput, multi-tenant capacity, long-term storage needs or a minimum host size. Other synthetic checks shared the host during this run.

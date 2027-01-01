@@ -1,0 +1,140 @@
+[host]
+Docker Engine 29.10.2
+Docker Compose version v5.8.1
+postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5)
+Verified container limits and PostgreSQL persistence across container replacement. Removed the test service and volume.
+[runtime]
+v26.15.1 isolation checks passed
+PASS deadline exit=137 elapsed=1.37s, container removed
+[launcher]
+Ran 12 tests in 0.728s
+OK
+[system]
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+Verified 009-teams.sql
+Verified 010-approvals.sql
+Verified 011-governance.sql
+Verified 012-rotations.sql
+Verified 013-ai-static.sql
+v26.15.1 isolation checks passed
+PASS deadline exit=137 elapsed=1.37s, container removed
+Ran 12 tests in 0.728s
+OK
+PASS documented single-host installer on a fresh project
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+Verified 009-teams.sql
+Verified 010-approvals.sql
+Verified 011-governance.sql
+Verified 012-rotations.sql
+Verified 013-ai-static.sql
+PASS bootstrap, second use denied, migration replay preserved user
+PASS unsupported providers rejected before local login
+PASS login, invalid input and missing credentials
+PASS approved snapshots, idempotency, queued operation, version conflict and cancellation
+PASS scoped role grants and disabled account
+PASS good verified pass
+PASS bad failed blocked
+PASS incomplete insufficient blocked
+PASS unsupported unsupported blocked
+PASS contradictory failed blocked
+PASS ai-good verified pass
+PASS ai-bad failed blocked
+PASS ucap verified pass
+PASS cross-organization and scoped asset/assessment/evidence denials
+PASS scoped review queue, anonymous denial, organization isolation and requester identity
+PASS independent sign-off, requester denial, foreign and out-of-scope denial, blocked gate, version and idempotency conflicts
+PASS historical approval retained without overriding stale gate
+PASS governance permissions, critical risk denial, validation, replay, version conflict, submission, independent return and resubmission
+PASS browser critical restriction, risk acceptance, independent closure, decision history and narrow layout
+PASS static AI controls, evidence provenance and blocked gate on both layouts
+PASS interrupted evidence withheld, keyboard retry verified, Escape restored focus
+PASS registry opens verified findings, approval and evidence lineage without approval controls
+PASS review browser 159.0.8154.113 scoped list, blocked and stale reports, observation, ticketed approval, refresh, narrow layout and logout
+PASS risk acceptance and independent closure preserve score, gate and findings; revoke, reopen, expiry, stale denial and live permission removal
+PASS diagnostics distinguish a stopped worker from API liveness
+PASS encrypted snapshots and separate key recovery credentials
+PASS restored deterministic guidance and evidence references for stale and failed reports
+PASS restored history, approvals, governance and 8 public evidence responses
+PASS restored deployment rejected the source session and accepted fresh login
+PASS independent restored rotation completed for 8 objects with 0 retained
+PASS missing historical key blocks reads and stops rewrap
+PASS rotation staging, replay, activation, cancellation, restart, resume and audit (8 verified objects)
+PASS timer, fresh skip, expiry replay, cross-asset denial and credential revocation
+PASS AI expiry triggered reassessment, preserved evidence and distinguished the changed configuration
+PASS expiry reassessment retained historical evidence and approval
+PASS expired observations blocked, corrupted object quarantined
+PASS aggregate operations snapshot detects quarantine, completed rotation and worker health
+PASS CLI registration, operation status, finding and evidence retrieval
+PASS SDK registration, replay, isolated assessment, evidence and blocked CI exit
+PASS session expiration, revocation and login throttle
+PASS no fixture password or bearer token in application logs
+[directory]
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+Verified 009-teams.sql
+Verified 010-approvals.sql
+Verified 011-governance.sql
+Verified 012-rotations.sql
+Verified 013-ai-static.sql
+PASS same-name credentials cannot cross providers
+PASS LDAPS bind, immutable subject, mapped reader and denied extra administrator grant
+PASS mapping change invalidates session, nonmember, replaced subject and disabled user denied, throttles separate
+PASS directory CLI authenticated, denied registration and revoked session
+PASS hostname mismatch and directory outage fail closed, local login remains available
+PASS recovery denied weak input, LDAP target, disabled account and scoped administrator
+PASS audited local recovery during outage, old password, stale sessions and duplicate ticket rejected
+[access]
+Verified 001-core.sql
+Verified 002-identity.sql
+Verified 003-evidence.sql
+Verified 004-jobs.sql
+Verified 005-assessments.sql
+Verified 006-directory.sql
+Verified 007-recovery.sql
+Verified 008-access.sql
+Verified 009-teams.sql
+Verified 010-approvals.sql
+Verified 011-governance.sql
+Verified 012-rotations.sql
+Verified 013-ai-static.sql
+PASS versioned framework provenance, narrow mappings and immutable service access
+PASS anonymous, self-change, protected roles and unsupported permission denied
+PASS SDK scoped discovery, denied writes, replay, changed intent conflict and cancellation
+PASS requester with explicit approval permission cannot approve own queued job
+PASS mapped LDAP membership denied, team-only job claimed, heartbeat stopped after removal, revoked job failed without report or evidence
+PASS asset registry filters tenant, scoped actions, history and live removal
+PASS team scope, replay, escalation denial, foreign references, rollback, version conflict and live removal preserving direct access
+PASS user lifecycle, restricted grants, cross-organization denial, replay, stale versions and live permission revocation
+PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction
+PASS diagnostics distinguish a stopped worker from API liveness
+PASS stale write rejected, current write committed during blocked rewrap, all eleven mixed-version reads verified
+PASS encrypted snapshots and separate key recovery credentials
+PASS restored 11 synthetic reads across both key versions
+PASS restored deployment rejected the source session and accepted fresh login
+PASS independent restored rotation completed for 11 objects with 1 retained
+PASS rotation staging, replay, activation, cancellation, restart, resume and audit (11 verified objects)
+PASS rotation history, recovery confirmation, missing key denial and refresh
+PASS asset search, read-only controls, confirmed submission and persistent queued history
+PASS browser 159.0.8154.113 admin role, permission update, team membership and removal, scoped grants, credential issuance and revocation, narrow viewport, logout and non-admin denial
+[sdk]
+PASS generated transport declarations and clean offline package installation

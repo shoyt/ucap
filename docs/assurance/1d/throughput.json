@@ -1,0 +1,339 @@
+{
+  "profile": "paired-static-v1",
+  "revision": "bf4dae183616fe45ca28fa9db092f876ec6e495a",
+  "evaluator": "sha256:f6e6edc6539c5efde9e6c7ad909136090b2dfd33aae2c4ce7dc2d18b31173017",
+  "lanes": 2,
+  "minimumBatchIntervalSeconds": 3,
+  "completed": 120,
+  "elapsedSeconds": 178.588,
+  "assessmentsPerSecond": 0.672,
+  "pairP50Ms": 1670.4,
+  "pairP95Ms": 2086.51,
+  "databaseSamples": [
+    {
+      "databaseBytes": 9967295,
+      "connections": 3,
+      "completed": 0,
+      "reports": 0,
+      "verified": 0,
+      "pending": 0,
+      "deadJobRows": 0
+    },
+    {
+      "databaseBytes": 10335935,
+      "connections": 4,
+      "completed": 20,
+      "reports": 20,
+      "verified": 20,
+      "pending": 0,
+      "deadJobRows": 40
+    },
+    {
+      "databaseBytes": 10426047,
+      "connections": 4,
+      "completed": 40,
+      "reports": 40,
+      "verified": 40,
+      "pending": 0,
+      "deadJobRows": 80
+    },
+    {
+      "databaseBytes": 10802879,
+      "connections": 4,
+      "completed": 60,
+      "reports": 60,
+      "verified": 60,
+      "pending": 0,
+      "deadJobRows": 14
+    },
+    {
+      "databaseBytes": 10942143,
+      "connections": 4,
+      "completed": 80,
+      "reports": 80,
+      "verified": 80,
+      "pending": 0,
+      "deadJobRows": 54
+    },
+    {
+      "databaseBytes": 11187903,
+      "connections": 4,
+      "completed": 100,
+      "reports": 100,
+      "verified": 100,
+      "pending": 0,
+      "deadJobRows": 16
+    },
+    {
+      "databaseBytes": 11327167,
+      "connections": 4,
+      "completed": 120,
+      "reports": 120,
+      "verified": 120,
+      "pending": 0,
+      "deadJobRows": 56
+    }
+  ],
+  "batches": [
+    {
+      "admissionMs": 20.35,
+      "throughEvidenceMs": 1592.23
+    },
+    {
+      "admissionMs": 12.72,
+      "throughEvidenceMs": 1583.13
+    },
+    {
+      "admissionMs": 12.99,
+      "throughEvidenceMs": 1684.23
+    },
+    {
+      "admissionMs": 16.43,
+      "throughEvidenceMs": 1580.44
+    },
+    {
+      "admissionMs": 10.13,
+      "throughEvidenceMs": 1713.87
+    },
+    {
+      "admissionMs": 12.56,
+      "throughEvidenceMs": 1574.42
+    },
+    {
+      "admissionMs": 10.11,
+      "throughEvidenceMs": 1772.56
+    },
+    {
+      "admissionMs": 15.54,
+      "throughEvidenceMs": 1988.55
+    },
+    {
+      "admissionMs": 18.42,
+      "throughEvidenceMs": 1877.4
+    },
+    {
+      "admissionMs": 9.72,
+      "throughEvidenceMs": 1836.79
+    },
+    {
+      "admissionMs": 13.82,
+      "throughEvidenceMs": 2104.78
+    },
+    {
+      "admissionMs": 11.58,
+      "throughEvidenceMs": 1786.98
+    },
+    {
+      "admissionMs": 9.11,
+      "throughEvidenceMs": 1784.97
+    },
+    {
+      "admissionMs": 10.74,
+      "throughEvidenceMs": 1668.24
+    },
+    {
+      "admissionMs": 8.22,
+      "throughEvidenceMs": 1621.68
+    },
+    {
+      "admissionMs": 10.68,
+      "throughEvidenceMs": 1663.11
+    },
+    {
+      "admissionMs": 8.99,
+      "throughEvidenceMs": 1782.26
+    },
+    {
+      "admissionMs": 13.21,
+      "throughEvidenceMs": 1566.07
+    },
+    {
+      "admissionMs": 12.1,
+      "throughEvidenceMs": 1743.08
+    },
+    {
+      "admissionMs": 11.53,
+      "throughEvidenceMs": 1978.54
+    },
+    {
+      "admissionMs": 10.9,
+      "throughEvidenceMs": 1874.79
+    },
+    {
+      "admissionMs": 10.05,
+      "throughEvidenceMs": 2197.27
+    },
+    {
+      "admissionMs": 15.76,
+      "throughEvidenceMs": 2442.99
+    },
+    {
+      "admissionMs": 11.45,
+      "throughEvidenceMs": 2086.51
+    },
+    {
+      "admissionMs": 11.8,
+      "throughEvidenceMs": 1978.5
+    },
+    {
+      "admissionMs": 10.94,
+      "throughEvidenceMs": 1946.28
+    },
+    {
+      "admissionMs": 9.94,
+      "throughEvidenceMs": 1777.16
+    },
+    {
+      "admissionMs": 10.31,
+      "throughEvidenceMs": 1762.93
+    },
+    {
+      "admissionMs": 11.26,
+      "throughEvidenceMs": 1785.47
+    },
+    {
+      "admissionMs": 10.25,
+      "throughEvidenceMs": 1882.68
+    },
+    {
+      "admissionMs": 10.77,
+      "throughEvidenceMs": 1775.67
+    },
+    {
+      "admissionMs": 12.17,
+      "throughEvidenceMs": 1593.57
+    },
+    {
+      "admissionMs": 10.26,
+      "throughEvidenceMs": 1673.18
+    },
+    {
+      "admissionMs": 10.39,
+      "throughEvidenceMs": 1650.22
+    },
+    {
+      "admissionMs": 12.99,
+      "throughEvidenceMs": 1673.78
+    },
+    {
+      "admissionMs": 9.28,
+      "throughEvidenceMs": 1636.69
+    },
+    {
+      "admissionMs": 10.94,
+      "throughEvidenceMs": 1983.29
+    },
+    {
+      "admissionMs": 10.42,
+      "throughEvidenceMs": 1734.03
+    },
+    {
+      "admissionMs": 10.67,
+      "throughEvidenceMs": 1570.11
+    },
+    {
+      "admissionMs": 11.26,
+      "throughEvidenceMs": 1677.15
+    },
+    {
+      "admissionMs": 10.05,
+      "throughEvidenceMs": 1661.16
+    },
+    {
+      "admissionMs": 13.05,
+      "throughEvidenceMs": 1571.12
+    },
+    {
+      "admissionMs": 12.43,
+      "throughEvidenceMs": 1688.16
+    },
+    {
+      "admissionMs": 11.4,
+      "throughEvidenceMs": 1585.03
+    },
+    {
+      "admissionMs": 12.39,
+      "throughEvidenceMs": 1575.27
+    },
+    {
+      "admissionMs": 13.32,
+      "throughEvidenceMs": 1585.04
+    },
+    {
+      "admissionMs": 11.73,
+      "throughEvidenceMs": 1485.94
+    },
+    {
+      "admissionMs": 12.25,
+      "throughEvidenceMs": 1648.75
+    },
+    {
+      "admissionMs": 11.82,
+      "throughEvidenceMs": 1655.65
+    },
+    {
+      "admissionMs": 9.46,
+      "throughEvidenceMs": 1581.28
+    },
+    {
+      "admissionMs": 13.86,
+      "throughEvidenceMs": 1670.4
+    },
+    {
+      "admissionMs": 9.85,
+      "throughEvidenceMs": 1590.02
+    },
+    {
+      "admissionMs": 10.82,
+      "throughEvidenceMs": 1673.47
+    },
+    {
+      "admissionMs": 13.5,
+      "throughEvidenceMs": 1568.67
+    },
+    {
+      "admissionMs": 13.34,
+      "throughEvidenceMs": 1583.94
+    },
+    {
+      "admissionMs": 11.58,
+      "throughEvidenceMs": 1634.33
+    },
+    {
+      "admissionMs": 16.41,
+      "throughEvidenceMs": 1565.88
+    },
+    {
+      "admissionMs": 12.3,
+      "throughEvidenceMs": 1632.79
+    },
+    {
+      "admissionMs": 11.51,
+      "throughEvidenceMs": 1643.81
+    },
+    {
+      "admissionMs": 13.61,
+      "throughEvidenceMs": 1579.15
+    }
+  ],
+  "services": {
+    "worker": {
+      "memory.peak": "67653632",
+      "memory.max": "536870912",
+      "cpu.max": "100000 100000",
+      "pids.max": "96"
+    },
+    "db": {
+      "memory.peak": "115097600",
+      "memory.max": "536870912",
+      "cpu.max": "100000 100000",
+      "pids.max": "96"
+    },
+    "api": {
+      "memory.peak": "122048512",
+      "memory.max": "536870912",
+      "cpu.max": "100000 100000",
+      "pids.max": "96"
+    }
+  }
+}
