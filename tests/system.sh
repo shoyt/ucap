@@ -249,6 +249,10 @@ printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
 governance_after_browser
+# The expanded suite intentionally uses the production 180-request/minute source
+# limit. Start a fresh rate window before the additional adversarial sign-offs.
+# Do not alter or bypass the application limit in this disposable test.
+sleep 61
 # Exercise all supported profile approval rules after the original review-queue assertions.
 sql "INSERT INTO role_grants SELECT organization_id,id,'$reviewRole','$aiGoodAsset' FROM users WHERE id='$reviewer'"
 aiApproval="assessments/$aiGood/approval"

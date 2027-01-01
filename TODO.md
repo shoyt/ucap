@@ -132,7 +132,7 @@ Update each row after execution. Replace `Not run` with the actual result and li
 ## Current corrective changes
 
 - Version-only concurrency: the 0.2.0 public contract and SDK replace the obsolete request field. A forward migration retains historical idempotency records and their original checksums. Local SDK tests (6/6), shell/Python syntax and contract structure passed; the first [hosted run](https://github.com/shoyt/ucap/actions/runs/53215712109) stopped at two formatting violations. Fixed the reported formatting; await full hosted regression.
-- Profile-aware approval: replace the fixed two-outcome assumption with exact profile control identity, applicability and evidence-state checks in a forward migration. Added disposable API/database negative cases and a three-control AI sign-off case. Do not mark verified until hosted tests complete.
+- Profile-aware approval: replace the fixed two-outcome assumption with exact profile control identity, applicability and evidence-state checks in a forward migration. Added disposable API/database negative cases and a three-control AI sign-off case. [Hosted run c251da0](https://github.com/shoyt/ucap/actions/runs/53216072013) passed the control plane, current browser review, both profile approvals, and all five altered-outcome negative cases. The expanded suite subsequently hit the existing request limit (HTTP 429) during key rotation. Add test pacing without weakening throttling; full qualification remains pending. See [engineering scorecard](docs/assessments/ENGINEERING_SCORECARD.md), [risks](docs/assessments/REMAINING_RISKS.md), and [owner-only actions](docs/assessments/OWNER_ACTIONS.md).
 
 ## Close each milestone
 
