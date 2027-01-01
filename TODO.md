@@ -2,7 +2,7 @@
 
 **Milestone 1d · Production assurance and release readiness — synthetic scope only**
 
-**Next action ·** Review [1d production blockers and OS findings](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
+**Next action ·** Verify [private candidate prerequisites](docs/operations.md#private-candidate-preflight) and review [1d production blockers](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
@@ -169,3 +169,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2027-01-01 | [Patched PostgreSQL passed](https://github.com/shoyt/ucap/actions/runs/53158501425). Tracked all 17 high Node advisories across runtime inventories and added Alpine main comparisons after both Trivy downloads returned the same overdue snapshot. | [Remediation and limits](docs/assurance/1d/readiness.md#high-advisory-remediation). Keep independent review and production approval open. |
 | 2027-01-01 | [Hosted Alpine images and 399 vendor comparisons passed](https://github.com/shoyt/ucap/actions/runs/53166027613). Added workload evidence to the signed index, source-based self-check replay, a current-data option and detached reviewer verification. | [Replay instructions](docs/assurance/1d/readiness.md#replaying-a-readiness-check). Both clean registry downloads still supplied December 31 data. No production approval. |
 | 2027-01-01 | [Hosted readiness replay passed](https://github.com/shoyt/ucap/actions/runs/53173376204) with 120 assessments in 178.136 seconds, paired p95 of 1233.8 ms and 40 verified outputs. Added incomplete archive rejection and [same-host recovery timings](docs/security/restore.md#measured-recovery-phases). | Two registry downloads still supplied December 31 advisory data. Off-host recovery and owner objectives remain open. |
+| 2027-01-01 | Owner selected a private synthetic candidate and planning targets of 99.9% monthly availability and one hour each for recovery point and recovery time. Added a read-only host check. | The connection must originate from the trusted workstation. Reviewer and recovery custodian remain unassigned. |

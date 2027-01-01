@@ -2,6 +2,30 @@
 
 Use a dedicated regular Linux account and the rootless Docker context. Restrict Docker access to trusted operators. Commands here are local and installation-wide. Never expose Docker or PostgreSQL through the assessment API. Keep volumes, credentials, diagnostic files and wrapping keys outside the checkout.
 
+## Private candidate preflight
+
+From a trusted checkout on the workstation that already has SSH access, use a verified host alias for a dedicated, non-root Linux account. Verify any new host key through a separate trusted channel before connecting. Do not transfer private keys, forward an agent, expose UCAP ports or upload deployment credentials.
+
+```bash
+ssh -T -a -x -o BatchMode=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes -o ConnectTimeout=10 "$UCAP_SSH_TARGET" 'python3 -I -B -' < scripts/check-host.py
+```
+
+The script reads prerequisite information and prints booleans. It uses the same Docker CLI path as the launcher. It stops before querying the engine when the context is remote or the local socket belongs to a different user. It starts no containers and makes no configuration changes. A zero exit qualifies only these prerequisites. SSH failure, missing Python, absent output or any false check leaves host suitability unverified.
+
+Before an installation, confirm an isolated account with dedicated storage and no conflicting workloads. Use a separate project with no retained data. Run the [effective limits test](development.md#linux-containers-on-windows) and full disposable suite on the candidate with the [required development tools](../README.md). Keep HTTP loopback-only. A hosted runner pass says nothing about another host.
+
+## Service objectives
+
+The owner selected the following planning targets. Production performance remains unmeasured.
+
+| Objective | Target | Evidence needed |
+| --- | --- | --- |
+| Monthly availability | At least 99.9% | Measure downtime at the service boundary across the full calendar month, including failed ready checks and inability to complete a controlled assessment. Track monitor gaps separately. |
+| Recovery point | At most one hour of data loss | Track the age of the newest independently recoverable consistent snapshot, including evidence and the historical keys needed to read it. Allow time for transfer and verification. |
+| Recovery time | At most one hour to restore | Time from interruption through detection, retrieval, fresh deployment, revocation checks, successful login, verified historical reads and a new controlled assessment. |
+
+A 30-day month permits 43 minutes 12 seconds of downtime. A single hour of downtime would miss availability even if recovery met the one-hour objective. Plan for service continuity or faster recovery within the remaining monthly budget. An hourly job alone leaves no margin for backup failure or transfer delay. The [rehearsal timings](security/restore.md#measured-recovery-phases) cover only part of this interval. No backup scheduler, production monitor or off-host custody is established by the rehearsal.
+
 ## Observe
 
 Run `bash scripts/diagnose.sh` for service availability and loopback readiness, then `bash scripts/metrics.sh` for an aggregate snapshot from a read-only transaction with a five-second statement timeout. These counts cover all organizations. Collect output locally in a protected location. The command never lists names, IDs, credentials or raw findings. It is intended for a small deployment. It performs table scans and does not replace a monitoring service.

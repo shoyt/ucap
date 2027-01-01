@@ -1,6 +1,6 @@
 # Milestone 1d internal readiness review
 
-**Overall SME implementation assessment 7.5/10 for the synthetic deployment. Specification quality 8/10.** This is an equal-weight engineering judgment across eight dimensions. It is separate from the automated scores for pinned declarations. The specification defines the approval boundary, observable failures and gate criteria. Production traffic, availability and recovery objectives still need an owner decision.
+**Overall SME implementation assessment 7.5/10 for the synthetic deployment. Specification quality 8/10.** This is an equal-weight engineering judgment across eight dimensions. It is separate from the automated scores for pinned declarations. The specification defines the approval boundary, observable failures and gate criteria. The owner selected [99.9% monthly availability and one-hour recovery point and recovery time objectives](../../operations.md#service-objectives). These remain unverified.
 
 **Decision · keep production on hold.** A locally reproducible synthetic installation is supported on the tested host. Production qualification remains open. No release, external deployment, confidential work product, external model or untrusted code is authorized by these results.
 
@@ -90,4 +90,4 @@ Two isolated, network-disabled PostgreSQL 18.7 containers with disposable storag
 
 Both clusters reported en_US.utf8. Default ordering differed for alpha, Álpha, Zeta and βeta. Repeating the check with `ORDER BY name COLLATE "C", id` produced identical results. The access API uses explicit byte ordering for its name and permission lists. The hosted access test checks the mixed-case and multilingual role names.
 
-Before any production decision, review affected package paths and available image updates, repeat the inventory, and record independent risk decisions. The owner must identify the authorized production-equivalent host and data scope, designate a release signer and independent recovery custodian, and define service and recovery targets. Next, repeat isolation and recovery on that approved infrastructure. No external publication or certification is recommended.
+Before any production decision, review affected package paths and available image updates, repeat the inventory, and record independent risk decisions. A private candidate has been selected for synthetic verification. Run the [read-only preflight](../../operations.md#private-candidate-preflight) on that host before attempting isolation and recovery tests. No production data scope is approved. The release reviewer and independent recovery custodian remain unassigned. No external publication or certification is recommended.

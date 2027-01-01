@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export UCAP_RESULTS=${UCAP_RESULTS:-.local/results}
 mkdir -p "$UCAP_RESULTS"
+python3 -I -B tests/host.py
 bash scripts/check-local-env.sh | tee "$UCAP_RESULTS/host.txt"
+python3 -I -B - < scripts/check-host.py | tee -a "$UCAP_RESULTS/host.txt"
 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
