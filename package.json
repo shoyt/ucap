@@ -18,14 +18,16 @@
     "build": "tsc -b",
     "test": "npm run build && vitest run",
     "check": "biome check .",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "coverage:unit": "npm run build && vitest run --config vitest.coverage.config.ts --coverage && python3 -I -B scripts/coverage_inventory.py .local/coverage/vitest/coverage-summary.json"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.1",
+    "@biomejs/biome": "2.6.12",
+    "@types/express": "5.0.6",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
-    "@types/express": "5.0.6",
-    "@biomejs/biome": "2.6.12",
-    "@apidevtools/swagger-parser": "13.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

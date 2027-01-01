@@ -1,0 +1,56 @@
+# Coverage evidence and qualification boundary
+
+Use the pinned Node/npm toolchain. Run:
+
+```sh
+npm ci --ignore-scripts
+npm run coverage:unit
+```
+
+This uses the pinned Vitest V8 provider and its source maps. The separate
+coverage config resolves workspace imports to TypeScript source for the
+coverage run; the ordinary compiled-package tests and container system
+tests remain independent and unchanged. Untested source files are included,
+and generated JS is not double-counted. The inventory reconciler checks
+all 38 current JS/TS production and operational source files, rejects
+missing/foreign/duplicate paths and inconsistent counts, and records each
+file's SHA-256 with the raw counts. Do not remove unexecuted source to
+increase the reported percentage.
+
+Initial local source-only result, January 1, 2027, based on the production
+source at `1e11711` plus this coverage tooling and updated own-configuration
+fixture pin: 63 tests passed; six explicitly database-dependent tests were
+skipped because Docker/PostgreSQL is unavailable locally.
+
+| Measured metric | Covered / total | Percent |
+| --- | ---: | ---: |
+| Lines | 252 / 1,670 | 15.09% |
+| Branch paths | 257 / 1,709 | 15.04% |
+| Statements | 284 / 1,931 | 14.71% |
+| Functions | 68 / 384 | 17.71% |
+
+These are raw counts and percentages computed from counts (not rounded
+threshold passes). The ordinary build and tests also passed; npm audit
+returned zero npm advisories for the resolved package dependency inventory.
+The existing static checker reported 16 descending-specificity warnings
+in web CSS; these still need review.
+
+CI retains the Vitest-only JSON, LCOV and reconciled source inventory,
+including actual PostgreSQL tests where the disposable DB opt-in is
+enabled. The source report is explicitly **not a qualification result**.
+It does not measure the browser, actual service/launcher/evaluator
+subprocesses, Python or shell, or the full decision-edge metric.
+The observed low coverage is not evidence that all uncovered behavior is
+untested by the existing separate system tests. It is evidence that the
+source coverage requirement is not yet established.
+
+Next: collect actual per-process V8 and browser coverage with exact
+source-map reconciliation in disposable, unprivileged verification
+profiles; collect Python and Bash coverage without widening runtime
+permissions; merge coverage counts on identical source locations and
+declare uncovered files; measure decision edges independently and test
+PostgreSQL transitions/invariants rather than mislabeling SQL coverage.
+Measure mutation detection on retained non-equivalent mutants. Enforce
+the permanent 95% line, 90% branch/basic-block and 90% decision-edge
+minimums, critical invariant/mutation and general mutation thresholds
+before qualification. No threshold is waived by these initial reports.

@@ -72,7 +72,7 @@ Registration and submission each require a distinct UUID `Idempotency-Key`. Iden
 
 ## Verify and operate
 
-Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node toolchain. In restricted Windows PowerShell use `npm.cmd`. Run the [full verification sequence](docs/assurance/1a/README.md) to include disposable PostgreSQL, worker recovery, sandbox, CLI and encrypted evidence tests. The domain suites have separate database opt-ins to prevent accidental use of existing data.
+Run `npm ci`, `npm run check`, `npm audit` and `npm test` with the pinned Node toolchain. Use `npm run coverage:unit` for the reconciled [Vitest source coverage baseline](docs/assessments/COVERAGE.md); it is not full system coverage. The coverage tooling changes the approved UCAP own configuration snapshot pin; drain queued self-assessments before upgrading and register the new pinned snapshot separately. In restricted Windows PowerShell use `npm.cmd`. Run the [full verification sequence](docs/assurance/1a/README.md) to include disposable PostgreSQL, worker recovery, sandbox, CLI and encrypted evidence tests. The domain suites have separate database opt-ins to prevent accidental use of existing data.
 
 Run `bash scripts/diagnose.sh` from the same Compose project. It checks the running services and loopback health and readiness without credentials. Exit zero means all these checks passed. A live API with failed readiness can indicate a missing worker heartbeat or a database outage. Inspect service status and logs before restarting. Readiness does not certify evaluator isolation or evidence integrity. The full disposable verification also requires GnuPG with gpgconf, Python 3.11 or later, Node with the pinned npm toolchain and Chrome.
 

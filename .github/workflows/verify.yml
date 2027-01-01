@@ -22,6 +22,9 @@ jobs:
           npm audit
           npm run build
           UCAP_QUEUE_METRICS=1 UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=results/vitest.json
+          UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory=results/coverage-vitest
+          python3 -I -B tests/coverage_inventory.py
+          python3 -I -B scripts/coverage_inventory.py results/coverage-vitest/coverage-summary.json > results/coverage-vitest-inventory.json
           python3 -I -B tests/isolation.py
           UCAP_RESULTS=results bash scripts/check-release.sh
       - name: Configure rootless Docker on this disposable Linux runner
