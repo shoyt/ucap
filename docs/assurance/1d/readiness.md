@@ -24,10 +24,32 @@ Use the [installation and demonstration](../../../README.md), [architecture](../
 | 1d-01 | [Hosted regression](https://github.com/shoyt/ucap/actions/runs/53064021883), [local replay](local-checks.txt), eight outcomes, scoped scheduling, MCP, drift, directory and Chrome checks passed. | No live directory, model or persistent scheduler. |
 | 1d-02 | [Queue pressure](queue.json) and [paired workload](throughput.json) verified bounded admission, lease recovery, distinct evidence and service limits. | Three-minute paced workload. Long-term sizing and disaster recovery targets unassessed. |
 | 1d-03 | [Encrypted recovery](../../security/restore.md) passed on fresh volumes in two projects, including historical reads and revocation of copied sessions. | Same host and operator. No independent key custody or off-host backup. |
-| 1d-04 | Locked dependency audit, secret check, contract, proof mutations, static checks, system, browser, [OS inventory](os-review.ndjson), CycloneDX and signing rehearsal. | Inventory findings need disposition. The rehearsal signer is ephemeral. |
+| 1d-04 | Locked dependency audit, secret check, contract, proof mutations, static checks, system, browser, [OS inventory](os-review.ndjson), CycloneDX and signing rehearsal. | Trivy freshness and external signer trust remain open. |
 | 1d-05 | Runtime limits, isolation and unsafe input rejection verified for authorized pinned fixtures. | **Production blocked.** No authorized production boundary or validated arbitrary execution. |
 | 1d-06 | [Self-assessment](ucap.json) independently checks declared final user and seven direct root dependency pins. Repeat via tests/isolation_docker.py and scripts/verify_results.py after installation and system checks. | Self-review and static observations cannot certify runtime security. |
 | 1d-07 | [Telemetry, upgrade and lifecycle procedures](../../operations.md), [key management](../../security/rotation.md) and this decision record. | No external release approval. Independent validation remains required for broader claims. |
+
+## Replaying a readiness check
+
+The system pipeline runs the 120-assessment paired profile on the just-built runtime in a new disposable Compose project. The signed result index includes `throughput.json`. Verification checks the revision, evaluator identity, 60 pair timings, nearest-rank percentiles, rate, seven database samples and service limits. The profile measures paced throughput. It does not establish maximum capacity or an operational service objective.
+
+From a trusted checkout at the workflow revision, extract the assurance-results artifact into a separate directory. Run the following with the extracted directory as the last argument.
+
+```bash
+python3 -I -B scripts/verify-provenance.py .local/results
+python3 -I -B scripts/verify-provenance.py --require-current .local/results
+```
+
+The first command checks historical evidence. It repeats all fixture comparisons, screenshot and trace checks, and independently derives the UCAP snapshot, final user declaration and direct root pins from that checkout. A passing self-assessment score covers only those two procedures. The second also requires the verification clock to fall between the download and the next scheduled database update, excluding the update instant. An expired report remains usable as history. Obtain a new scan before relying on current coverage.
+
+An independent reviewer can provide a detached Ed25519 signature over the exact bytes of `provenance.json`. Obtain their public key separately from an authenticated source. Keep the private key outside the deployment, repository and CI. The verifier accepts only the public key and signature.
+
+```bash
+python3 -I -B scripts/verify-provenance.py --require-current \
+  --review-key /trusted/reviewer.pub --review-signature /reviews/provenance.sig .local/results
+```
+
+Both review arguments are required together. A key inside the results directory or a copy of the rehearsal key is rejected. CI exercises this path with disposable test keys only. The operator must verify the reviewer's identity and authority. A signature confirms the reviewed manifest and cannot confer production approval or risk acceptance.
 
 ## Image findings and release policy
 
@@ -59,6 +81,8 @@ The application and evaluator now use the pinned Alpine 3.25 build of Node 26.15
 On January 1, 2027, clean downloads from GHCR and the Google mirror both returned Trivy data updated December 31 at 07:08 UTC, past its scheduled refresh. A second check against [Alpine main](https://secdb.alpinelinux.org/v3.25/main.json) identified the musl 1.2.6-r9 security revision for OVE-20261229-0001. The installer pins musl and musl-utils to that revision on all three images and applies the BusyBox fixes to both Node images. The workflow downloads this vendor feed separately, compares installed source versions with listed fixes via isolated `apk version -t`, and signs the feed and results. The offline verifier checks coverage and counts using the recorded comparisons. A missing feed entry carries no assurance. Recheck against an updated Trivy snapshot before release.
 
 BusyBox timeout needed a parent process. Docker init now runs in the evaluator namespace. A one-second canary must terminate with exit 137 and leave no container behind. The external launcher deadline remains independent. Drain queued self-assessments before registering the refreshed Dockerfile digest.
+
+[Hosted Alpine regression](https://github.com/shoyt/ucap/actions/runs/53166027613) passed on e09ce5c. The three runtime reports showed zero package matches and no remaining names from the 20 affected Debian packages. The 399 Alpine comparisons were independently replayed. The Trivy snapshot was overdue. On January 1 at 17:26 UTC both clean registry downloads still returned the December 31 snapshot.
 
 ### Database portability check
 

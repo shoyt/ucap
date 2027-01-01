@@ -1,6 +1,6 @@
 """Compare the offline OS reports with immutable local image layers."""
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -36,7 +36,7 @@ def package_version(pkg):
     return epoch + pkg["Version"] + release
 
 
-def database_status(folder):
+def database_window(folder):
     lines = (folder / "scanner.txt").read_text().splitlines()
 
     def timestamp(field):
@@ -44,13 +44,24 @@ def database_status(folder):
                   if line.strip().startswith(field + ": ")]
         if not value.endswith(" +0000 UTC"):
             raise ValueError("Expected UTC scanner timestamp")
-        return datetime.fromisoformat(value.removesuffix(" +0000 UTC"))
+        return datetime.fromisoformat(value.removesuffix(" +0000 UTC")).replace(tzinfo=timezone.utc)
 
     updated = timestamp("UpdatedAt")
     due = timestamp("NextUpdate")
     downloaded = timestamp("DownloadedAt")
     if updated >= due or downloaded < updated:
         raise ValueError("Inconsistent advisory database timestamps")
+    return updated, due, downloaded
+
+
+def require_current(folder, now):
+    _, due, downloaded = database_window(folder)
+    if not downloaded <= now < due:
+        raise ValueError("Trivy evidence outside its update window")
+
+
+def database_status(folder):
+    updated, due, downloaded = database_window(folder)
     status = "past scheduled refresh" if downloaded >= due else "within update window"
     return f"Advisory database updated {updated:%Y-%m-%d %H:%M} UTC ({status} at download)."
 

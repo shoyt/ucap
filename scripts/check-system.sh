@@ -12,6 +12,7 @@ docker build -t ucap-test-directory:1b tests/directory
 bash tests/directory/port-test.sh
 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 bash tests/access.sh | tee "$UCAP_RESULTS/access.txt"
+COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
 python3 -I -B scripts/verify_results.py "$UCAP_RESULTS"
 python3 -I -B scripts/verify-1c.py "$UCAP_RESULTS"
 python3 -I -B tests/proof.py

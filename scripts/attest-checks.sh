@@ -50,6 +50,7 @@ echo changed >> "$tmp/changed"
 if verify "$tmp/changed" >/dev/null 2>&1; then echo 'FAIL accepted altered provenance'; exit 1; fi
 echo 'PASS image users and scope, disposable signature, altered manifest rejection'
 python3 -I -B scripts/verify-provenance.py "$out"
+python3 -I -B tests/readiness.py "$out"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   cat "$out/release-review.md" >> "$GITHUB_STEP_SUMMARY"
 fi
