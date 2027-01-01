@@ -26,6 +26,40 @@ The owner selected the following planning targets. Production performance remain
 
 A 30-day month permits 43 minutes 12 seconds of downtime. A single hour of downtime would miss availability even if recovery met the one-hour objective. Plan for service continuity or faster recovery within the remaining monthly budget. An hourly job alone leaves no margin for backup failure or transfer delay. The [rehearsal timings](security/restore.md#measured-recovery-phases) cover only part of this interval. No backup scheduler, production monitor or off-host custody is established by the rehearsal.
 
+## Trusted host dispatcher
+
+From the approved checkout on the dedicated regular Linux account, start after the documented installer and runtime probe have passed:
+
+```bash
+bash scripts/assess.sh --serve
+```
+
+This loop uses the same fenced claim, immutable evaluator pin, bounded isolated sandbox, heartbeat, finish, and staging reconciliation as the one-job command. It does not mount a Docker socket in any service. Each process drains one attempt at a time; the existing two private host slots cap concurrent attempts. An empty queue is polled every two seconds; failures retry with bounded 2–30 second exponential backoff. The resident worker remains responsible for expired-lease recovery. Stop with SIGTERM or Ctrl-C; an interrupted attempt is failed or recovered through the lease, not silently completed. An abrupt termination may require lease expiry and the next launch's staging reconciliation.
+
+For a supervised candidate, a user-owned service definition can run this foreground command with a fixed working directory and the preflight-qualified rootless Docker context. Example (replace the path and project with the actual approved values; no unit is installed by UCAP):
+
+```ini
+[Unit]
+Description=UCAP trusted host dispatcher
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ucap
+Environment=COMPOSE_PROJECT_NAME=ucap
+ExecStart=/usr/bin/bash /opt/ucap/scripts/assess.sh --serve
+Restart=on-failure
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=150s
+
+[Install]
+WantedBy=default.target
+```
+
+Run only under the trusted operator account, never as root or with production credentials in the unit. Verify the actual project, Docker socket, pin and isolation before enabling any service. Check failures and queue age; starting the process or observing the resident worker heartbeat does not establish work readiness. Persistent reassessment, dispatcher-specific readiness and service supervision on the candidate still require qualification.
+
 ## Observe
 
 Run `bash scripts/diagnose.sh` for service availability and loopback readiness, then `bash scripts/metrics.sh` for an aggregate snapshot from a read-only transaction with a five-second statement timeout. These counts cover all organizations. Collect output locally in a protected location. The command never lists names, IDs, credentials or raw findings. It is intended for a small deployment. It performs table scans and does not replace a monitoring service.
@@ -33,7 +67,7 @@ Run `bash scripts/diagnose.sh` for service availability and loopback readiness, 
 | Signal | Follow-up |
 | --- | --- |
 | recentWorkers is zero | Check the resident worker and database before starting new jobs. The heartbeat window is 12 seconds. |
-| oldestQueuedSeconds rises across samples | Check operator dispatch, the launcher runtime checks and job permissions. An idle resident worker cannot dispatch assessment containers. |
+| oldestQueuedSeconds rises across samples | Check the trusted host dispatcher, its supervisor, launcher runtime checks and job permissions. An idle resident worker cannot dispatch assessment containers. |
 | expiredLeases stays nonzero | Investigate recovery and interrupted jobs. Preserve events. Do not edit a lease or reuse a fence. |
 | quarantined evidence | Withhold the affected findings. Preserve objects for investigation and validate an independent restore. |
 | olderKeyDependencies is positive or rotation is incomplete | Keep all required wrapping keys. Inspect [rotation status](security/rotation.md), including pending data. Zero alone never establishes that historical backups can be decrypted without a key. |

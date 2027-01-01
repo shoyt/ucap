@@ -18,4 +18,6 @@ This initial register maps existing tested boundaries to the permanent critical 
 | SEC-12 | Untrusted prompts/model output cannot create evidence, tool authority or change policy; actual approved MCP negative controls are observed. | [guidance](../../packages/core/src/guidance.ts), [MCP probe](../../tests/mcp/probe.mjs), [guidance tests](../../tests/guidance.test.ts) |
 | SEC-13 | Tampered/incomplete artifact, wrong identity and stale data cannot qualify trusted provenance. | [provenance](../../scripts/verify-provenance.py), [readiness tests](../../tests/readiness.py) |
 
+| SEC-14 | Authentication admission protects password and LDAP verification against bounded guessing/resource abuse without charging verified success against the failure-only budget; session reuse preserves expiry and revocation and never trusts unverified forwarding headers. | Open: [identity](../../packages/identity/src/index.ts), [API](../../apps/api/src/main.ts), [identity tests](../../tests/identity.test.ts); add actual PostgreSQL/LDAP concurrency and availability regressions. |
+
 Extend this register to all reviewed web input, production transport, certificate lifecycle, secret containment, retention, scheduler, key custody and supply-chain boundaries. Pending new-candidate tests and independent review must remain explicitly unresolved.

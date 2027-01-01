@@ -139,6 +139,24 @@ class Operator(unittest.TestCase):
         self.assertEqual(calls, [('claim', None), ('heartbeat', lease),
                                  ('finish', {**lease, 'error': 'SANDBOX_FAILED'})])
 
+    def test_idle_dispatch(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(Path, 'home', return_value=Path(root)), \
+             patch.object(launcher, 'runtime', return_value='synthetic'), \
+             patch.object(launcher, 'worker', return_value=b'null') as worker:
+            self.assertIs(launcher.dispatch(), False)
+            worker.assert_called_once_with('claim')
+
+    def test_dispatcher_drains_and_backs_off(self):
+        failures = [launcher.Refused() for _ in range(6)]
+        with patch.object(launcher, 'dispatch', side_effect=[
+                False, True, *failures, True, launcher.Refused(), KeyboardInterrupt
+        ]) as dispatch, patch.object(launcher.time, 'sleep') as sleep, \
+             patch('builtins.print'), self.assertRaises(KeyboardInterrupt):
+            launcher.serve()
+        self.assertEqual(dispatch.call_count, 11)
+        self.assertEqual([call.args for call in sleep.call_args_list],
+                         [(2,), (2,), (4,), (8,), (16,), (30,), (30,), (2,)])
+
     def test_concurrency_and_stale_attempt(self):
         with tempfile.TemporaryDirectory() as root, patch.object(Path, 'home', return_value=Path(root)):
             with launcher.slot() as first, launcher.slot() as second:

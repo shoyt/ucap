@@ -300,8 +300,7 @@ def dispatch():
     with slot() as directory:
         job = decode(worker('claim'))
         if job is None:
-            print('No eligible job')
-            return
+            return False
         fields(job, 'jobId', 'fence', 'snapshotDigest', 'fixture')
         identity = {field: job[field] for field in ('jobId', 'fence')}
         for value in identity.values():
@@ -316,7 +315,27 @@ def dispatch():
             worker('finish', {**identity, 'error': 'SANDBOX_FAILED'})
             raise
         worker('finish', {**identity, 'imageId': image, 'result': result})
-        print('Assessment submitted')
+        print('Assessment submitted', flush=True)
+        return True
+
+
+def serve():
+    # The database remains the durable queue. Each iteration uses the existing
+    # trusted claim/fence/heartbeat/finish path and both host staging slots.
+    delay = 2
+    print('Dispatcher started', flush=True)
+    while True:
+        try:
+            processed = dispatch()
+        except Exception:
+            # No untrusted subprocess output, job IDs, credentials or exception text.
+            print('Assessment dispatch unavailable; retrying', file=sys.stderr, flush=True)
+            time.sleep(delay)
+            delay = min(delay * 2, 30)
+        else:
+            delay = 2
+            if not processed:
+                time.sleep(delay)
 
 
 if __name__ == '__main__':
@@ -324,7 +343,16 @@ if __name__ == '__main__':
         raise KeyboardInterrupt()
 
     signal.signal(signal.SIGTERM, interrupted)
-    try:
-        dispatch()
-    except (Exception, KeyboardInterrupt):
-        sys.exit('Assessment dispatch failed. Review the operation status.')
+    if sys.argv[1:] == ['--serve']:
+        try:
+            serve()
+        except KeyboardInterrupt:
+            print('Dispatcher stopped', flush=True)
+    elif not sys.argv[1:]:
+        try:
+            if not dispatch():
+                print('No eligible job')
+        except (Exception, KeyboardInterrupt):
+            sys.exit('Assessment dispatch failed. Review the operation status.')
+    else:
+        sys.exit('Usage: scripts/assess.sh [--serve]')

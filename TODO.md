@@ -6,6 +6,10 @@
 
 **Supplemental qualification ·** Apply [feature maturity and production integration](AGENTS.md#289-feature-maturity-and-production-integration-qualification) as a ninth scored dimension (9/10 minimum). Prepare read-only pinned Git ingestion, authenticated inbound CI/CD triggers, verified network segmentation, and automated cross-distribution migration/recovery rehearsal in synthetic isolated environments first. Real repositories, credentials, hosted processing, and deployment remain subject to explicit approval.
 
+**Dispatcher checkpoint ·** A trusted-host `--serve` mode reuses the fenced one-job path with bounded backoff and graceful stop; unit tests and disposable system regression exercise lifecycle and actual queue completion. No infrastructure service is enabled. Persistent reassessment, dispatcher-specific readiness, and independent candidate supervision/failure verification remain open.
+
+**Authentication and operational review ·** Apply [availability and fragility requirements](AGENTS.md#2810-authentication-availability-and-operational-fragility). Address the success-inclusive login budget while preserving bounded guessing and directory/KDF resource controls; validate the actual database and directory behavior. Improve version-conflict guidance without automatic overwrite. Verify local socket trust, single-dependency-loss recovery and dedicated runner feasibility without broadening scope.
+
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.

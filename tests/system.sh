@@ -4,7 +4,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="ucap-ci-$(cat /proc/sys/kernel/random/uuid)"
 export UCAP_PORT=0
-cleanup() { docker compose down --volumes --timeout 8; }
+dispatcher_pid=
+stop_dispatcher() {
+  if [[ -n $dispatcher_pid ]]; then
+    kill -TERM "$dispatcher_pid" 2>/dev/null || true
+    wait "$dispatcher_pid" || true
+    dispatcher_pid=
+  fi
+}
+cleanup() { stop_dispatcher; docker compose down --volumes --timeout 8; }
 trap cleanup EXIT
 dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
@@ -295,7 +303,23 @@ key=$(cat /proc/sys/kernel/random/uuid)
 request 200 POST "assets/$goodAsset/assessments" '' "$token"
 refreshed=$(field id)
 unset key
-bash scripts/assess.sh
+# Exercise supervised automatic dispatch against the same real durable queue.
+bash scripts/assess.sh --serve > "$UCAP_RESULTS/dispatcher.txt" 2>&1 &
+dispatcher_pid=$!
+for ((attempt=0; attempt<150; attempt++)); do
+  kill -0 "$dispatcher_pid"
+  if [[ $(sql "SELECT status FROM jobs WHERE id='$refreshed'") == completed ]] &&
+    grep -qx 'Assessment submitted' "$UCAP_RESULTS/dispatcher.txt"; then break; fi
+  sleep 1
+done
+[[ $(sql "SELECT status FROM jobs WHERE id='$refreshed'") == completed ]]
+kill -TERM "$dispatcher_pid"
+wait "$dispatcher_pid"
+dispatcher_pid=
+grep -qx 'Dispatcher started' "$UCAP_RESULTS/dispatcher.txt"
+grep -qx 'Assessment submitted' "$UCAP_RESULTS/dispatcher.txt"
+grep -qx 'Dispatcher stopped' "$UCAP_RESULTS/dispatcher.txt"
+echo 'PASS automatic trusted-host dispatch, durable completion and graceful stop'
 request 200 GET "assessments/$refreshed" '' "$token"
 fresh=$result
 request 200 GET "assessments/$good" '' "$token"
