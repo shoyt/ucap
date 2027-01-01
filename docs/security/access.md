@@ -12,13 +12,13 @@ For a machine identity, register a synthetic asset first. In **Service accounts*
 
 ## API workflow
 
-Sign in through `POST /v1/session` and use the bearer token on every request. The [OpenAPI contract](../../contracts/openapi.json) defines the exact request and response shapes. Each mutation requires a new UUID `Idempotency-Key`. Reuse it only for an identical retry. Updates include the current integer `expectedVersion`. Refresh the snapshot on HTTP 409. The server serializes changes per organization and commits the audit event in the same transaction.
+Sign in through `POST /v1/session` and use the bearer token on every request. The [OpenAPI contract](../../contracts/openapi.json) defines the exact request and response shapes. Each mutation requires a new UUID `Idempotency-Key`. Reuse it only for an identical retry. Updates include the current integer `version`. Refresh the snapshot on HTTP 409. The server serializes changes per organization and commits the audit event in the same transaction.
 
 | Under /v1/admin | Operation |
 | --- | --- |
 | GET /access | Current actor ID, roles, delegable permissions, accounts, teams, scopes, assets and latest 25 changes in the actor's organization |
 | POST /roles and PUT /roles/{id} | Create or rename a role and replace its permissions. An empty list removes all authority. |
-| POST /teams and PUT /teams/{id} | Supply a name, memberIds and grants. Updates replace the full membership and grant lists and require expectedVersion. Empty lists clear membership or access. |
+| POST /teams and PUT /teams/{id} | Supply a name, memberIds and grants. Updates replace the full membership and grant lists and require version. Empty lists clear membership or access. |
 | POST /users | Create a local identity with lowercase username, unique 15–128 character password and explicit grants. An empty list gives no resource access. |
 | PUT /users/{id} | Replace grants and enabled state. Existing sessions become invalid. Directory users can receive only their provisioned mapped role. |
 | POST /service-accounts and PUT /service-accounts/{id} | Create or edit a passwordless account. Changes invalidate its tokens. |
@@ -27,7 +27,7 @@ Sign in through `POST /v1/session` and use the bearer token on every request. Th
 
 1. Create a role with `{"name":"Report readers","permissions":["asset.read","assessment.read"]}`. Save its returned ID.
 2. Select an asset ID from the snapshot. Each grant pairs a role ID and an asset ID. Only human accounts may use a null asset for organization-wide access. Registration requires organization scope. The fixed permission catalog reflects implemented operations. A new role never creates new operations.
-3. Create a service account with `{"username":"reports","grants":[{"roleId":"<role UUID>","assetId":"<asset UUID>"}]}`. Use its ID and version to issue a credential with `{"expectedVersion":1,"days":7}`.
+3. Create a service account with `{"username":"reports","grants":[{"roleId":"<role UUID>","assetId":"<asset UUID>"}]}`. Use its ID and version to issue a credential with `{"version":1,"days":7}`.
 4. Save the returned token immediately in an approved secret store. Only its digest is persisted. An identical retry confirms the original version and omits the token. If delivery is uncertain, reload the current version and rotate again. Call the regular asset or assessment API with this token, never a login password.
 5. Revoke or disable access when no longer needed. Changing role permissions applies to existing grants on subsequent permission checks. The worker checks current grants at dispatch, on each heartbeat and at finalization. If the requester loses the last applicable assessment.start grant, the next heartbeat refuses renewal. When the launcher reports an interruption and the worker confirms the lost grant on a live attempt, the job fails with SCOPE_REVOKED. A missing heartbeat by itself does not prove revocation. Revoking a token alone does not cancel work already submitted.
 
@@ -48,7 +48,7 @@ Choose a report. Read the profile, scope limitations, gate, score and coverage. 
 ### API review
 
 1. As the reviewer, inspect the current report with `GET /v1/assessments/{assessmentId}` and the referenced evidence. Use the assessment's version for the next request.
-2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"expectedVersion":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval.
+2. Send `POST /v1/assessments/{assessmentId}/approval` with a fresh UUID Idempotency-Key and a body such as `{"version":3,"ticket":"QA-123"}`. Use a non-secret synthetic ticket. UCAP validates the format only. The API checks current permissions, reads authenticated evidence and recomputes the gate. Only a completed, fresh, passing report can receive an approval.
 3. An identical retry returns the original record while the report and permissions remain eligible. A second approval or changed request conflicts. After an uncertain response, use `GET /v1/assessments/{assessmentId}/approval` with assessment and evidence read access to check the recorded reviewer, evidence, ticket, job version and time.
 
 Approval records preserve historical review. Always read the current assessment separately before a release decision. Aging or damaged evidence still blocks the gate. This operation cannot change findings, accept risk or authorize deployment.

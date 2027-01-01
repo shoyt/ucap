@@ -30,7 +30,7 @@ POST to the same path using a new UUID Idempotency-Key. For example, a risk offi
 ~~~json
 {
   "action": "accept",
-  "expectedVersion": 0,
+  "version": 0,
   "ticket": "RISK-81",
   "justification": "Exposure is limited to an isolated synthetic fixture during testing.",
   "days": 7

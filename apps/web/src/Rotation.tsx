@@ -59,7 +59,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
           path,
           token,
           "POST",
-          { action, target, ticket, expectedVersion: action === "start" ? 0 : job?.version },
+          { action, target, ticket, version: action === "start" ? 0 : job?.version },
           crypto.randomUUID(),
         );
       }

@@ -82,7 +82,7 @@ def main():
             print(json.dumps(output, indent=2))
         elif args.command == "cancel":
             print(json.dumps(api("POST", f"assessments/{args.id}/cancel", token,
-                                 {"expectedVersion": args.version})))
+                                 {"version": args.version})))
     finally:
         api("DELETE", "session", token)
     return 0

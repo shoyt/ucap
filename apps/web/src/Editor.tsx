@@ -108,7 +108,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
         path,
         token,
         entity && !credential ? "PUT" : "POST",
-        { ...fields, ...(entity ? { expectedVersion: entity.version } : {}) },
+        { ...fields, ...(entity ? { version: entity.version } : {}) },
         key,
       );
       if (result.token) setShown(result);

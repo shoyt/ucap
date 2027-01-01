@@ -77,3 +77,14 @@ test("request timeout stops pending reads", async (t) => {
     name: "TimeoutError",
   });
 });
+
+test("cancellation sends only the current version", async (t) => {
+  const id = randomUUID();
+  t.mock.method(globalThis, "fetch", async (url, req) => {
+    assert.equal(url, `${baseUrl}/assessments/${id}/cancel`);
+    assert.deepEqual(JSON.parse(req.body), { version: 3 });
+    return Response.json({ status: "ok" });
+  });
+  const client = new Ucap({ baseUrl, token: "private" });
+  assert.deepEqual(await client.cancel(id, 3), { status: "ok" });
+});

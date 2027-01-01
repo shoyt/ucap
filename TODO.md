@@ -2,7 +2,7 @@
 
 **Milestone 1d · Production assurance and release readiness — synthetic scope only**
 
-**Next action ·** Verify [private candidate prerequisites](docs/operations.md#private-candidate-preflight) and review [1d production blockers](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
+**Next action ·** Apply the [permanent engineering mandate](AGENTS.md#28-permanent-engineering-and-production-qualification-mandate), including at least 9/10 in every evidenced dimension, new quality gates, and version-only concurrency. Verify [private candidate prerequisites](docs/operations.md#private-candidate-preflight) and review [1d production blockers](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
@@ -130,6 +130,8 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | [Operations guide](docs/operations.md) and aggregate counters added. [Readiness report](docs/assurance/1d/readiness.md) holds production. |
 
 ## Close each milestone
+
+- Apply the permanent engineering and qualification mandate in AGENTS.md §28. No mandatory gap passes merely because a score or earlier milestone was favorable. Keep the eight-dimension scorecard and owner-only action register current.
 
 - Review negative and contradictory cases, fix material defects and rerun prior gates. Record the disposition against every required ID.
 - Follow §26 for the report. Open the ACE self-evaluation with the overall SME score when supported, then give dimension scores, evidence and limits. Separate specification quality from verified implementation. Mark unassessed areas with reasons.

@@ -40,8 +40,8 @@ sql "DELETE FROM roles WHERE organization_id=(SELECT organization_id FROM users 
 echo "PASS byte ordering across mixed-case and non-ASCII role names"
 root=$(sql "SELECT id FROM roles WHERE name='Administrator'")
 key=$(uuid)
-request 403 PUT "admin/users/$actor" '{"disabled":true,"grants":[],"expectedVersion":1}' "$admin"
-request 403 PUT "admin/roles/$root" '{"name":"Readers","permissions":[],"expectedVersion":1}' "$admin"
+request 403 PUT "admin/users/$actor" '{"disabled":true,"grants":[],"version":1}' "$admin"
+request 403 PUT "admin/roles/$root" '{"name":"Readers","permissions":[],"version":1}' "$admin"
 request 403 POST admin/roles '{"name":"Privileged","permissions":["access.manage"]}' "$admin"
 request 403 POST admin/roles '{"name":"Fake","permissions":["not.a.permission"]}' "$admin"
 echo 'PASS anonymous, self-change, protected roles and unsupported permission denied'
@@ -66,7 +66,7 @@ request 403 POST admin/users "${local_user/$role/$root}" "$admin"
 other=$(sql "INSERT INTO organizations(name) VALUES('Outside') RETURNING id")
 foreign_role=$(sql "INSERT INTO roles(organization_id,name) VALUES('$other','Other') RETURNING id")
 request 404 POST admin/users "${local_user/$role/$foreign_role}" "$admin"
-request 404 PUT "admin/roles/$foreign_role" '{"name":"Changed","permissions":[],"expectedVersion":1}' "$admin"
+request 404 PUT "admin/roles/$foreign_role" '{"name":"Changed","permissions":[],"version":1}' "$admin"
 request 200 POST admin/users "$local_user" "$admin"
 reader=$(field id)
 request 200 POST admin/users "$local_user" "$admin"
@@ -82,11 +82,19 @@ request 200 GET "assets/$asset" '' "$reader_token"
 request 403 GET "assets/$second" '' "$reader_token"
 key=$(uuid)
 request 403 POST admin/roles "$role_body" "$reader_token"
-request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":[],"expectedVersion":1}' "$admin"
+request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":[],"version":1}' "$admin"
+# Recreate the stored receipt shape from the earlier applied versioned contract.
+sql "UPDATE access_changes SET details=(details-'version')||jsonb_build_object('expectedVersion',details->'version')
+  WHERE actor='$actor' AND request_key='$key' AND details ? 'version'"
+request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":[],"version":1}' "$admin"
+[[ $(field replayed) == True && $(field version) == 2 ]]
+request 409 PUT "admin/roles/$role" '{"name":"Changed","permissions":[],"version":1}' "$admin"
+[[ $(sql "SELECT count(*) FROM access_changes WHERE actor='$actor' AND request_key='$key' AND details ? 'expectedVersion'") == 1 ]]
+echo 'PASS historical role mutation receipt replayed through version-only contract'
 request 403 GET "assets/$asset" '' "$reader_token"
 key=$(uuid)
-request 409 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"expectedVersion":1}' "$admin"
-request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"expectedVersion":2}' "$admin"
+request 409 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"version":1}' "$admin"
+request 200 PUT "admin/roles/$role" '{"name":"Readers","permissions":["asset.read"],"version":2}' "$admin"
 request 200 GET "assets/$asset" '' "$reader_token"
 key=$(uuid)
 # The direct role remains read-only. Only the team can authorize this job.
@@ -120,7 +128,7 @@ unset key
 request 200 GET "assets/$second" '' "$reader_token"
 request 403 GET admin/access '' "$reader_token"
 key=$(uuid)
-update=$(printf '{"name":"Billing","memberIds":[],"grants":%s,"expectedVersion":1}' "$team_grants")
+update=$(printf '{"name":"Billing","memberIds":[],"grants":%s,"version":1}' "$team_grants")
 request 404 PUT "admin/teams/$foreign_team" "$update" "$admin"
 request 404 PUT "admin/teams/$team" "${update/$assessor/$foreign_role}" "$admin"
 request 200 GET "assets/$second" '' "$reader_token"
@@ -136,7 +144,7 @@ assert not a[first]["canStart"] and not a[first]["canInspect"] and not a[first][
 assert a[second]["canInspect"] and a[second]["canStart"] and a[second]["canRead"]
 assert a[second]["history"][0]["assessmentId"]==job' "$asset" "$second" "$job" <<<"$result"
 key=$(uuid)
-request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","expectedVersion":1}' "$reader_token"
+request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","version":1}' "$reader_token"
 request 404 GET "assessments/$job/approval" '' "$reader_token"
 [[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
 echo 'PASS requester with explicit approval permission cannot approve own queued job'
@@ -146,6 +154,11 @@ heartbeat() { printf %s "$attempt" | dc exec -T worker node apps/worker/dist/hea
 [[ $(heartbeat) == '{"active":true}' ]]
 key=$(uuid)
 request 200 PUT "admin/teams/$team" "$update" "$admin"
+sql "UPDATE access_changes SET details=(details-'version')||jsonb_build_object('expectedVersion',details->'version')
+  WHERE actor='$actor' AND request_key='$key' AND details ? 'version'"
+request 200 PUT "admin/teams/$team" "$update" "$admin"
+[[ $(field replayed) == True && $(field version) == 2 ]]
+[[ $(sql "SELECT count(*) FROM access_changes WHERE actor='$actor' AND request_key='$key' AND details ? 'expectedVersion'") == 1 ]]
 [[ $(heartbeat) == '{"active":false}' ]]
 failure=$(python3 -c 'import json,sys; print(json.dumps(dict(json.load(sys.stdin),error="SANDBOX_FAILED")))' <<<"$attempt")
 if printf %s "$failure" | dc exec -T worker node apps/worker/dist/finish.js; then exit 1; fi
@@ -164,11 +177,11 @@ request 200 GET assets '' "$reader_token"
 [[ $result == *"$asset"* && $result != *"$second"* && $result != *"$job"* ]]
 echo 'PASS asset registry filters tenant, scoped actions, history and live removal'
 echo 'PASS team scope, replay, escalation denial, foreign references, rollback, version conflict and live removal preserving direct access'
-request 200 PUT "admin/users/$reader" '{"disabled":true,"grants":[],"expectedVersion":1}' "$admin"
+request 200 PUT "admin/users/$reader" '{"disabled":true,"grants":[],"version":1}' "$admin"
 request 401 GET session '' "$reader_token"
 request 401 POST session "$login"
 key=$(uuid)
-request 200 PUT "admin/users/$reader" '{"disabled":false,"grants":[],"expectedVersion":2}' "$admin"
+request 200 PUT "admin/users/$reader" '{"disabled":false,"grants":[],"version":2}' "$admin"
 request 401 GET session '' "$reader_token"
 request 200 POST session "$login"
 request 403 GET "assets/$asset" '' "$(field token)"
@@ -181,31 +194,31 @@ key=$(uuid)
 service_team=${team_body/Billing/Robots}
 request 403 POST admin/teams "${service_team/$reader/$bot}" "$admin"
 path=admin/service-accounts/$bot
-request 400 POST "$path/credentials" '{"days":31,"expectedVersion":1}' "$admin"
-request 200 POST "$path/credentials" '{"days":2,"expectedVersion":1}' "$admin"
+request 400 POST "$path/credentials" '{"days":31,"version":1}' "$admin"
+request 200 POST "$path/credentials" '{"days":2,"version":1}' "$admin"
 first=$(field token)
-request 200 POST "$path/credentials" '{"days":2,"expectedVersion":1}' "$admin"
+request 200 POST "$path/credentials" '{"days":2,"version":1}' "$admin"
 [[ $(field replayed) == True && $result != *'"token"'* ]]
 request 200 GET "assets/$asset" '' "$first"
 request 403 GET "assets/$second" '' "$first"
 request 403 GET admin/access '' "$first"
 key=$(uuid)
-request 200 POST "$path/credentials" '{"days":1,"expectedVersion":2}' "$admin"
+request 200 POST "$path/credentials" '{"days":1,"version":2}' "$admin"
 fresh=$(field token)
 request 401 GET session '' "$first"
 request 200 GET "assets/$asset" '' "$fresh"
 key=$(uuid)
 sql "UPDATE sessions SET created_at=now()-interval '2 days',expires_at=now()-interval '1 hour' WHERE user_id='$bot' AND revoked_at IS NULL"
 request 401 GET session '' "$fresh"
-request 200 POST "$path/credentials" '{"days":1,"expectedVersion":3}' "$admin"
+request 200 POST "$path/credentials" '{"days":1,"version":3}' "$admin"
 fresh=$(field token)
 key=$(uuid)
-request 200 POST "$path/revocations" '{"expectedVersion":4}' "$admin"
+request 200 POST "$path/revocations" '{"version":4}' "$admin"
 request 401 GET session '' "$fresh"
 key=$(uuid)
-request 200 PUT "$path" '{"disabled":true,"grants":[],"expectedVersion":5}' "$admin"
+request 200 PUT "$path" '{"disabled":true,"grants":[],"version":5}' "$admin"
 key=$(uuid)
-request 409 POST "$path/credentials" '{"days":1,"expectedVersion":6}' "$admin"
+request 409 POST "$path/credentials" '{"days":1,"version":6}' "$admin"
 unset key
 request 200 GET admin/access '' "$admin"
 [[ $(sql "SELECT count(*) FROM access_changes") == 15 ]]

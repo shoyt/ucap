@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "UCAP",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "security": [
     {
@@ -354,7 +354,7 @@
         "required": [
           "name",
           "permissions",
-          "expectedVersion"
+          "version"
         ],
         "properties": {
           "name": {
@@ -369,7 +369,7 @@
             "maxItems": 32,
             "uniqueItems": true
           },
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -469,7 +469,7 @@
         "required": [
           "disabled",
           "grants",
-          "expectedVersion"
+          "version"
         ],
         "properties": {
           "disabled": {
@@ -501,7 +501,7 @@
             "maxItems": 32,
             "uniqueItems": true
           },
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -512,11 +512,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "expectedVersion",
+          "version",
           "days"
         ],
         "properties": {
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -532,10 +532,10 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "expectedVersion"
+          "version"
         ],
         "properties": {
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -735,10 +735,10 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "expectedVersion"
+          "version"
         ],
         "properties": {
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -1387,7 +1387,7 @@
           "name",
           "memberIds",
           "grants",
-          "expectedVersion"
+          "version"
         ],
         "properties": {
           "name": {
@@ -1426,7 +1426,7 @@
             "maxItems": 32,
             "uniqueItems": true
           },
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -1437,11 +1437,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "expectedVersion",
+          "version",
           "ticket"
         ],
         "properties": {
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
@@ -1705,7 +1705,7 @@
             "additionalProperties": false,
             "required": [
               "action",
-              "expectedVersion",
+              "version",
               "ticket",
               "justification",
               "days"
@@ -1719,7 +1719,7 @@
                   "accept"
                 ]
               },
-              "expectedVersion": {
+              "version": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 2147483646
@@ -1746,7 +1746,7 @@
             "additionalProperties": false,
             "required": [
               "action",
-              "expectedVersion",
+              "version",
               "ticket",
               "justification"
             ],
@@ -1760,7 +1760,7 @@
                   "revoke"
                 ]
               },
-              "expectedVersion": {
+              "version": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 2147483646
@@ -1939,7 +1939,7 @@
           "action",
           "target",
           "ticket",
-          "expectedVersion"
+          "version"
         ],
         "properties": {
           "action": {
@@ -1959,7 +1959,7 @@
             "type": "string",
             "pattern": "^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$"
           },
-          "expectedVersion": {
+          "version": {
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647

@@ -118,8 +118,8 @@ export class Ucap {
   evidence(id, signal) {
     return this.#send("GET", `evidence/${uuid(id)}`, undefined, signal);
   }
-  cancel(id, expectedVersion, signal) {
-    return this.#send("POST", `assessments/${uuid(id)}/cancel`, { expectedVersion }, signal);
+  cancel(id, version, signal) {
+    return this.#send("POST", `assessments/${uuid(id)}/cancel`, { version }, signal);
   }
   async wait(id, { timeoutMs = 120000, signal } = {}) {
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000)

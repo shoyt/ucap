@@ -94,7 +94,7 @@ export class Ucap {
   asset(assetId:string,signal?:AbortSignal):Promise<Asset>;
   assessment(id:string,signal?:AbortSignal):Promise<Assessment>;
   wait(id:string,options?:{timeoutMs?:number;signal?:AbortSignal}):Promise<Assessment>;
-  cancel(id:string,expectedVersion:Cancel["expectedVersion"],signal?:AbortSignal):Promise<Status>;
+  cancel(id:string,version:Cancel["version"],signal?:AbortSignal):Promise<Status>;
   evidence(id:string,signal?:AbortSignal):Promise<Evidence>;
 }
 `;

@@ -252,7 +252,7 @@ export class Resources {
     if (operation === "cancel") {
       await this.identity.require(actor, "assessment.cancel", assetId);
       const changed = await transaction(this.pool, (c) =>
-        cancel(c, assessmentId, (input as { expectedVersion: number }).expectedVersion),
+        cancel(c, assessmentId, (input as { version: number }).version),
       );
       if (!changed) throw new Problem(409, "VERSION_OR_STATE_CONFLICT");
       return { status: "ok" };
@@ -278,7 +278,7 @@ export class Resources {
       if (requestedBy === userId) throw new Problem(403, "FORBIDDEN");
       if (
         job.status !== "completed" ||
-        (input as { expectedVersion: number }).expectedVersion !== job.version
+        (input as { version: number }).version !== job.version
       )
         throw new Problem(409, "VERSION_OR_STATE_CONFLICT");
     }

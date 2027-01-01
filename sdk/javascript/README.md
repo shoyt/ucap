@@ -1,6 +1,8 @@
-# UCAP JavaScript client 0.1.0
+# UCAP JavaScript client 0.2.0
 
 Use this private ESM package with Node 26.15.1 and UCAP's loopback v1 API from the same source revision. It supports the synthetic single-host deployment only. It has no runtime dependencies. The client accepts the literal IPv4 loopback host and disables redirects. Use only a trusted local server.
+
+The 0.2.0 contract uses the integer `version` on version-guarded mutation requests. Update clients and the database migration together; obsolete field names are rejected. Earlier audit and idempotency receipts are preserved.
 
 ## Quickstart
 

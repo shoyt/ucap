@@ -1,7 +1,7 @@
 # Only sourced by the disposable Compose suites. Stop between activation and rewrap.
 rotation_cases() {
   local bearer=$1 path=admin/key-rotations key result start count
-  start='{"action":"start","target":2,"expectedVersion":0,"ticket":"ROT-123"}'
+  start='{"action":"start","target":2,"version":0,"ticket":"ROT-123"}'
   key=$(cat /proc/sys/kernel/random/uuid)
   request 401 GET "$path"
   request 200 GET "$path" '' "$bearer"
@@ -17,8 +17,12 @@ rotation_cases() {
   echo "PASS diagnostics distinguish a stopped worker from API liveness"
   count=$(sql "SELECT count(*) FROM evidence_objects WHERE state='verified'")
   request 200 POST "$path" "$start" "$bearer"
+  # Simulate a receipt produced by the earlier contract without rewriting it on replay.
+  sql "UPDATE rotation_events SET command=(command-'version')||jsonb_build_object('expectedVersion',command->'version')
+    WHERE request_key='$key' AND command ? 'version'"
   request 200 POST "$path" "$start" "$bearer"
   [[ $(field replayed) == True ]]
+  [[ $(sql "SELECT count(*) FROM rotation_events WHERE request_key='$key' AND command ? 'expectedVersion'") == 1 ]]
   request 409 POST "$path" "${start/123/124}" "$bearer"
   local remaining=$count total=$count retained=0
   if [[ $COMPOSE_PROJECT_NAME == ucap-access-* ]]; then
@@ -41,8 +45,8 @@ rotation_cases() {
     const pool=createPool(); await advanceRotation(pool); await pool.end()'
   fi
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 409 POST "$path" '{"action":"cancel","target":2,"expectedVersion":1,"ticket":"ROT-123"}' "$bearer"
-  request 200 POST "$path" '{"action":"cancel","target":2,"expectedVersion":2,"ticket":"ROT-123"}' "$bearer"
+  request 409 POST "$path" '{"action":"cancel","target":2,"version":1,"ticket":"ROT-123"}' "$bearer"
+  request 200 POST "$path" '{"action":"cancel","target":2,"version":2,"ticket":"ROT-123"}' "$bearer"
   dc start worker
   request 200 GET "$path" '' "$bearer"
   [[ $(field activeVersion) == 2 && $(field remaining) == "$remaining" && $(field retained) == "$retained" ]]
@@ -56,7 +60,7 @@ rotation_cases() {
     dc run --rm --no-deps -T provision node -e 'require("node:fs").renameSync("/run/keys/local.1.key","/run/keys/held")'
     request 409 GET "evidence/$goodEvidence" '' "$bearer"
     key=$(cat /proc/sys/kernel/random/uuid)
-    request 200 POST "$path" '{"action":"resume","target":2,"expectedVersion":3,"ticket":"ROT-123"}' "$bearer"
+    request 200 POST "$path" '{"action":"resume","target":2,"version":3,"ticket":"ROT-123"}' "$bearer"
     for _ in {1..20}; do
       sleep 1
       request 200 GET "$path" '' "$bearer"
@@ -71,7 +75,7 @@ rotation_cases() {
   request 200 GET "$path" '' "$bearer"
   local version
   version=$(python3 -c 'import json,sys;print(json.load(sys.stdin)["latest"]["version"])' <<<"$result")
-  request 200 POST "$path" "$(printf '{"action":"resume","target":2,"expectedVersion":%s,"ticket":"ROT-123"}' "$version")" "$bearer"
+  request 200 POST "$path" "$(printf '{"action":"resume","target":2,"version":%s,"ticket":"ROT-123"}' "$version")" "$bearer"
   for _ in {1..30}; do
     sleep 1
     request 200 GET "$path" '' "$bearer"

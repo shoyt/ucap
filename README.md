@@ -63,8 +63,10 @@ All normal client calls use the [OpenAPI 3.1 contract](contracts/openapi.json). 
 | GET /v1/assets/{assetId} | Inspect authorized name and pinned snapshot digest |
 | POST /v1/assets/{assetId}/assessments | Queue one assessment |
 | GET /v1/assessments/{assessmentId} | Poll status, version, control results, coverage and gate |
-| POST /v1/assessments/{assessmentId}/cancel | Require expectedVersion matching a cancelable operation |
+| POST /v1/assessments/{assessmentId}/cancel | Require version matching a cancelable operation |
 | GET /v1/evidence/{evidenceId} | Recheck scope and integrity, audit access, return manifest and observations |
+
+Version-guarded mutations use the resource's current integer `version` in request bodies, with a stale value rejected as a conflict. The 0.2.0 contract rejects obsolete field names; upgrade the application, SDK, and database together. Prior migration checksums and historical request receipts are retained.
 
 Registration and submission each require a distinct UUID `Idempotency-Key`. Identical repeats by the same user return the original ID. Changed requests, stale versions and terminal cancellations return 409. Inspect the latest state before retrying. Errors carry a machine code and correlation ID. Missing or corrupt evidence prevents a favorable report. Current evidence ages out after 24 hours for the fixture profile. Permission changes and account disabling take effect on subsequent access. Login throttles count successful attempts too. Wait a minute after five attempts per account.
 

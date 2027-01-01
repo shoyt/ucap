@@ -29,11 +29,11 @@ export async function enqueue(
 export async function cancel(
   client: PoolClient,
   id: string,
-  expectedVersion: number,
+  version: number,
 ): Promise<boolean> {
   const { rows } = await client.query<{ changed: boolean }>("SELECT cancel_job($1,$2) AS changed", [
     id,
-    expectedVersion,
+    version,
   ]);
   return rows[0]?.changed === true;
 }

@@ -84,7 +84,7 @@ export function Governance({ path, token, control, critical, expired }: Props) {
     const data = new FormData(e.currentTarget);
     const fields = {
       action,
-      expectedVersion: record.version,
+      version: record.version,
       ticket: String(data.get("ticket")).trim(),
       justification: String(data.get("reason")).trim(),
       ...(timed ? { days: Number(data.get("days")) } : {}),

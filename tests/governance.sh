@@ -4,10 +4,10 @@ governance_cases() {
   local key result first work critical open submit accept close
   work="assessments/$bad/findings/LOCAL-02/governance"
   critical="assessments/$bad/findings/LOCAL-01/governance"
-  open='{"action":"open","expectedVersion":0,"ticket":"FIX-42","justification":"Synchronize the synthetic dependency pins.","days":14}'
-  submit='{"action":"submit","expectedVersion":1,"ticket":"FIX-42","justification":"Updated pins are ready for independent review."}'
-  accept='{"action":"accept","expectedVersion":0,"ticket":"RISK-81","justification":"Synthetic exposure is limited to the isolated fixture.","days":7}'
-  close='{"action":"close","expectedVersion":2,"ticket":"FIX-42","justification":"Reviewed the synthetic ticket and change record."}'
+  open='{"action":"open","version":0,"ticket":"FIX-42","justification":"Synchronize the synthetic dependency pins.","days":14}'
+  submit='{"action":"submit","version":1,"ticket":"FIX-42","justification":"Updated pins are ready for independent review."}'
+  accept='{"action":"accept","version":0,"ticket":"RISK-81","justification":"Synthetic exposure is limited to the isolated fixture.","days":7}'
+  close='{"action":"close","version":2,"ticket":"FIX-42","justification":"Reviewed the synthetic ticket and change record."}'
 
   request 401 GET "$work"
   request 404 GET "$work" '' "$otherToken"
@@ -26,7 +26,7 @@ governance_cases() {
   request 403 POST "assessments/$good/findings/LOCAL-02/governance" "$accept" "$reviewToken"
   request 404 POST "${work/LOCAL-02/LOCAL-99}" "$open" "$token"
   request 400 POST "$work" "${accept/:7\}/:31\}}" "$reviewToken"
-  request 400 POST "$work" '{"action":"accept","expectedVersion":0,"ticket":"RISK-81","justification":"Missing expiration."}' "$reviewToken"
+  request 400 POST "$work" '{"action":"accept","version":0,"ticket":"RISK-81","justification":"Missing expiration."}' "$reviewToken"
   request 400 POST "$work" "${open/Synchronize the synthetic dependency pins./   }" "$token"
   request 200 POST "$work" "$open" "$token"
   first=$(field id)
@@ -64,13 +64,13 @@ assert r["events"][-2]["ticket"]=="RISK-81" and r["expiresAt"] and r["dueAt"]' "
 r=json.load(sys.stdin)["report"]
 assert r["score"]==0 and r["gate"]=="blocked" and all(f["state"]=="failed" for f in r["findings"])' <<<"$result"
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST "$work" '{"action":"revoke","expectedVersion":6,"ticket":"RISK-81","justification":"Temporary mitigation ended."}' "$reviewToken"
+  request 200 POST "$work" '{"action":"revoke","version":6,"ticket":"RISK-81","justification":"Temporary mitigation ended."}' "$reviewToken"
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST "$work" '{"action":"reopen","expectedVersion":7,"ticket":"FIX-43","justification":"More work is needed on the fixture.","days":2}' "$token"
+  request 200 POST "$work" '{"action":"reopen","version":7,"ticket":"FIX-43","justification":"More work is needed on the fixture.","days":2}' "$token"
   unset key
   request 200 GET "$work" '' "$reviewToken"
   [[ $(field riskStatus) == revoked && $(field remediationStatus) == open ]]
-  accept='{"action":"accept","expectedVersion":8,"ticket":"RISK-82","justification":"Synthetic isolation remains in place.","days":1}'
+  accept='{"action":"accept","version":8,"ticket":"RISK-82","justification":"Synthetic isolation remains in place.","days":1}'
   key=$(cat /proc/sys/kernel/random/uuid)
   request 200 POST "$work" "$accept" "$reviewToken"
   # Age a disposable decision to exercise server-side expiration without waiting a day.

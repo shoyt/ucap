@@ -156,7 +156,7 @@ JS
   reads_done=$(clock_ms)
   echo 'PASS restored deployment rejected the source session and accepted fresh login'
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST admin/key-rotations '{"action":"resume","target":2,"expectedVersion":3,"ticket":"RESTORE-1"}' "$restored"
+  request 200 POST admin/key-rotations '{"action":"resume","target":2,"version":3,"ticket":"RESTORE-1"}' "$restored"
   for _ in {1..30}; do
     sleep 1
     request 200 GET admin/key-rotations '' "$restored"

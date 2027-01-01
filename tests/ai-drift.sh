@@ -14,7 +14,7 @@ ai_drift() {
   request 200 POST admin/service-accounts "$(printf '{"username":"ai-scheduler","grants":[{"roleId":"%s","assetId":"%s"}]}' "$role" "$aiGoodAsset")" "$token"
   bot=$(field id)
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST "admin/service-accounts/$bot/credentials" '{"days":1,"expectedVersion":1}' "$token"
+  request 200 POST "admin/service-accounts/$bot/credentials" '{"days":1,"version":1}' "$token"
   bearer=$(field token)
   unset key
   tick() {
@@ -72,7 +72,7 @@ for row, expected in zip(trace.values(),["verified","stale","verified","failed"]
 (folder/"ai-drift.json").write_text(json.dumps(trace,indent=2)+"\n")
 PY
   key=$(cat /proc/sys/kernel/random/uuid)
-  request 200 POST "admin/service-accounts/$bot/revocations" '{"expectedVersion":2}' "$token"
+  request 200 POST "admin/service-accounts/$bot/revocations" '{"version":2}' "$token"
   unset key
   if tick "$aiGoodAsset" "$pin" --every-hours 24 2>/dev/null; then echo 'FAIL revoked scheduler'; exit 1; fi
   unset -f tick

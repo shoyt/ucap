@@ -67,8 +67,10 @@ request 200 POST "assets/$asset/assessments" '' "$token"
 unset key
 request 200 GET "assessments/$job" '' "$token"
 [[ $(field status) == queued && $(field report) == None ]]
-request 409 POST "assessments/$job/cancel" '{"expectedVersion":9}' "$token"
-request 200 POST "assessments/$job/cancel" '{"expectedVersion":1}' "$token"
+request 400 POST "assessments/$job/cancel" '{"expectedVersion":1}' "$token"
+request 400 POST "assessments/$job/cancel" '{"version":1,"expectedVersion":1}' "$token"
+request 409 POST "assessments/$job/cancel" '{"version":9}' "$token"
+request 200 POST "assessments/$job/cancel" '{"version":1}' "$token"
 request 200 GET "assessments/$job" '' "$token"
 [[ $(field status) == canceled ]]
 echo 'PASS approved snapshots, idempotency, queued operation, version conflict and cancellation'
@@ -196,16 +198,16 @@ request 200 GET reviews '' "$reviewToken"
 python3 -c 'import sys,json; rows=json.load(sys.stdin); assert {r["assessmentId"] for r in rows}==set(sys.argv[1:]) and all(r["assetName"]=="Restricted asset" and not r["requestedByMe"] and not r["approved"] for r in rows)' "$good" "$bad" <<<"$result"
 echo 'PASS scoped review queue, anonymous denial, organization isolation and requester identity'
 approval="assessments/$good/approval"
-decision=$(printf '{"expectedVersion":%s,"ticket":"QA-123"}' "$goodVersion")
+decision=$(printf '{"version":%s,"ticket":"QA-123"}' "$goodVersion")
 request 404 GET "$approval" '' "$reviewToken"
 key=$(cat /proc/sys/kernel/random/uuid)
 request 404 POST "$approval" "$decision" "$otherToken"
 request 403 POST "$approval" "$decision" "$token"
 request 403 POST "assessments/$run/approval" "$decision" "$reviewToken"
-request 409 POST "assessments/$bad/approval" "$(printf '{"expectedVersion":%s,"ticket":"QA-124"}' "$badVersion")" "$reviewToken"
+request 409 POST "assessments/$bad/approval" "$(printf '{"version":%s,"ticket":"QA-124"}' "$badVersion")" "$reviewToken"
 [[ $(field code) == GATE_BLOCKED ]]
-request 409 POST "$approval" '{"expectedVersion":1,"ticket":"QA-123"}' "$reviewToken"
-request 400 POST "$approval" '{"expectedVersion":3,"ticket":" "}' "$reviewToken"
+request 409 POST "$approval" '{"version":1,"ticket":"QA-123"}' "$reviewToken"
+request 400 POST "$approval" '{"version":3,"ticket":" "}' "$reviewToken"
 [[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
 request 200 POST "$approval" "$decision" "$reviewToken"
 record=$result

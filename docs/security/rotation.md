@@ -10,7 +10,7 @@ Use only disposable synthetic evidence in milestone 1b. The key volume covers th
 4. Send the following JSON to `POST /v1/admin/key-rotations` with a fresh UUID in `Idempotency-Key` and an approved ticket reference. Reuse the UUID and identical body only to retry that command. The ticket is recorded without external verification.
 
 ```json
-{"action":"start","target":2,"expectedVersion":0,"ticket":"ROT-123"}
+{"action":"start","target":2,"version":0,"ticket":"ROT-123"}
 ```
 
 A 200 response acknowledges the command. Poll GET for completion. A queued job activates the new key for new writes atomically with its transition to running. The worker rewraps up to eight verified envelopes per iteration. Data keys and object ciphertext stay unchanged. If a data key or plaintext may have leaked, isolate the incident and plan object replacement and data key rotation separately.
@@ -20,11 +20,11 @@ A 200 response acknowledges the command. Poll GET for completion. A queued job a
 Use the latest job version from GET for each change. For example, cancel a running job at version 2 and resume the canceled job at version 3 with different request UUIDs.
 
 ```json
-{"action":"cancel","target":2,"expectedVersion":2,"ticket":"ROT-123"}
+{"action":"cancel","target":2,"version":2,"ticket":"ROT-123"}
 ```
 
 ```json
-{"action":"resume","target":2,"expectedVersion":3,"ticket":"ROT-123"}
+{"action":"resume","target":2,"version":3,"ticket":"ROT-123"}
 ```
 
 Cancellation stops further envelope commits. Activation and completed writes persist. A worker restart continues queued or running work. For a conflict, reread status before acting. For a failed job or unavailable key, check the deployment, original mounted versions, integrity alerts and database health. Restore missing files from the matching protected copies. Never generate replacements for existing versions. Investigate unresolved integrity failures before resuming. An unfinished job blocks another target.

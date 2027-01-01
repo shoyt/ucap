@@ -121,7 +121,7 @@ export function Report({
         `${path}/approval`,
         token,
         "POST",
-        { ticket, expectedVersion: detail.assessment.version },
+        { ticket, version: detail.assessment.version },
         key,
       );
       setApproval(record);
