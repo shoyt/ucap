@@ -14,6 +14,18 @@ IMAGES = {
 }
 
 
+def image_record(service, image):
+    config = image["Config"]
+    # PostgreSQL relies on the Compose user override. Keep absent image metadata explicit.
+    uid = config.get("User")
+    if service != "db":
+        required = {"api": "1000", "evaluator": "65532:65532"}
+        if uid != required[service] or config.get("Volumes"):
+            raise ValueError("Unexpected image user or volumes")
+    return {"id": image["Id"], "layers": image["RootFS"]["Layers"],
+            "user": uid, "architecture": image["Architecture"]}
+
+
 def inspect_report(report, layers):
     metadata = report["Metadata"]
     if not layers or metadata["DiffIDs"] != layers:

@@ -12,7 +12,7 @@ python3 -I -B - "$out" <<'PY'
 import hashlib, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path("scripts").resolve()))
-from image_review import IMAGES, release_summary
+from image_review import IMAGES, image_record, release_summary
 folder = Path(sys.argv[1])
 def run(*cmd):
     return subprocess.check_output(cmd,text=True).strip()
@@ -21,12 +21,7 @@ def digest(path):
 images = {}
 for service, name in IMAGES.items():
     image, = json.loads(run("docker","image","inspect",name))
-    config = image["Config"]
-    uid = config["User"]
-    if service != "db" and (uid != {"api": "1000", "evaluator": "65532:65532"}[service]
-                            or config.get("Volumes")):
-        raise SystemExit("Unexpected image user or volumes")
-    images[name] = {"id":image["Id"],"layers":image["RootFS"]["Layers"],"user":uid,"architecture":image["Architecture"]}
+    images[name] = image_record(service, image)
 ucap = json.loads((folder/"ucap.json").read_text())
 if ucap["evidence"]["manifest"]["imageId"] != images["ucap-evaluator:1a"]["id"]:
     raise SystemExit("Unexpected evaluator image in self-check")

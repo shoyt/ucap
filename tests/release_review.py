@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from image_review import IMAGES, inspect_report, release_summary
+from image_review import IMAGES, image_record, inspect_report, release_summary
 
 
 class Review(unittest.TestCase):
@@ -34,6 +34,13 @@ class Review(unittest.TestCase):
     def summary(self):
         (self.folder / "os-review.ndjson").write_text("\n".join(map(json.dumps, self.rows)))
         return release_summary(self.folder, self.images)
+
+    def test_database_without_image_user(self):
+        image = {"Config": {}, "Id": "example", "RootFS": {"Layers": ["layer"]},
+                 "Architecture": "amd64"}
+        self.assertIsNone(image_record("db", image)["user"])
+        for service in ("api", "evaluator"):
+            self.assertRaises(ValueError, image_record, service, image)
 
     def test_hold_and_counts(self):
         summary = self.summary()
