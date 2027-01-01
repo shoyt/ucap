@@ -4,6 +4,8 @@
 
 **Next action ·** Apply the [permanent engineering mandate](AGENTS.md#28-permanent-engineering-and-production-qualification-mandate), including at least 9/10 in every evidenced dimension, new quality gates, and version-only concurrency. Verify [private candidate prerequisites](docs/operations.md#private-candidate-preflight) and review [1d production blockers](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
+**Supplemental qualification ·** Apply [feature maturity and production integration](AGENTS.md#289-feature-maturity-and-production-integration-qualification) as a ninth scored dimension (9/10 minimum). Prepare read-only pinned Git ingestion, authenticated inbound CI/CD triggers, verified network segmentation, and automated cross-distribution migration/recovery rehearsal in synthetic isolated environments first. Real repositories, credentials, hosted processing, and deployment remain subject to explicit approval.
+
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.

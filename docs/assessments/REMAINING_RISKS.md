@@ -8,7 +8,9 @@ No stable release, production deployment or confidential scope is authorized. No
 | Three-control profile approval | Approval checks passed on c251da0; full regression pending | [Hosted run](https://github.com/shoyt/ucap/actions/runs/53216072013) verified both profile sizes and blocked missing, duplicate, foreign, failed and altered controls; later rate throttle prevented complete run. |
 | Coverage and mutation qualification | Open | Measure 95% line/90% branch and decision edges; 100% critical invariants/mutants; 90% general mutants with inventories. |
 | Manual dispatcher and readiness | Open | Supervised bounded dispatcher, persistent schedule, actual work readiness, crash/recovery and revoked scope. |
-| Networked transport | Open | Qualified TLS boundary, actual host and certificate lifecycle, failure tests; loopback default preserved. |
+| Networked transport | Open | Qualified TLS boundary, default-deny tested segmentation, actual host and certificate lifecycle, failure tests; loopback default preserved. |
+| Repository ingestion / CI trigger | Open | Read-only pinned source adapter, authenticated scoped inbound trigger, bounded parsing/fetch and durable queue pipeline. Synthetic verification first; live source and credentials require approval. |
+| Cross-distribution migration and lost key dependencies | Open | Automated logical transfer rehearsal, preservation of original volumes, interruption and rollback, independent custody and lost/wrong historical-key recovery tests. |
 | Single trusted host and unqualified broad inputs | Open | Independent execution isolation review; approved host and target scope only. |
 | Evidence/key custody, disaster recovery | Open | Separation and external key provider path, off-host drill, scheduled encrypted backup/restore and RPO/RTO measurements. |
 | Advisory freshness and embedded components | Open | Fresh independent runtime/dependency advisory checks and verified package/image identities. |

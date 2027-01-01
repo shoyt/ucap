@@ -1,6 +1,6 @@
 # Requirements and evidence traceability
 
-Use stable A/S/C/R/M/O/D/U identifiers in [the engineering scorecard](ENGINEERING_SCORECARD.md) in addition to the [1a–1d milestone criteria](../../TODO.md). Each criterion requires exact commit/image, source paths, test command, actual result, artifact/digest, and limitations. This register is an initial evidence map, not a completed qualification record.
+Use stable A/S/C/R/M/O/D/U/F identifiers in [the engineering scorecard](ENGINEERING_SCORECARD.md) in addition to the [1a–1d milestone criteria](../../TODO.md). Each criterion requires exact commit/image, source paths, test command, actual result, artifact/digest, and limitations. This register is an initial evidence map, not a completed qualification record.
 
 | Area | Implementation/contract | Baseline evidence and next gate |
 | --- | --- | --- |
@@ -9,5 +9,7 @@ Use stable A/S/C/R/M/O/D/U identifiers in [the engineering scorecard](ENGINEERIN
 | R, O | [worker](../../apps/worker), [operations](../operations.md), [reassessment](../reassessment.md), [restore](../security/restore.md) | [throughput](../assurance/1d/throughput.json), [queue](../assurance/1d/queue.json); autonomous dispatch, sustained load, off-host recovery, observation and soak open. |
 | M, D | [ci](../../.github/workflows/verify.yml), [contract tests](../../tests/contract.test.ts), [SDK](../../sdk/javascript/README.md), [AGENTS.md](../../AGENTS.md) | [previous hosted run](https://github.com/shoyt/ucap/actions/runs/53181793645); measure required coverage/mutations and verify documentation against current candidate. |
 | U | [web](../../apps/web), [access guide](../security/access.md), [system/browser tests](../../tests/system.sh) | [1b verification](../assurance/1b/README.md); full current accessibility and independent usability review pending. |
+
+| F | [Integration mandate](../../AGENTS.md#289-feature-maturity-and-production-integration-qualification), [reassessment](../reassessment.md), [SDK](../../sdk/javascript/README.md) | Pinned read-only repository ingestion, authenticated inbound CI/CD events, actual secure topology, migration rehearsal and representative live integration are open. Synthetic work proceeds first. |
 
 Maintain machine-readable criterion record, original result and evidence rather than replacing evidence from failed or older revisions. A prior passing run is historical unless applicability to the new candidate is demonstrated and required regressions rerun.

@@ -126,6 +126,23 @@ Use the following stable one-point criteria within each dimension, with a docume
 | U09 | SDK/CLI installation, authorized registration, polling, cancellation and evidence inspection reproduced by independent user. |
 | U10 | Independent operator/assessor/reviewer usability review produces no unresolved material usability defects. |
 
+## Feature maturity and enterprise integration (supplemental ninth dimension)
+
+This dimension is a prospective requirement added in response to the feature-maturity critique, not a retrospective adjustment of the original eight scores. Track the approved-scope implementation and production capability separately. Apply the same 9/10 floor and mandatory scope and security gates.
+
+| ID | One-point acceptance criterion |
+| --- | --- |
+| F01 | Authorized read-only repository source adapter ingests immutable pinned revisions, verifies identity and digests, and rejects unapproved scope. |
+| F02 | Bounded fetch, safe parsing, archive/path, submodule/large-file, credential and egress restrictions verified with hostile synthetic inputs and approved deployment. |
+| F03 | Authenticated inbound CI/CD trigger verifies signatures/freshness, tenant/asset scope, deduplicates events, and denies tampered/unauthorized/stale delivery. |
+| F04 | Event-to-durable-queue-to-terminal-result workflow runs autonomously, including retried, duplicated, out-of-order and interrupted delivery. |
+| F05 | Reassessment of changed immutable snapshots and revoked access is verified without altering historical evidence or allowing stale approvals. |
+| F06 | Scoped CI gate publishes deterministic machine-readable findings and outcome through the documented SDK/API; failure and unsupported cases fail closed. |
+| F07 | Supported hosted/private topology, actual segmentation and authenticated transport are validated using an approved representative integration. |
+| F08 | Supported installation/upgrade, including applicable cross-distribution logical migration, interruption, rollback and independent recovery, demonstrated with evidence and historical keys. |
+| F09 | Authorized multi-user platform workflow with representative repository, CI integration, findings, remediation, reviewer and audit lifecycle independently reproduced. |
+| F10 | Product owner and independent reviewer verify supported production feature scope and representative live integration; no synthetic-only evidence is represented as live maturity. |
+
 ## Current disposition
 
 The earlier source/log review provides a baseline for work prioritization. It does not certify the new candidate. The version-contract and approval changes are subject to new hosted full regression. At `c251da0` the control-plane and profile-aware sign-off tests passed, then the enlarged full system suite reached its production request-rate ceiling before rotation completed. A paced regression is required. Record each criterion against the exact final candidate before calculating the floor. Do not turn a successful narrow fixture assessment into a project-level 10/10.
