@@ -10,6 +10,10 @@
 
 **Authentication and operational review ·** Apply [availability and fragility requirements](AGENTS.md#2810-authentication-availability-and-operational-fragility). Address the success-inclusive login budget while preserving bounded guessing and directory/KDF resource controls; validate the actual database and directory behavior. Improve version-conflict guidance without automatic overwrite. Verify local socket trust, single-dependency-loss recovery and dedicated runner feasibility without broadening scope.
 
+**Hosted regression ·** [Run 53216780305](https://github.com/shoyt/ucap/actions/runs/53216780305) passed on `eeff7b8` with all workflow steps successful and assurance-results artifact 18433165670. This establishes full synthetic regression for the version/approval fixes and paced suite, not the subsequent dispatcher or login changes.
+
+**Authentication checkpoint ·** Forward migration 016 separates the five failed/in-flight reservation budget from a 30-total-admission cap. Local and LDAP credit the reserved slot only in the transaction committing successful session issuance. Added actual PostgreSQL concurrent/rollback/old-window tests, successful local and directory login tests, and retained failed-guess denial/expiry tests. Exact hosted qualification pending; targeted global-account denial and shared-peer pressure remain residual risks.
+
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.

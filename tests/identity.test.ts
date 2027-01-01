@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Authenticator } from "@ucap/identity";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { bootstrap, matches, normalizeLogin } from "../packages/identity/src/credentials.js";
+import { creditLogin, reserveLogin } from "../packages/identity/src/login-budget.js";
 
 // These tests check the authentication boundary and database bind values.
 // A real deployment is required to verify SQL grants, expiration and scope.
@@ -123,6 +124,19 @@ describe("authentication boundaries", () => {
     }
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0]?.[1]).toEqual(query.mock.calls[1]?.[1]);
+  });
+
+  it("keeps exact reservation-window identity for a committed success credit", async () => {
+    const key = createHash("sha256").update("admin").digest();
+    const windowStart = "2027-01-01 12:00:00.123456+00";
+    const query = vi.fn<Query>().mockResolvedValue({ rows: [{ windowStart }], rowCount: 1 });
+    const reservation = await reserveLogin({ query } as unknown as Pool, key);
+    expect(reservation).toEqual({ key, windowStart });
+    if (!reservation) throw Error("no reservation");
+    await creditLogin({ query } as unknown as PoolClient, reservation);
+    expect(query.mock.calls[0]?.[1]).toEqual([key]);
+    expect(query.mock.calls[1]?.[1]).toEqual([key, windowStart]);
+    expect(query.mock.calls[1]?.[0]).toContain("starts_at=$2::timestamptz");
   });
 
   it("caps concurrent work and releases capacity on failures", async () => {

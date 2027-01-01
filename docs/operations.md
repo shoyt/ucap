@@ -75,6 +75,8 @@ Run `bash scripts/diagnose.sh` for service availability and loopback readiness, 
 
 ## Upgrade and recover
 
+Stop the old API before applying migration 016 (login admission accounting); do not run mixed identity implementation versions against the new table. The migration conservatively preserves active admission windows; they reset on the existing one-minute schedule. Use the documented candidate backup and migration workflow, not a destructive upgrade.
+
 **Stop before an in-place upgrade from Debian PostgreSQL.** The Alpine 18.7 image uses UID 70 instead of 999 and musl instead of glibc. The database entrypoint rejects a mismatched volume owner. Ownership alone cannot prove compatibility. Never change ownership to bypass this guard or mount a Debian data directory in Alpine.
 
 For disposable fixtures use a new project with separate volumes. For retained data keep the previous revision, images and volumes intact. Require a separately tested logical export and restore into a fresh cluster before any cutover. Check locale and collation behavior, index and uniqueness constraints, roles, schema history, evidence, historical keys and revoked sessions. Drain pending self-assessments first and register the new Dockerfile digest. The automated same-image rehearsal does not qualify a cross-distribution migration. Apply the following steps only within a compatible deployment.

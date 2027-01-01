@@ -10,6 +10,7 @@ import {
 } from "./credentials.js";
 
 import { directoryLogin } from "./directory.js";
+import { creditLogin, reserveLogin } from "./login-budget.js";
 
 export { createVerifier, matches, type Verifier } from "./credentials.js";
 export { IdentityError };
@@ -35,23 +36,6 @@ const unauthorized = () => new IdentityError(401, "UNAUTHORIZED");
 const throttled = () => new IdentityError(429, "RATE_LIMIT");
 const inFlight = { local: 0, ldap: 0 };
 
-// Serialize attempts per login, including unknown names. Reclaim expired buckets
-// in bounded batches, skipping any held by other concurrent sign-ins.
-const reserveAttempt = `
-WITH expired AS (
-  DELETE FROM login_windows WHERE account_key IN (
-    SELECT account_key FROM login_windows
-    WHERE starts_at < now() - interval '1 minute' AND account_key <> $1
-    ORDER BY starts_at LIMIT 32 FOR UPDATE SKIP LOCKED
-  )
-)
-INSERT INTO login_windows AS w (account_key) VALUES ($1)
-ON CONFLICT (account_key) DO UPDATE SET
-  attempts = CASE WHEN w.starts_at <= now() - interval '1 minute' THEN 1 ELSE w.attempts+1 END,
-  starts_at = CASE WHEN w.starts_at <= now() - interval '1 minute' THEN now() ELSE w.starts_at END
-WHERE w.attempts < 5 OR w.starts_at <= now() - interval '1 minute'
-RETURNING attempts`;
-
 export class Authenticator {
   constructor(
     private readonly pool: Pool,
@@ -75,12 +59,20 @@ export class Authenticator {
     inFlight[provider]++;
     try {
       const bucket = provider === "local" ? name : `ldap:${name}`;
-      if (!(await this.pool.query(reserveAttempt, [digest(bucket)])).rowCount) throw throttled();
+      const reservation = await reserveLogin(this.pool, digest(bucket));
+      if (!reservation) throw throttled();
       if (provider === "ldap" && url) {
         const token = randomBytes(32).toString("base64url");
         return {
           token,
-          expiresAt: await directoryLogin(this.pool, url, name, password, digest(token)),
+          expiresAt: await directoryLogin(
+            this.pool,
+            url,
+            name,
+            password,
+            digest(token),
+            reservation,
+          ),
         };
       }
       const {
@@ -122,6 +114,7 @@ export class Authenticator {
           "INSERT INTO identity_events(organization_id,user_id,event) VALUES ($1,$2,'login.success')",
           [account.organization_id, account.id],
         );
+        await creditLogin(client, reservation);
         return session.expires_at.toISOString();
       });
       return { token, expiresAt };

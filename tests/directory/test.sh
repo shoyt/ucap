@@ -48,8 +48,10 @@ registration='{"name":"LDAP fixture","fixture":"good","authorizeReadOnly":true}'
 request 200 POST assets "$registration" "$admin"
 asset=$(field id)
 unset key
-login 200 ldap "$ldap_secret"
+for i in 1 2 3 4 5 6; do login 200 ldap "$ldap_secret"; done
 token=$(field token)
+ldap_bucket=$(printf ldap:fixture-admin | sha256sum | cut -d' ' -f1)
+[[ $(sql "SELECT attempts||':'||total_attempts FROM login_windows WHERE account_key=decode('$ldap_bucket','hex')") == 1:7 ]]
 request 200 GET session '' "$token"
 [[ $(field userId) == "$reader" ]]
 request 200 GET "assets/$asset" '' "$token"
@@ -65,6 +67,7 @@ login 401 ldap "$ldap_secret"
 sql "UPDATE users SET directory_subject='$subject',disabled=true WHERE id='$reader'"
 login 401 ldap "$ldap_secret"
 sql "UPDATE users SET disabled=false WHERE id='$reader'"
+login 401 ldap "$local_secret"
 login 429 ldap "$ldap_secret"
 login 200 local "$local_secret"
 echo 'PASS mapping change invalidates session, nonmember, replaced subject and disabled user denied, throttles separate'

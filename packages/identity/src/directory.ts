@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { transaction } from "@ucap/core";
 import { Client, InvalidCredentialsError, NoSuchObjectError } from "ldapts";
 import type { Pool } from "pg";
 import { IdentityError } from "./credentials.js";
+import { creditLogin, type LoginReservation } from "./login-budget.js";
 
 type Mapping = {
   id: string;
@@ -65,6 +67,7 @@ export async function directoryLogin(
   name: string,
   password: string,
   tokenDigest: Buffer,
+  reservation: LoginReservation,
 ) {
   const {
     rows: [actor],
@@ -84,22 +87,27 @@ export async function directoryLogin(
     if (verified) {
       // Recheck the mapping after the network calls. Only the mapped role can
       // contribute grants. Keep session issuance and the success event atomic.
-      const {
-        rows: [session],
-      } = await pool.query<{ expires_at: Date }>(
-        `WITH issued AS (
-           INSERT INTO sessions(organization_id,user_id,token_digest,directory_version)
-           SELECT organization_id,id,$3,directory_version FROM users u
-           WHERE id=$1 AND provider='ldap' AND directory_version=$2 AND NOT disabled
-             AND EXISTS (SELECT FROM role_grants g WHERE g.user_id=u.id AND g.role_id=u.directory_role)
-           RETURNING expires_at,organization_id,user_id
-         ), logged AS (
-           INSERT INTO identity_events(organization_id,user_id,event,provider)
-           SELECT organization_id,user_id,'login.success','ldap' FROM issued
-         ) SELECT expires_at FROM issued`,
-        [actor.id, actor.directory_version, tokenDigest],
-      );
-      if (session) return session.expires_at.toISOString();
+      const expiresAt = await transaction(pool, async (client) => {
+        const {
+          rows: [session],
+        } = await client.query<{ expires_at: Date }>(
+          `WITH issued AS (
+             INSERT INTO sessions(organization_id,user_id,token_digest,directory_version)
+             SELECT organization_id,id,$3,directory_version FROM users u
+             WHERE id=$1 AND provider='ldap' AND directory_version=$2 AND NOT disabled
+               AND EXISTS (SELECT FROM role_grants g WHERE g.user_id=u.id AND g.role_id=u.directory_role)
+             RETURNING expires_at,organization_id,user_id
+           ), logged AS (
+             INSERT INTO identity_events(organization_id,user_id,event,provider)
+             SELECT organization_id,user_id,'login.success','ldap' FROM issued
+           ) SELECT expires_at FROM issued`,
+          [actor.id, actor.directory_version, tokenDigest],
+        );
+        if (!session) return;
+        await creditLogin(client, reservation);
+        return session.expires_at.toISOString();
+      });
+      if (expiresAt) return expiresAt;
     }
   }
   await pool.query(

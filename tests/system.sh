@@ -47,6 +47,7 @@ done
 [[ $(sql "SELECT count(*) FROM sessions") == 0 ]]
 [[ $(sql "SELECT count(*) FROM login_windows") == 0 ]]
 echo 'PASS unsupported providers rejected before local login'
+dc exec -T api node --input-type=module < tests/login-budget.mjs | tee "$UCAP_RESULTS/login-budget.txt"
 request 401 POST session '{"username":"fixture-admin","password":"bad-credentials"}'
 request 200 POST session "$(printf '{"provider":"local",%s' "${credentials#\{}")"
 token=$(field token)
@@ -385,7 +386,23 @@ request 200 DELETE session '' "$token"
 request 401 GET session '' "$token"
 for i in 1 2 3 4 5; do request 401 POST session '{"username":"unknown","password":"invalid-credentials"}'; done
 request 429 POST session '{"username":"unknown","password":"invalid-credentials"}'
+# A fresh minute makes both the source and account windows deterministic.
+sleep 61
+login_bucket=$(printf fixture-admin | sha256sum | cut -d' ' -f1)
+request 401 POST session '{"username":"fixture-admin","password":"bad-credentials"}'
+for i in 1 2 3 4 5 6; do request 200 POST session "$credentials"; done
+active=$(field token)
+[[ $(sql "SELECT attempts||':'||total_attempts FROM login_windows WHERE account_key=decode('$login_bucket','hex')") == 1:7 ]]
+for i in 1 2 3 4; do request 401 POST session '{"username":"fixture-admin","password":"bad-credentials"}'; done
+request 429 POST session "$credentials"
+request 200 GET session '' "$active"
+# Exercise the independent all-admission ceiling without 30 real password hashes.
+sql "UPDATE login_windows SET attempts=0,total_attempts=30 WHERE account_key=decode('$login_bucket','hex')"
+request 429 POST session "$credentials"
+sql "UPDATE login_windows SET starts_at=now()-interval '2 minutes' WHERE account_key=decode('$login_bucket','hex')"
 request 200 POST session "$credentials"
+[[ $(sql "SELECT attempts||':'||total_attempts FROM login_windows WHERE account_key=decode('$login_bucket','hex')") == 0:1 ]]
+echo 'PASS successful logins credit only their reservation, invalid attempts and all-admission cap remain bounded'
 expired=$(field token)
 sql "UPDATE sessions SET created_at=now()-interval '16 minutes',expires_at=now()-interval '1 minute'"
 request 401 GET session '' "$expired"
