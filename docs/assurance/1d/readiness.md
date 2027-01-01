@@ -46,4 +46,10 @@ The Actions summary displays the signed `release-review.md` table. Production st
 
 The scanner now includes the package inventory. The signed review records the installed package version and checks both prior CVEs across all severities. Missing target packages, unexpected OS families and mismatched layers fail verification. No advisory is suppressed. Compare the current run with the historical baseline using its own database timestamp. A clean OS result cannot rule out separately bundled libraries.
 
+### Database portability check
+
+Two isolated, network-disabled PostgreSQL 18.7 containers with disposable storage used the previous Debian and replacement Alpine pins. Both ran all 13 migrations. A custom-format logical dump and single-transaction restore preserved schema history digests, table grants and the IDs and names of four synthetic organizations. Reapplying the migrations succeeded. This check excluded application evidence and real user data.
+
+Both clusters reported en_US.utf8. Default ordering differed for alpha, Álpha, Zeta and βeta. Repeating the check with `ORDER BY name COLLATE "C", id` produced identical results. The access API uses explicit byte ordering for its name and permission lists. The hosted access test checks the mixed-case and multilingual role names.
+
 Before any production decision, review affected package paths and available image updates, repeat the inventory, and record independent risk decisions. The owner must identify the authorized production-equivalent host and data scope, designate a release signer and independent recovery custodian, and define service and recovery targets. Next, repeat isolation and recovery on that approved infrastructure. No external publication or certification is recommended.

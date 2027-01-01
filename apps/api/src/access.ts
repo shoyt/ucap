@@ -7,23 +7,24 @@ import { Problem } from "./resources.js";
 type Database = ReturnType<typeof createPool>;
 type Change = { id: string; version: number; replayed: boolean; expiresAt?: string };
 
+// Use byte ordering consistently on glibc and musl deployments.
 // One snapshot for the bounded single-host console. Never include secret columns.
 const snapshot = `
 SELECT jsonb_build_object(
   'actorId',$2::uuid,
-  'permissions',(SELECT jsonb_agg(code ORDER BY code) FROM permissions WHERE delegable),
+  'permissions',(SELECT jsonb_agg(code ORDER BY code COLLATE "C") FROM permissions WHERE delegable),
   'roles',(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id',r.id,'name',r.name,'version',r.access_version,
-      'permissions',ARRAY(SELECT permission FROM role_permissions WHERE role_id=r.id ORDER BY permission),
+      'permissions',ARRAY(SELECT permission FROM role_permissions WHERE role_id=r.id ORDER BY permission COLLATE "C"),
       'locked',EXISTS(SELECT FROM role_permissions WHERE role_id=r.id AND permission='access.manage')
            OR EXISTS(SELECT FROM role_grants WHERE role_id=r.id AND user_id=$2))
-      ORDER BY r.name,r.id),'[]') FROM roles r WHERE r.organization_id=$1),
+      ORDER BY r.name COLLATE "C",r.id),'[]') FROM roles r WHERE r.organization_id=$1),
   'teams',ARRAY(SELECT jsonb_build_object(
     'id',t.id,'name',t.name,'version',t.access_version,
     'memberIds',ARRAY(SELECT user_id FROM team_members WHERE organization_id=$1 AND team_id=t.id ORDER BY user_id),
     'grants',ARRAY(SELECT jsonb_build_object('roleId',role_id,'assetId',asset_id)
       FROM team_grants WHERE organization_id=$1 AND team_id=t.id ORDER BY role_id,asset_id))
-    FROM teams t WHERE t.organization_id=$1 ORDER BY t.name,t.id),
+    FROM teams t WHERE t.organization_id=$1 ORDER BY t.name COLLATE "C",t.id),
   'accounts',(SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id',u.id,'username',u.username,'provider',u.provider,'disabled',u.disabled,'version',u.access_version,
       'mappedRoleId',u.directory_role,
@@ -32,8 +33,8 @@ SELECT jsonb_build_object(
       'grants',ARRAY(SELECT jsonb_build_object('roleId',g.role_id,'assetId',g.asset_id)
         FROM role_grants g WHERE g.user_id=u.id ORDER BY g.role_id,g.asset_id),
       'expiresAt',(SELECT expires_at FROM sessions WHERE user_id=u.id AND service AND revoked_at IS NULL AND expires_at>now()))
-      ORDER BY u.username,u.id),'[]') FROM users u WHERE u.organization_id=$1),
-  'assets',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name,id),'[]')
+      ORDER BY u.username COLLATE "C",u.id),'[]') FROM users u WHERE u.organization_id=$1),
+  'assets',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name COLLATE "C",id),'[]')
     FROM assets WHERE organization_id=$1),
   'changes',(SELECT coalesce(jsonb_agg(jsonb_build_object('action',action,'actorId',actor,'targetId',target,
     'occurredAt',occurred_at,'version',result_version,'correlationId',correlation_id) ORDER BY occurred_at DESC),'[]')

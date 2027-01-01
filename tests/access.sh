@@ -25,6 +25,19 @@ request 401 GET assets
 request 401 GET admin/access
 request 200 GET admin/access '' "$admin"
 actor=$(field actorId)
+# Exercise the same mixed-case and non-ASCII ordering across database base images.
+sql "INSERT INTO roles(organization_id,name)
+  SELECT organization_id,label FROM users CROSS JOIN
+    (VALUES ('Álpha'),('Zeta'),('alpha'),('βeta')) names(label) WHERE users.id='$actor'"
+request 200 GET admin/access '' "$admin"
+python3 -c '
+import json,sys
+roles = [r["name"] for r in json.load(sys.stdin)["roles"]]
+assert roles == sorted(roles) and {"Álpha","Zeta","alpha","βeta"} <= set(roles)
+' <<<"$result"
+sql "DELETE FROM roles WHERE organization_id=(SELECT organization_id FROM users WHERE id='$actor')
+  AND name IN ('Álpha','Zeta','alpha','βeta')"
+echo "PASS byte ordering across mixed-case and non-ASCII role names"
 root=$(sql "SELECT id FROM roles WHERE name='Administrator'")
 key=$(uuid)
 request 403 PUT "admin/users/$actor" '{"disabled":true,"grants":[],"expectedVersion":1}' "$admin"
