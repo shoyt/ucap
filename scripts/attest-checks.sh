@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
+bash scripts/check-images.sh
 out=$(realpath "${UCAP_RESULTS:?}")
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -28,6 +29,13 @@ revision = run("git","rev-parse","HEAD")
 if json.loads((folder/"verification.json").read_text())["revision"] != revision:
     raise SystemExit("Unexpected verification revision")
 files = ["verification.json","sbom.json","queue.json","secret-scan.json","vitest.json"]
+files.extend(["os-api.json","os-db.json","os-evaluator.json","os-review.ndjson","scanner.txt"])
+reviews = [json.loads(line) for line in (folder/"os-review.ndjson").read_text().splitlines()]
+if [row["service"] for row in reviews] != ["api","db","evaluator"]:
+    raise SystemExit("Incomplete image inventory")
+if (reviews[0]["dockerId"] != images["ucap-local:1a"]["id"] or
+        reviews[2]["dockerId"] != images["ucap-evaluator:1a"]["id"]):
+    raise SystemExit("Image changed during review")
 manifest = dict(scope="Synthetic CI rehearsal only",revision=revision, images=images,
                 tree=run("git","rev-parse","HEAD^{tree}"),lockfile=digest(Path("package-lock.json")),
                 materials={name:digest(folder/name) for name in files})

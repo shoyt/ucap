@@ -1,12 +1,14 @@
 # Synthetic release checks
 
+[Current internal readiness review and OS findings](readiness.md) · Synthetic scope only. Production remains on hold.
+
 The [workflow](../../../.github/workflows/verify.yml) runs on disposable Ubuntu hosts. Only the pinned static fixtures and isolated test server are approved. Never point the deployment tests at a production instance. No release, external service or production key is used.
 
 ## How to read the evidence
 
 - [Timer and queue measurements](../../reassessment.md) describe the service-account permissions and workload. The PostgreSQL benchmark runs before rootless setup, in a separate container. Its enforced CPU and memory limits are checked directly in the container.
 - `secret-scan.json` covers a tracked HEAD archive with checksum-pinned Gitleaks 8.30.1. It excludes repository history, local files and workflow output. The single reviewed match is the access.txt SHA-256 on line 23 of the archived 1c index. The rule ID, file path, line and full index digest must match. A changed index requires new review.
-- `sbom.json` is the CycloneDX lockfile inventory, including development packages. It excludes OS packages and global utilities in the runtime images. npm audit evaluates known npm advisories at execution time. Biome and TypeScript check source. Image checks cover the declared user, volume metadata and identity of the evaluator used for the UCAP self-assessment. An OS-layer vulnerability scan and independent review remain open.
+- `sbom.json` is the CycloneDX lockfile inventory, including development packages. It excludes OS packages and global utilities in the runtime images. npm audit evaluates known npm advisories at execution time. Biome and TypeScript check source. Image checks cover the declared user, volume metadata and identity of the evaluator used for the UCAP self-assessment. The [image review](readiness.md#image-findings-and-release-policy) adds a separate OS advisory inventory. Independent review remains open.
 - `verification.json` binds test output to a revision and tools. `provenance.json` covers that index, the SBOM, queue report, secret scan, test results, Git tree and image identifiers. Verify from the downloaded results directory with `openssl pkeyutl -verify -rawin -pubin -inkey rehearsal.pub -sigfile provenance.sig -in provenance.json`. Recompute each referenced SHA-256 before relying on the files. A deliberately changed copy must fail verification.
 - Only the disposable public key accompanies this signature. The job discards its private key. This tests the mechanics of signing and corruption detection. Anyone replacing both the public key and files can create a new matching set. Production releases require an independently trusted signer, restricted key access and a separately distributed trust anchor.
 
@@ -22,9 +24,9 @@ The [UCAP assessment](ucap.json) recorded the numeric final-stage declaration an
 
 ## Independent download check
 
-Compare the downloaded archive digest with the GitHub Actions digest from the intended run. Extract to an empty directory. From a clean trusted checkout of exactly that commit run `python3 -I -B scripts/verify-provenance.py /path/to/extracted-directory`. The verification includes the Git tree, lockfile, signature and nested result digests. Starting with the metrics check, metrics.json is required. Never treat the bundled rehearsal key as an independent trust anchor.
+Compare the downloaded archive digest with the GitHub Actions digest from the intended run. Extract to an empty directory. From a clean trusted checkout of exactly that commit run `python3 -I -B scripts/verify-provenance.py /path/to/extracted-directory`. The verification includes the Git tree, lockfile, signature and nested result digests. Starting with the metrics check, metrics.json is required. From the image review checkpoint, the verifier also requires os-api.json, os-db.json, os-evaluator.json, os-review.ndjson and scanner.txt. Use the verifier from the exact source revision for historical artifacts. Never treat the bundled rehearsal key as an independent trust anchor.
 
-## Internal readiness decision · hold production
+## Earlier readiness decision at 73c0deb · hold production
 
 [73c0deb](https://github.com/shoyt/ucap/actions/runs/53057730729) passed the synthetic release rehearsal. The downloaded [archive](https://github.com/shoyt/ucap/actions/runs/53057730729/artifacts/18368980440) matched SHA-256 `f2c7246c7cbac9abf725825cad36661e3d33fcfffa6a8fbf07e6cbd5d6bd8861`. The disposable signature, Git tree, lockfile, five materials and 38 indexed output digests were independently rechecked after download. The inventory had 319 components. Gitleaks reported one reviewed digest match and zero unreviewed findings. The next workflow adds [operational counters](../../operations.md) to the index.
 

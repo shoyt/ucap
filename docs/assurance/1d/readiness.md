@@ -1,0 +1,41 @@
+# Milestone 1d internal readiness review
+
+**Overall SME implementation assessment 7.5/10 for the synthetic deployment. Specification quality 8/10.** This is an equal-weight engineering judgment across eight dimensions. It is separate from the automated scores for pinned declarations. The specification defines the approval boundary, observable failures and gate criteria. Production traffic, availability and recovery objectives still need an owner decision.
+
+**Decision · keep production on hold.** A locally reproducible synthetic installation is supported on the tested host. Production qualification remains open. No release, external deployment, confidential work product, external model or untrusted code is authorized by these results.
+
+| Dimension | Score | Basis and remaining limitation |
+| --- | ---: | --- |
+| Architecture | 8 | API, worker, durable PostgreSQL queue, protected evidence and offline evaluators. The trusted operator remains a single-host dependency. |
+| Security | 7 | Denial tests, rootless limits and key recovery passed. OS advisories and independent review remain open. |
+| Correctness | 8 | Eight independent report comparisons including contradictory and incomplete inputs. Scope is limited to two profiles. |
+| Reliability | 8 | Restart, lease fencing, concurrent rotation and two independent recovery deployments passed. Multi-host failover is unassessed. |
+| Maintainability | 8 | Locked toolchain, SDK contract, migration checksums and mutation tests. Repeated image pins need coordinated updates. |
+| Operations | 7 | Load samples and aggregate diagnostics exist. No off-host recovery, retention automation or long-duration capacity validation. |
+| Documentation | 8 | Reproduction, restoration, administration and upgrade steps are recorded. An independent operator has yet to repeat the upgrade. |
+| Usability | 6 | Browser workflows, recovery paths and narrow layouts passed. External assistive-technology review remains open. |
+
+## Reproduce the tested scope
+
+Use the [installation and demonstration](../../../README.md), [architecture](../../architecture.md), [operator guide](../../operations.md) and [local evidence record](README.md#local-installation-recovery-and-paired-assessments--2026-12-31). The API, console and supervisor live in apps. Shared contracts, evidence handling and authorization live in contracts and packages. The evaluator runs in a disposable container. PostgreSQL holds leases and references, keeping encrypted object files and wrapping keys on separate volumes. The [workflow](../../../.github/workflows/verify.yml) exercises this separation from a fresh checkout.
+
+| Criterion | Observed outcome | Limit |
+| --- | --- | --- |
+| 1d-01 | [Hosted regression](https://github.com/shoyt/ucap/actions/runs/53064021883), [local replay](local-checks.txt), eight outcomes, scoped scheduling, MCP, drift, directory and Chrome checks passed. | No live directory, model or persistent scheduler. |
+| 1d-02 | [Queue pressure](queue.json) and [paired workload](throughput.json) verified bounded admission, lease recovery, distinct evidence and service limits. | Three-minute paced workload. Long-term sizing and disaster recovery targets unassessed. |
+| 1d-03 | [Encrypted recovery](../../security/restore.md) passed on fresh volumes in two projects, including historical reads and revocation of copied sessions. | Same host and operator. No independent key custody or off-host backup. |
+| 1d-04 | Locked dependency audit, secret check, contract, proof mutations, static checks, system, browser, [OS inventory](os-review.ndjson), CycloneDX and signing rehearsal. | Inventory findings need disposition. The rehearsal signer is ephemeral. |
+| 1d-05 | Runtime limits, isolation and unsafe input rejection verified for authorized pinned fixtures. | **Production blocked.** No authorized production boundary or validated arbitrary execution. |
+| 1d-06 | [Self-assessment](ucap.json) independently checks declared final user and seven direct root dependency pins. Repeat via tests/isolation_docker.py and scripts/verify_results.py after installation and system checks. | Self-review and static observations cannot certify runtime security. |
+| 1d-07 | [Telemetry, upgrade and lifecycle procedures](../../operations.md), [key management](../../security/rotation.md) and this decision record. | No external release approval. Independent validation remains required for broader claims. |
+
+## Image findings and release policy
+
+After building the rootless stack, run `mkdir -p .local/1d` and `UCAP_RESULTS=.local/1d bash scripts/check-images.sh`. Trivy 0.77.0 uses a downloaded advisory database, then analyzes locally saved images offline. The script compares ordered layer digests to Docker and challenges that comparison with a changed list. The shared API and worker image is scanned once. Findings count package and advisory pairs, including repeated dependencies. They do not establish exploitability. Full reports, database timestamps and the review summary are bound into the rehearsal signature. Missing results or mismatched layers fail verification. A successful evidence collection job does not mean a release is safe.
+
+Local database snapshot dated 2026-12-31 at 07:08 UTC. The application and evaluator each reported 222 matches, including 11 high and one critical. PostgreSQL reported 471 matches including 86 high and one critical. No fixed version was listed by this scan. Counts change with the advisory database. The [local review](os-review.ndjson) retains all severity counts and image identities.
+
+- [Debian CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853) explains that the relevant MiniZip code was excluded from the Bookworm zlib binary build. Keep the scanner finding and check separately bundled software before making a broader determination.
+- [Debian CVE-2026-6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) lists the installed Trixie libxml2 package as vulnerable. Debian and the scanner assign different severity. No UCAP-specific reachability determination was made. Retain this as an unresolved production finding.
+
+Before any production decision, review affected package paths and available image updates, repeat the inventory, and record independent risk decisions. The owner must identify the authorized production-equivalent host and data scope, designate a release signer and independent recovery custodian, and define service and recovery targets. Next, repeat isolation and recovery on that approved infrastructure. No external publication or certification is recommended.

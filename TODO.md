@@ -2,7 +2,7 @@
 
 **Milestone 1d · Production assurance and release readiness — synthetic scope only**
 
-**Next action ·** Review [1d evidence and open release checks](docs/assurance/1d/README.md) before any production decision. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
+**Next action ·** Review [1d production blockers and OS findings](docs/assurance/1d/readiness.md). Retain synthetic-only deployment until host scope and release custody are approved. Do not add assessment procedures or execute targets outside [ADR-001](docs/decisions/001-isolation.md) without explicit authorization.
 
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
@@ -124,10 +124,10 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 1d-01 | Rerun all gates, interfaces, migrations and a fresh installation through assessment. Verify schedules, scoped triggers and repeatable drift detection. | [Scoped schedule and expiry checks](docs/reassessment.md) added. [Local installation and regression passed](docs/assurance/1d/local-checks.txt). |
 | 1d-02 | Measure throughput, latency, resource use, queue pressure, expired leases and recovery under load and failure. Record host, limits, first bottleneck and defects. | [Bounded queue profile passed](docs/assurance/1d/queue.json). [120 paired-workload assessments](docs/assurance/1d/throughput.json) passed. Peak capacity remains unmeasured. |
 | 1d-03 | Restore PostgreSQL, encrypted objects, manifests and historical key access in a separate deployment. Verify history and integrity. | [Synthetic restore](docs/security/restore.md) [passed locally](docs/assurance/1d/local-checks.txt) on bf4dae1. No off-host restore. |
-| 1d-04 | Execute security, dependency, secrets, static, container, mutation, system and browser checks. Retain SBOM, provenance, signing results and exceptions. | [Release checks](docs/assurance/1d/README.md) in progress. [Hosted inventory and signing rehearsal passed](https://github.com/shoyt/ucap/actions/runs/53057730729). OS package review remains open. |
+| 1d-04 | Execute security, dependency, secrets, static, container, mutation, system and browser checks. Retain SBOM, provenance, signing results and exceptions. | [Release checks](docs/assurance/1d/README.md) in progress. [Hosted inventory and signing rehearsal passed](https://github.com/shoyt/ucap/actions/runs/53057730729). [OS inventory and findings](docs/assurance/1d/readiness.md) added. Remediation and independent signer trust remain open. |
 | 1d-05 | Verify production isolation, authorized scope and supported controls. Confirm unsupported arbitrary execution remains disabled. | Blocked for production. No production host or scope authorized. Synthetic runner isolation passed. |
 | 1d-06 | Reproduce UCAP self-assessment with an independent harness. Retain manifest, findings, evidence, gaps and human review needs. | [Verified bounded self-check](docs/assurance/1d/ucap.json) and [limitations](docs/assurance/1d/README.md). |
-| 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | [Operations guide](docs/operations.md) and aggregate counters added. External release remains on hold. |
+| 1d-07 | Verify operational telemetry, lifecycle and upgrade guides. Issue an internal readiness report with limits and recommended scope. Reserve external release, deployment and audit claims for owner approval. | [Operations guide](docs/operations.md) and aggregate counters added. [Readiness report](docs/assurance/1d/readiness.md) holds production. |
 
 ## Close each milestone
 
@@ -160,3 +160,4 @@ Update each row after execution. Replace `Not run` with the actual result and li
 | 2026-12-31 | Owner approved synthetic AI configuration checks and the isolated local MCP behavioral target. [1c passed](docs/assurance/1c/gate.md) after the IPC readiness correction. | Keep the same approved targets in 1d. No production deployment. |
 
 | 2026-12-31 | Verified a separate localhost installation, two encrypted recoveries and paired assessment measurements on bf4dae1. | [Measurements and boundaries](docs/assurance/1d/README.md). Keep production on hold. |
+| 2026-12-31 | [Paired workload checkpoint CI passed](https://github.com/shoyt/ucap/actions/runs/53064021883). Added image-layer comparisons and OS reports to signed rehearsal materials. | Retain all findings and require independent review before release. |

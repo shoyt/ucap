@@ -38,7 +38,9 @@ def check(folder):
     require(provenance["revision"] == git("HEAD") and provenance["tree"] == git("HEAD^{tree}")
             and provenance["lockfile"] == digest(root / "package-lock.json"), "Checkout mismatch")
     require(set(provenance["materials"]) == {"verification.json", "sbom.json", "queue.json",
-                                            "secret-scan.json", "vitest.json"}, "Missing material")
+                                            "secret-scan.json", "vitest.json", "scanner.txt",
+                                            "os-api.json", "os-evaluator.json", "os-db.json",
+                                            "os-review.ndjson"}, "Missing material")
     verify(provenance["materials"])
     results = load("verification.json")
     require(results["revision"] == provenance["revision"], "Test revision mismatch")
