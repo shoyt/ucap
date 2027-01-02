@@ -9,6 +9,7 @@ import {
   snapshot,
   transaction,
   validateResult,
+  validSourceBinding,
 } from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
 import type { Authenticator, Principal } from "@ucap/identity";
@@ -31,6 +32,8 @@ type Operation = {
   errorCode: string | null;
   evidenceId: string | null;
   stale: boolean;
+  fixture: string;
+  snapshotDigest: string;
 };
 const missing = () => new Problem(404, "NOT_FOUND");
 export class Resources {
@@ -242,13 +245,23 @@ export class Resources {
       rows: [job],
     } = await this.pool.query<Operation>(
       `SELECT a.requested_by AS "requestedBy",a.id AS "assessmentId",a.asset_id AS "assetId",j.status,j.version,j.error_code AS "errorCode",r.evidence_id AS "evidenceId",
- r.collected_at<now()-interval '1 day' AS stale FROM assessments a
+ r.collected_at<now()-interval '1 day' AS stale,s.fixture,a.snapshot_digest AS "snapshotDigest" FROM assessments a
+ JOIN assets s ON (s.organization_id,s.id,s.snapshot_digest)=(a.organization_id,a.asset_id,a.snapshot_digest)
  JOIN jobs j ON j.id=a.id LEFT JOIN reports r ON r.assessment_id=a.id
  WHERE a.organization_id=$1 AND ${byEvidence ? "r.evidence_id" : "a.id"}=$2`,
       [organizationId, byEvidence ? params.evidenceId : params.assessmentId],
     );
     if (!job) throw missing();
-    const { requestedBy, assessmentId, assetId, evidenceId, stale, ...state } = job;
+    const {
+      requestedBy,
+      assessmentId,
+      assetId,
+      evidenceId,
+      stale,
+      fixture,
+      snapshotDigest,
+      ...state
+    } = job;
     if (operation === "cancel") {
       await this.identity.require(actor, "assessment.cancel", assetId);
       const changed = await transaction(this.pool, (c) =>
@@ -298,7 +311,10 @@ export class Resources {
       if (
         manifest.assessmentId !== assessmentId ||
         manifest.assetId !== assetId ||
-        manifest.profile !== selected
+        manifest.profile !== selected ||
+        manifest.fixture !== fixture ||
+        manifest.snapshotDigest !== snapshotDigest ||
+        !validSourceBinding(manifest.fixture, manifest.snapshotDigest, manifest.source)
       )
         throw Error("WRONG_CONTEXT");
       if (byEvidence) return { evidenceId, manifest, result };

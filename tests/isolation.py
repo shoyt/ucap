@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import launcher
+import git_source
 
 
 class Staging(unittest.TestCase):
@@ -18,8 +19,16 @@ class Staging(unittest.TestCase):
         for name, expected in launcher.decode(launcher.CATALOG.read_bytes()).items():
             with self.subTest(fixture=name), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / 'fixture'
-                launcher.prepare({'fixture':name,'snapshotDigest':expected}, path)
-                self.assertEqual(launcher.digest(launcher.fixture(name)), expected)
+                root = launcher.ROOT
+                if name == 'git-good':
+                    root = Path(tmp) / 'repository'
+                    root.mkdir()
+                    (root / 'contracts').mkdir()
+                    for filename in ('fixtures.json', 'repository-sources.json'):
+                        (root / 'contracts' / filename).write_bytes((launcher.ROOT / 'contracts' / filename).read_bytes())
+                    git_source.provision(root, git_source.descriptor(root), launcher.fixture('good'))
+                launcher.prepare({'fixture':name,'snapshotDigest':expected}, path, root)
+                self.assertEqual(launcher.source_digest(name, launcher.fixture(name, root), root), expected)
                 path.chmod(0o700)
 
     def test_scope(self):

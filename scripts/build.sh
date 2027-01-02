@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(docker context show) == rootless ]]
+python3 -I -B scripts/provision-synthetic-git.py
 for ((i=0;i<20;i++)); do
   docker info >/dev/null 2>&1 && break
   sleep 1

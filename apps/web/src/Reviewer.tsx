@@ -34,6 +34,7 @@ type Assessment = {
       assessmentId: string;
       profile: string;
       snapshotDigest: string;
+      source?: { repositoryId: string; commit: string; tree: string; contentDigest: string };
       evaluator: string;
       limitations: string;
     };
@@ -221,6 +222,14 @@ export function Report({
         <small>Retention · {report.manifest.retention}</small>
         <small>Evidence ID · {report.evidenceId}</small>
         <small>Snapshot SHA-256 · {report.manifest.snapshotDigest}</small>
+        {report.manifest.source && (
+          <>
+            <small>Repository · {report.manifest.source.repositoryId}</small>
+            <small>Git commit · {report.manifest.source.commit}</small>
+            <small>Git tree · {report.manifest.source.tree}</small>
+            <small>Source content SHA-256 · {report.manifest.source.contentDigest}</small>
+          </>
+        )}
       </details>
       <h3>Independent sign-off</h3>
       {!pass && <Alert severity="warning">The current gate blocks approval.</Alert>}

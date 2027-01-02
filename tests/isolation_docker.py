@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import launcher
+import git_source
 
 expected = {
     'ai-good': 'verified',
@@ -15,6 +16,7 @@ expected = {
     'incomplete': 'insufficient',
     'unsupported': 'unsupported',
     'ucap': 'verified',
+    'git-good': 'verified',
 }
 catalog = launcher.decode(launcher.CATALOG.read_bytes())
 image = launcher.runtime()
@@ -23,7 +25,8 @@ with launcher.slot() as directory:
     for fixture, state in expected.items():
         job = {'fixture': fixture, 'snapshotDigest': catalog[fixture]}
         result = launcher.evaluate(image, job, directory, lambda: True)
-        print(json.dumps({'image': image, **job, **result}, sort_keys=True), flush=True)
+        lineage = {"source": git_source.descriptor(launcher.ROOT)} if fixture == "git-good" else {}
+        print(json.dumps({'image': image, **job, **result, **lineage}, sort_keys=True), flush=True)
         if any(row['outcome'] != state for row in result['observations']):
             raise AssertionError(f'Unexpected result for {fixture}')
         observed[fixture] = result

@@ -7,7 +7,10 @@ import {
   evaluateSnapshot,
   type Rule,
   snapshot,
+  sourceFor,
+  sourcePin,
   validateResult,
+  validSourceBinding,
 } from "@ucap/core";
 import { expect, it } from "vitest";
 
@@ -152,4 +155,30 @@ it("blocks historical UCAP snapshots on revision drift even before expiry", () =
     expect(view.findings.map((row) => row.state)).toEqual(["stale", "stale"]);
   }
   expect(captured).toEqual(original);
+});
+
+it("binds the Git fixture to repository, exact commit, object and content identity", () => {
+  const source = sourceFor("git-good");
+  expect(source).toBeDefined();
+  if (!source) throw Error("missing synthetic source");
+  const pin = snapshot("git-good");
+  expect(pin).toBe(sourcePin(source));
+  expect(pin).not.toBe(snapshot("good"));
+  expect(sourceFor("good")).toBeUndefined();
+  expect(validSourceBinding("git-good", pin ?? "", source)).toBe(true);
+  expect(validSourceBinding("good", snapshot("good") ?? "", undefined)).toBe(true);
+  expect(validSourceBinding("good", snapshot("good") ?? "", source)).toBe(false);
+  for (const alternative of [
+    null,
+    undefined,
+    { ...source, repositoryId: "other" },
+    { ...source, commit: "a".repeat(40) },
+    { ...source, commit: "invalid" },
+    { ...source, commitSha256: "a".repeat(64) },
+    { ...source, tree: "a".repeat(40) },
+    { ...source, contentDigest: "a".repeat(64) },
+    { ...source, contentDigest: 1 },
+    { ...source, extra: true },
+  ])
+    expect(validSourceBinding("git-good", pin ?? "", alternative)).toBe(false);
 });

@@ -15,6 +15,8 @@ import sys
 import time
 import uuid
 
+import git_source
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / 'contracts/fixtures.json'
@@ -109,6 +111,8 @@ def read_file(parent, name):
 
 
 def fixture(name, root=ROOT):
+    if name == 'git-good':
+        return git_source.read(root, git_source.descriptor(root))
     require(name in (*AI_FIXTURES, 'good', 'bad', 'incomplete', 'unsupported', 'contradictory', 'ucap'))
     directories = () if name == 'ucap' else ('tests', 'fixtures', name)
     names = ('package.json',) if name == 'incomplete' else INPUTS
@@ -141,20 +145,25 @@ def digest(data):
     return hashlib.sha256(json.dumps(pairs, separators=(',', ':')).encode()).hexdigest()
 
 
-def prepare(job, path):
+def source_digest(name, data, root=ROOT):
+    return (git_source.snapshot_digest(git_source.descriptor(root), data)
+            if name == 'git-good' else digest(data))
+
+
+def prepare(job, path, root=ROOT):
     name = job['fixture']
-    catalog = decode(CATALOG.read_bytes())
+    catalog = decode((root / 'contracts/fixtures.json').read_bytes())
     require(name in catalog and catalog[name] == job['snapshotDigest'])
-    data = fixture(name)
-    require(digest(data) == catalog[name])
+    data = fixture(name, root)
+    require(source_digest(name, data, root) == catalog[name])
     path.mkdir()
     path.chmod(0o755)
-    for name, value in data.items():
-        with (path / name).open('xb') as out:
+    for filename, value in data.items():
+        with (path / filename).open('xb') as out:
             out.write(value)
-        (path / name).chmod(0o444)
+        (path / filename).chmod(0o444)
     path.chmod(0o555)
-    require(digest({f.name: f.read_bytes() for f in path.iterdir()}) == job['snapshotDigest'])
+    require(source_digest(name, {f.name: f.read_bytes() for f in path.iterdir()}, root) == job['snapshotDigest'])
 
 
 def local_socket(path):

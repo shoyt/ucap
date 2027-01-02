@@ -1,4 +1,12 @@
-import { complete, evaluate, fail, rules, transaction, validateResult } from "@ucap/core";
+import {
+  complete,
+  evaluate,
+  fail,
+  rules,
+  sourceFor,
+  transaction,
+  validateResult,
+} from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
 import { pool, readAttempt, target } from "./dispatch.js";
 
@@ -24,6 +32,7 @@ async function finish() {
       profile,
       fixture: scope.fixture,
       snapshotDigest: scope.snapshotDigest,
+      ...(scope.fixture === "git-good" ? { source: sourceFor(scope.fixture) } : {}),
       evaluator: "ucap-static@1.1.0",
       runtime: "node@26.15.1",
       method: "independent-static",

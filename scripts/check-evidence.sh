@@ -42,7 +42,7 @@ work=(--user node --cap-drop ALL --mount "type=volume,source=$name,target=/work,
 
 # Install only the locked dependency tree. Build from source instead of copying host dist.
 tar cf - package.json package-lock.json .npmrc tsconfig.base.json apps/*/package.json packages/*/package.json \
-  packages/{core,evidence}/{tsconfig.json,src/*.ts} contracts/fixtures.json \
+  packages/{core,evidence}/{tsconfig.json,src/*.ts} contracts/fixtures.json contracts/repository-sources.json \
   tests/evidence{,-pg}.test.ts db/001-core.sql db/003-evidence.sql |
   "${run[@]}" -i "${work[@]}" "$node" sh -ec 'tar xf -; npm ci --ignore-scripts --no-audit'
 "${run[@]}" --network none "${work[@]}" "$node" node_modules/.bin/tsc -b packages/evidence

@@ -34,6 +34,8 @@ threshold passes). After adding the unambiguous API request boundary, the next l
 
 The next local source-only run after extracting the static evaluator checks and expanding negative and pinned-fixture tests passed 152 tests (six database-dependent skipped). The 40-file inventory measured 368/1695 lines (21.71%) and 383/1734 branch paths (22.08%). Both static evaluator modules measured complete line and branch-path coverage (116/116 lines and 140/140 branch paths combined); the actual sandbox entrypoint remained unmeasured by this unit run. No runtime isolation or mutation claim follows from these unit measurements. Hosted run [53220798229](https://github.com/shoyt/ucap/actions/runs/53220798229) failed at the isolated image build because the new static module was missing from the restrictive Docker build-context allowlist. The allowlist and a regression for the exact required copied sources were added; hosted requalification is required. The static evaluator now also rejects out-of-range numeric group identities.
 
+The next source-only run, including the dedicated runner status command and pinned synthetic Git lineage checks, passed 155 tests (six database-dependent skipped). The 41-file inventory measured 378/1742 lines (21.69%) and 405/1796 branch paths (22.55%). The small line percentage change reflects additional unmeasured runner-process code rather than a waiver or full-system regression measurement. Local Git adapter tests independently check bounded source objects but are Python tests outside this coverage inventory.
+
 The ordinary build and tests also passed; npm audit
 returned zero npm advisories for the resolved package dependency inventory.
 The existing static checker reported 16 descending-specificity warnings

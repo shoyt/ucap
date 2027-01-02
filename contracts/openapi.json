@@ -670,7 +670,8 @@
               "contradictory",
               "ucap",
               "ai-good",
-              "ai-bad"
+              "ai-bad",
+              "git-good"
             ]
           },
           "authorizeReadOnly": {
@@ -709,7 +710,8 @@
               "contradictory",
               "ucap",
               "ai-good",
-              "ai-bad"
+              "ai-bad",
+              "git-good"
             ]
           },
           "snapshotDigest": {
@@ -846,7 +848,8 @@
                           "contradictory",
                           "ucap",
                           "ai-good",
-                          "ai-bad"
+                          "ai-bad",
+                          "git-good"
                         ]
                       },
                       "snapshotDigest": {
@@ -924,8 +927,34 @@
                       "imageId": {
                         "type": "string",
                         "pattern": "^sha256:[0-9a-f]{64}$"
+                      },
+                      "source": {
+                        "$ref": "#/components/schemas/GitSource"
                       }
-                    }
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "fixture": {
+                              "const": "git-good"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "source"
+                          ]
+                        },
+                        "else": {
+                          "not": {
+                            "required": [
+                              "source"
+                            ]
+                          }
+                        }
+                      }
+                    ]
                   },
                   "method": {
                     "type": "string"
@@ -1105,7 +1134,8 @@
                   "contradictory",
                   "ucap",
                   "ai-good",
-                  "ai-bad"
+                  "ai-bad",
+                  "git-good"
                 ]
               },
               "snapshotDigest": {
@@ -1183,8 +1213,34 @@
               "imageId": {
                 "type": "string",
                 "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "source": {
+                "$ref": "#/components/schemas/GitSource"
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "fixture": {
+                      "const": "git-good"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "source"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "result": {
             "type": "object",
@@ -2034,7 +2090,8 @@
                     "contradictory",
                     "ucap",
                     "ai-good",
-                    "ai-bad"
+                    "ai-bad",
+                    "git-good"
                   ]
                 },
                 "snapshotDigest": {
@@ -2089,6 +2146,39 @@
           },
           "truncated": {
             "type": "boolean"
+          }
+        }
+      },
+      "GitSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repositoryId",
+          "commit",
+          "commitSha256",
+          "tree",
+          "contentDigest"
+        ],
+        "properties": {
+          "repositoryId": {
+            "type": "string",
+            "const": "ucap.synthetic.git.good.v1"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "commitSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "tree": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "contentDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       }

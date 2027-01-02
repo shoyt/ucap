@@ -37,6 +37,14 @@ def compare_reports(folder, catalog):
                 and evidence["evidenceId"] == report["evidenceId"], "Evidence binding mismatch")
         require(manifest["snapshotDigest"] == row["snapshotDigest"] == catalog[name]
                 and manifest["imageId"] == row["image"], "Evaluator or snapshot drift")
+        if name == "git-good":
+            source = manifest.get("source")
+            require(isinstance(source, dict) and source == row.get("source"), "Git source lineage mismatch")
+            fields = [source[k] for k in ("repositoryId", "commit", "commitSha256", "tree", "contentDigest")]
+            pin = hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
+            require(pin == catalog[name], "Git source identity does not match the authorized pin")
+        else:
+            require("source" not in manifest and "source" not in row, "Unexpected Git lineage")
         require(evidence["result"] == {"version": row["version"], "observations": row["observations"]},
                 "Isolated observations differ from API evidence")
     require(not remaining, "Missing isolated results")
@@ -57,7 +65,7 @@ def check_browser(folder):
 
 
 def required_outputs(catalog):
-    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)

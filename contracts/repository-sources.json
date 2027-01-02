@@ -1,0 +1,9 @@
+{
+  "git-good": {
+    "repositoryId": "ucap.synthetic.git.good.v1",
+    "commit": "d8a2aada4a789420c7ccf60fe811274352e7923d",
+    "commitSha256": "b1bd41cd27cbc738300158a7f62475adebd31476403f70db6a3f5bf812a7c2ca",
+    "tree": "57219eca2e01682c54c1bd18417fecb8cedcc124",
+    "contentDigest": "3dfe28a5241229912574c245a9a578909eab492a85f6e9f73b367bcedcd9e1d7"
+  }
+}

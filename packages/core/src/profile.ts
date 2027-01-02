@@ -1,11 +1,61 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Pool } from "pg";
 export const profile = "fixture@1.0.0";
 const fixtures: unknown = JSON.parse(readFileSync("contracts/fixtures.json", "utf8"));
+const repositories: unknown = JSON.parse(readFileSync("contracts/repository-sources.json", "utf8"));
+export type GitSource = {
+  repositoryId: string;
+  commit: string;
+  commitSha256: string;
+  tree: string;
+  contentDigest: string;
+};
+function isGitSource(value: unknown): value is GitSource {
+  return (
+    record(value, ["repositoryId", "commit", "commitSha256", "tree", "contentDigest"]) &&
+    value.repositoryId === "ucap.synthetic.git.good.v1" &&
+    typeof value.commit === "string" &&
+    /^[a-f0-9]{40}$/.test(value.commit) &&
+    typeof value.tree === "string" &&
+    /^[a-f0-9]{40}$/.test(value.tree) &&
+    typeof value.commitSha256 === "string" &&
+    /^[a-f0-9]{64}$/.test(value.commitSha256) &&
+    typeof value.contentDigest === "string" &&
+    /^[a-f0-9]{64}$/.test(value.contentDigest)
+  );
+}
+export function sourceFor(fixture: string): GitSource | undefined {
+  if (fixture !== "git-good") return;
+  if (!record(repositories, ["git-good"]) || !isGitSource(repositories[fixture]))
+    throw Error("INVALID_SOURCE");
+  return { ...repositories[fixture] };
+}
+export function sourcePin(source: GitSource) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        source.repositoryId,
+        source.commit,
+        source.commitSha256,
+        source.tree,
+        source.contentDigest,
+      ]),
+    )
+    .digest("hex");
+}
+export function validSourceBinding(fixture: string, digest: string, source: unknown) {
+  return fixture === "git-good"
+    ? isGitSource(source) && sourcePin(source) === digest
+    : source === undefined;
+}
 export function snapshot(fixture: string): string | undefined {
   if (!fixtures || typeof fixtures !== "object" || !Object.hasOwn(fixtures, fixture)) return;
   const digest: unknown = Reflect.get(fixtures, fixture);
-  return typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest) ? digest : undefined;
+  if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) return;
+  const source = sourceFor(fixture);
+  if (source && sourcePin(source) !== digest) return;
+  return digest;
 }
 export const procedures = ["container-user", "lock-consistency"] as const;
 export const aiProfile = "ai-static@1.0.0";
