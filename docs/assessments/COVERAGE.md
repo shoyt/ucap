@@ -400,3 +400,5 @@ A new actual API/PostgreSQL access scenario proves that a committed disable afte
 | Runtime-only canonical branch diagnostic | 1526/1942 (78.58%) | Not a qualification denominator |
 
 This proves the specific synthetic installation and loss behaviors, not real host recovery authorization, complete critical/general mutation coverage, decision-edge coverage, or release readiness. Later candidates require their own evidence.
+
+First authentication-race candidate `3612aff78b4624844d73dc6167b430514b96cd79` [run 53259702402](https://github.com/shoyt/ucap/actions/runs/53259702402) stopped at one Biome formatting difference; no behavior test ran. [Artifact 18450505620](https://github.com/shoyt/ucap/actions/runs/53259702402/artifacts/18450505620), SHA-256 `e0408bf7644a98d2cc8c1dff0451f69fd65efd085d610e1c072a075f572cb635`. Corrected solely the reported formatting; actual hosted behavior remains pending.

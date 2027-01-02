@@ -50,10 +50,9 @@ try {
     );
     const {
       rows: [window],
-    } = await pool.query(
-      "SELECT attempts,total_attempts FROM login_windows WHERE account_key=$1",
-      [key],
-    );
+    } = await pool.query("SELECT attempts,total_attempts FROM login_windows WHERE account_key=$1", [
+      key,
+    ]);
     return { ...row, failures: window?.attempts, admissions: window?.total_attempts };
   }
 
