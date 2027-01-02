@@ -28,8 +28,7 @@ function writeSecret(path, hex) {
 
 function verifyFile(info, hex) {
   if (
-    !info ||
-    !info.isFile() ||
+    !info?.isFile() ||
     info.nlink !== 1 ||
     (info.mode & 0o7777) !== (hex ? 0o444 : 0o400) ||
     info.size !== (hex ? 64 : 32)

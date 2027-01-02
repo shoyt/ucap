@@ -647,7 +647,13 @@ async function main(folder) {
     const row = provision.scenarios[outcome];
     assert.equal(row.exitCode, code);
     assert.deepEqual(Object.keys(row.scripts), [provisionPath]);
-    await mergeSdk(outcome, provisionPath, row.scripts[provisionPath], provisionSources, "provision");
+    await mergeSdk(
+      outcome,
+      provisionPath,
+      row.scripts[provisionPath],
+      provisionSources,
+      "provision",
+    );
   }
   for (const [outcome, service, code] of [
     ["bootstrap-duplicate", "bootstrap", 1],

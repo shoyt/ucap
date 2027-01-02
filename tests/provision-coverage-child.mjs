@@ -9,8 +9,8 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -186,10 +186,14 @@ try {
   const stable = snapshot();
   try {
     for (const [index, name] of ["db", "api", "worker", "bootstrap", "key"].entries()) {
-      replacing(initial[index], () => {}, () => {
-        deniedUnchanged(`missing-${name}`, [], "partial-denied", "Incomplete secret set");
-        assert.ok(!lstatSync(initial[index], { throwIfNoEntry: false }));
-      });
+      replacing(
+        initial[index],
+        () => {},
+        () => {
+          deniedUnchanged(`missing-${name}`, [], "partial-denied", "Incomplete secret set");
+          assert.ok(!lstatSync(initial[index], { throwIfNoEntry: false }));
+        },
+      );
     }
     const invalid = "Invalid secret file";
     replacing(
@@ -203,7 +207,12 @@ try {
       passwords[0],
       () => writeFileSync(passwords[0], "x".repeat(64), { flag: "wx", mode: 0o444 }),
       () => {
-        deniedUnchanged("password-content", [], "invalid-password-denied", "Invalid password material");
+        deniedUnchanged(
+          "password-content",
+          [],
+          "invalid-password-denied",
+          "Invalid password material",
+        );
       },
     );
     replacing(
