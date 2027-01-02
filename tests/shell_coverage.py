@@ -52,7 +52,7 @@ def capture(root, command, environment=None):
                UCAP_SHELL_COVERAGE_ROOT=str(root))
     proc = None
     pending = b""
-    invalid = False
+    invalid = set()
     events = 0
     try:
         proc = subprocess.Popen(["bash", *command], cwd=root, env=env, pass_fds=(write_fd,))
@@ -66,7 +66,7 @@ def capture(root, command, environment=None):
                     if exit_deadline is None:
                         exit_deadline = time.monotonic() + 3
                     if time.monotonic() >= exit_deadline:
-                        invalid = True
+                        invalid.add("pipe-retained")
                         break
                 if not selector.select(timeout=.2):
                     continue
@@ -77,12 +77,12 @@ def capture(root, command, environment=None):
                 rows = pending.split(b"\n")
                 pending = rows.pop()
                 if len(pending) > 1024:
-                    invalid = True
+                    invalid.add("oversized-partial-row")
                     pending = b""
                 for row in rows:
                     events += 1
                     if events > EVENT_LIMIT or len(row) > 1024:
-                        invalid = True
+                        invalid.add("event-or-row-limit")
                         continue
                     try:
                         path, number = row.decode("utf-8").split("\t")
@@ -90,15 +90,24 @@ def capture(root, command, environment=None):
                             path = path[len(str(root)) + 1:]
                         elif path.startswith("./"):
                             path = path[2:]
-                        require(path in expected and LINE.fullmatch(path)
-                                and number.isascii() and number.isdecimal(), "Unexpected shell trace")
+                        if path not in expected or not LINE.fullmatch(path):
+                            invalid.add("unknown-source")
+                            continue
+                        if not number.isascii() or not number.isdecimal():
+                            invalid.add("nonnumeric-line")
+                            continue
                         line = int(number)
-                        require(1 <= line <= expected[path]["maxLine"], "Shell trace outside source")
+                        if not 1 <= line <= expected[path]["maxLine"]:
+                            # Only known source identifiers and verified integer offsets.
+                            invalid.add(f"source-range:{path}:{line}")
+                            continue
                         observed[path].add(line)
                     except (UnicodeError, ValueError):
-                        invalid = True
+                        invalid.add("malformed-row")
         status = proc.wait()
-        require(not invalid and not pending and inventory(root) == expected, "Invalid or changed shell trace")
+        require(not invalid and not pending, "Invalid shell trace: " + ",".join(sorted(invalid))
+                + (",partial-row" if pending else ""))
+        require(inventory(root) == expected, "Changed shell source inventory")
         result = {path: {**data, "executedLines": sorted(observed[path])} for path, data in expected.items()}
         require(events > 0 and any(observed.values()), "Missing shell execution")
         return status, {"traceEvents": events, "files": result}
