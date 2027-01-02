@@ -18,14 +18,7 @@ import {
 } from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
 import type { Authenticator, Principal } from "@ucap/identity";
-export class Problem extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
+import { Problem } from "./problem.js";
 type Database = ReturnType<typeof createPool>;
 type Asset = { assetId: string; fixture: string; name: string; snapshotDigest: string };
 type Operation = {

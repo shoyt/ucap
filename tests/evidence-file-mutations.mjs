@@ -34,6 +34,13 @@ const targets = {
     suite: "tests/evidence-envelope-invariants.test.ts",
     catalog: "tests/evidence-envelope-mutations.json",
   },
+  "critical-mutations-request.json": {
+    id: "request",
+    source: "apps/api/src/request.ts",
+    dependencies: ["apps/api/src/problem.ts"],
+    suite: "tests/request.test.ts",
+    catalog: "tests/request-mutations.json",
+  },
   "critical-mutations-ci-event.json": {
     id: "ci-event",
     source: "packages/core/src/ci-event.ts",

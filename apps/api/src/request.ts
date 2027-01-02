@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { Problem } from "./resources.js";
+import { Problem } from "./problem.js";
 
 const MAX_BODY = 8192;
 const MAX_DEPTH = 32;

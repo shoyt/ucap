@@ -10,8 +10,9 @@ import { Ajv } from "ajv";
 import { default as formats } from "ajv-formats";
 import type { Request, Response } from "express";
 import { administer } from "./access.js";
+import { Problem } from "./problem.js";
 import { checkRequestHeaders, readBody } from "./request.js";
-import { Problem, Resources } from "./resources.js";
+import { Resources } from "./resources.js";
 
 const pool = createPool();
 const identity = new Authenticator(pool, process.env.UCAP_LDAP_URL);

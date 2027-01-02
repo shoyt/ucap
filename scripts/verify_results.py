@@ -209,6 +209,11 @@ def check_critical_envelope_mutations(folder):
                            "tests/evidence-envelope-mutations.json", "tests/evidence-envelope-invariants.test.ts", set())
 
 
+def check_critical_request_mutations(folder):
+    check_critical_catalog(folder, "request", "apps/api/src/request.ts",
+                           "tests/request-mutations.json", "tests/request.test.ts", {"apps/api/src/problem.ts"})
+
+
 def check_critical_catalog(folder, label, source, catalog, suite, dependencies):
     root = Path(__file__).resolve().parents[1]
     paths = {source, catalog, suite, "tests/evidence-file-mutations.mjs"} | dependencies
@@ -698,7 +703,8 @@ def required_outputs(catalog):
     names.append("evaluator-coverage.json")
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
-                  "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json"))
+                  "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json",
+                  "critical-mutations-request.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -721,6 +727,7 @@ def main(folder):
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)
     check_critical_envelope_mutations(folder)
+    check_critical_request_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_evaluator_coverage(folder, catalog)

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { createPool } from "@ucap/core";
 import { MountedKeys } from "@ucap/evidence";
 import { createVerifier, matches, type Principal, type Verifier } from "@ucap/identity";
-import { Problem } from "./resources.js";
+import { Problem } from "./problem.js";
 
 type Database = ReturnType<typeof createPool>;
 type Change = { id: string; version: number; replayed: boolean; expiresAt?: string };

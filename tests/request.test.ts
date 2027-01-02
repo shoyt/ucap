@@ -11,6 +11,13 @@ function request(chunks: Buffer[], headers: Record<string, string> = {}) {
   };
 }
 const json = (value: string) => request([Buffer.from(value)]);
+async function outcome(promise: Promise<unknown>) {
+  try {
+    return { value: await promise };
+  } catch (error) {
+    return { error };
+  }
+}
 
 describe("bounded unambiguous HTTP request", () => {
   it("accepts valid distinct keys, nested objects, escaped text and chunk boundaries", async () => {
@@ -19,7 +26,12 @@ describe("bounded unambiguous HTTP request", () => {
     expect(await readBody(request([bytes.subarray(0, 9), bytes.subarray(9)]), true)).toEqual(
       JSON.parse(input),
     );
-    expect(await readBody(json(`${"[".repeat(32)}0${"]".repeat(32)}`), true)).toBeDefined();
+    const deepest = `${"[".repeat(32)}0${"]".repeat(32)}`;
+    expect(await outcome(readBody(json(deepest), true))).toEqual({ value: JSON.parse(deepest) });
+    // Many shallow sibling objects are not deep nesting and may reuse keys.
+    const siblings = { objects: Array.from({ length: 48 }, (_, n) => ({ same: n })) };
+    const siblingResult = await outcome(readBody(json(JSON.stringify(siblings)), true));
+    expect(siblingResult).toEqual({ value: siblings });
   });
   it("rejects duplicate, escaped-equivalent and nested keys and excessive depth", async () => {
     for (const input of [
@@ -33,26 +45,27 @@ describe("bounded unambiguous HTTP request", () => {
     ])
       await expect(readBody(json(input), true)).rejects.toMatchObject(badJson);
     await expect(readBody(request([Buffer.from([0xff])]), true)).rejects.toMatchObject(badJson);
+    // The invalid byte within a valid JSON string would be accepted as U+FFFD
+    // by a permissive UTF-8 decoder.
+    await expect(
+      readBody(request([Buffer.from('{"name":"'), Buffer.from([0xff]), Buffer.from('"}')]), true),
+    ).rejects.toMatchObject(badJson);
   });
   it("fails closed on body and media-type limits", async () => {
     expect(await readBody(request([]), false)).toBeUndefined();
+    expect(await readBody(request([], { "content-length": "0" }), false)).toBeUndefined();
     await expect(readBody(request([], { "content-length": "1" }), false)).rejects.toMatchObject({
       code: "BODY_UNEXPECTED",
     });
     await expect(
       readBody(request([], { "transfer-encoding": "chunked" }), false),
     ).rejects.toMatchObject({ code: "BODY_UNEXPECTED" });
-    await expect(
-      readBody(request([], { "content-type": "text/plain" }), true),
-    ).rejects.toMatchObject({
-      code: "JSON_REQUIRED",
-    });
-    await expect(
-      readBody(request([Buffer.alloc(8192), Buffer.alloc(1)]), true),
-    ).rejects.toMatchObject({
-      code: "LIMIT",
-    });
-    expect(await readBody(json(`"${"a".repeat(8190)}"`), true)).toHaveLength(8190);
+    const wrongMedia = await outcome(readBody(request([], { "content-type": "text/plain" }), true));
+    expect(wrongMedia).toMatchObject({ error: { code: "JSON_REQUIRED" } });
+    const overLimit = await outcome(readBody(request([Buffer.alloc(8192), Buffer.alloc(1)]), true));
+    expect(overLimit).toMatchObject({ error: { code: "LIMIT" } });
+    const accepted = await outcome(readBody(json(`"${"a".repeat(8190)}"`), true));
+    expect(accepted).toEqual({ value: "a".repeat(8190) });
   });
   it("denies duplicate sensitive headers and query ambiguity", () => {
     for (const name of [

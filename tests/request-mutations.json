@@ -1,0 +1,122 @@
+[
+  {
+    "id": "query-ambiguity",
+    "before": "    req.url.includes(\"?\") ||\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "duplicate-authorization",
+    "before": "      \"authorization\",\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "duplicate-idempotency-key",
+    "before": "      \"idempotency-key\",\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "duplicate-content-type",
+    "before": "      \"content-type\",\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "duplicate-content-length",
+    "before": "      \"content-length\",\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "duplicate-transfer-encoding",
+    "before": "      \"transfer-encoding\",\n",
+    "after": "",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "header-multiplicity",
+    "before": "(req.headersDistinct[name]?.length ?? 0) > 1",
+    "after": "(req.headersDistinct[name]?.length ?? 0) > 2",
+    "expectedTest": "denies duplicate sensitive headers and query ambiguity"
+  },
+  {
+    "id": "depth-limit",
+    "before": "objects.length >= MAX_DEPTH",
+    "after": "objects.length > MAX_DEPTH",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "depth-boundary",
+    "before": "objects.length >= MAX_DEPTH",
+    "after": "objects.length >= MAX_DEPTH - 1",
+    "expectedTest": "accepts valid distinct keys, nested objects, escaped text and chunk boundaries"
+  },
+  {
+    "id": "duplicate-key",
+    "before": "if (!keys || keys.has(key))",
+    "after": "if (!keys)",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "duplicate-key-registry",
+    "before": "        keys.add(key);\n",
+    "after": "",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "escaped-key",
+    "before": "const key: string = JSON.parse(source.slice(start, end));",
+    "after": "const key: string = source.slice(start, end);",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "nest-scope",
+    "before": "      objects.pop();\n",
+    "after": "",
+    "expectedTest": "accepts valid distinct keys, nested objects, escaped text and chunk boundaries"
+  },
+  {
+    "id": "utf8-strict",
+    "before": "{ fatal: true }",
+    "after": "{ fatal: false }",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "unexpected-transfer",
+    "before": "req.headers[\"transfer-encoding\"] || ",
+    "after": "",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "unexpected-length",
+    "before": " || Number(req.headers[\"content-length\"] ?? 0) !== 0",
+    "after": "",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "json-media-type",
+    "before": "  if (req.headers[\"content-type\"]?.split(\";\")[0] !== \"application/json\")\n    throw new Problem(415, \"JSON_REQUIRED\");\n",
+    "after": "",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "body-limit",
+    "before": "bytes > MAX_BODY",
+    "after": "bytes > MAX_BODY + 1",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "body-exact-boundary",
+    "before": "bytes > MAX_BODY",
+    "after": "bytes >= MAX_BODY",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "body-invalid-grammar",
+    "before": "    throw new Problem(400, \"BAD_JSON\");",
+    "after": "    return undefined;",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  }
+]
