@@ -13,10 +13,7 @@ const web = fileURLToPath(new URL("./", import.meta.url));
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const out = resolve(outputDirectory);
 assert.ok(outputDirectory && manifestPath);
-assert.ok(
-  relative(root, out).startsWith("../"),
-  "Diagnostic build must be outside repository",
-);
+assert.ok(relative(root, out).startsWith("../"), "Diagnostic build must be outside repository");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const raw = readFileSync(inventoryPath);
 const inventory = JSON.parse(raw);
