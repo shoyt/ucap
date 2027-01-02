@@ -1,5 +1,8 @@
 """Cross-check this run's synthetic artifacts. No deployment access or credentials."""
+import base64
+import gzip
 import hashlib
+import io
 import json
 import re
 from pathlib import Path
@@ -1339,6 +1342,192 @@ def check_browser_decision_trace(folder):
         "total": inventory["edgeCount"]}, sort_keys=True))
 
 
+SERVICE_SOURCE = re.compile(r"(apps/(api|worker)|packages/[a-z-]+)/src/[a-zA-Z0-9_-]+\.ts")
+SERVICE_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
+def diagnostic_instrument(source, path, decisions):
+    # Independently reproduce the expression insertions at UTF-16 offsets,
+    # without executing the JavaScript generator or any collected code.
+    points = {}
+    for row in decisions:
+        require(row["mode"] in ("boolean", "nullish")
+                and 0 <= row["anchorStart"] < row["anchorEnd"] <= len(source.encode("utf-16-le")) // 2,
+                "Invalid diagnostic anchor")
+        points.setdefault(row["anchorStart"], [[], []])[0].append(row)
+        points.setdefault(row["anchorEnd"], [[], []])[1].append(row)
+    output = source.encode("utf-16-le")
+    for position, (opening, closing) in sorted(points.items(), reverse=True):
+        insert = "))" * len(closing)
+        for row in sorted(opening, key=lambda item: (-item["anchorEnd"], item["id"])):
+            args = ",".join(json.dumps(value, ensure_ascii=False) for value in (path, row["id"], row["mode"]))
+            insert += "globalThis.__ucapDecisionProbe(" + args + ",("
+        offset = 2 * position
+        output = output[:offset] + insert.encode("utf-16-le") + output[offset:]
+    return output.decode("utf-16-le")
+
+
+def check_service_decision_trace(folder):
+    root = Path(__file__).resolve().parents[1]
+
+    def raw(name, limit):
+        path = folder / name
+        require(path.is_file() and not path.is_symlink() and 0 < path.stat().st_size <= limit,
+                "Invalid diagnostic artifact size or type")
+        return path.read_bytes()
+
+    def digest(data):
+        return hashlib.sha256(data).hexdigest()
+
+    inventory_raw = raw("decision-inventory.json", 4 * 1024 * 1024)
+    inventory = json.loads(inventory_raw)
+    manifest_raw = raw("decision-service-manifest.json", 1024 * 1024)
+    manifest = json.loads(manifest_raw)
+    instrumenter = (root / "tests/decision-inventory.mjs").read_text()
+    preload = (root / "tests/service-decision-preload.mjs").read_bytes()
+    node = re.search(r"^FROM node:([0-9.]+)-alpine@", (root / "deploy/Dockerfile").read_text(), re.M)
+    expected = {p for p in inventory["files"] if SERVICE_SOURCE.fullmatch(p)}
+    require(set(manifest) == {"scope", "qualifies", "inventorySha256", "probeSha256",
+                               "instrumenterSha256", "nodeVersion", "files"}
+            and manifest["scope"] == "test-only-service-decision-build" and manifest["qualifies"] is False
+            and manifest["inventorySha256"] == digest(inventory_raw)
+            and manifest["probeSha256"] == digest(preload)
+            and manifest["instrumenterSha256"] == digest(instrumenter.encode())
+            and node and manifest["nodeVersion"] == "v" + node[1]
+            and set(manifest["files"]) == expected
+            and {"apps/api/src/main.ts", "apps/worker/src/main.ts"} <= expected,
+            "Diagnostic service build identity mismatch")
+    ordinary = json.loads(raw("runtime-coverage-system-final.json", 16 * 1024 * 1024))["compiledInventory"]
+    require(json.loads(raw("runtime-coverage-access-final.json", 16 * 1024 * 1024))["compiledInventory"]
+            == ordinary, "Ordinary service builds differ")
+    compiled = json.loads(raw("decision-service-code.json", 4 * 1024 * 1024))
+    dispositions = {}
+    indexed = {}
+    for path, info in manifest["files"].items():
+        source = (root / path).read_text()
+        inv = inventory["files"][path]
+        dist = path.replace("/src/", "/dist/").removesuffix(".ts") + ".js"
+        decisions = [row for row in inv["decisions"] if row["mode"] is not None]
+        require(set(info) == {"dist", "sourceSha256", "sourceLength", "ordinarySha256",
+                              "instrumentedSourceSha256", "compiledSha256", "decisions"}
+                and info["dist"] == dist and info["sourceSha256"] == inv["sha256"] == digest(source.encode())
+                and type(info["sourceLength"]) is int
+                and info["sourceLength"] == inv["length"] == len(source.encode("utf-16-le")) // 2
+                and info["ordinarySha256"] == ordinary[dist]
+                and info["decisions"] == decisions
+                and info["instrumentedSourceSha256"] == digest(diagnostic_instrument(source, path, decisions).encode())
+                and isinstance(compiled.get(dist), str) and 0 < len(compiled[dist].encode()) <= 1024 * 1024
+                and info["compiledSha256"] == digest(compiled[dist].encode()), "Diagnostic module bytes mismatch")
+        dispositions[path] = {key: info[key] for key in
+                              ("sourceSha256", "ordinarySha256", "instrumentedSourceSha256", "compiledSha256")}
+        for row in decisions:
+            indexed[path, row["id"]] = row
+    require(set(compiled) == {info["dist"] for info in manifest["files"].values()},
+            "Unexpected diagnostic compiled module")
+
+    override_raw = raw("decision-service-override.json", 256 * 1024)
+    override = json.loads(override_raw)
+    directive = override["services"]["api"]["environment"]["NODE_OPTIONS"]
+    require(override == {"services": {role: {"environment": {"NODE_OPTIONS": directive}}
+                                       for role in ("api", "worker")}}
+            and isinstance(directive, str) and len(directive) <= 112 * 1024
+            and directive.startswith("--import=data:text/javascript;base64,"),
+            "Unexpected diagnostic override")
+    code = base64.b64decode(directive.split(",", 1)[1], validate=True)
+    # Verify the embedded manifest and the exact checked-in probe/instrumenter
+    # body; no additional preloads, arguments or arbitrary code are authorized.
+    start = instrumenter.index("export function instrument(") + len("export ")
+    end = instrumenter.index("\n\nexport function inventory(", start)
+    instrument_function = instrumenter[start:end]
+    prefix = preload + b'\ninstall("'
+    suffix = ('", (' + instrument_function + '));\n').encode()
+    require(code.startswith(prefix) and code.endswith(suffix), "Diagnostic preload source drift")
+    packed = base64.b64decode(code[len(prefix):-len(suffix)], validate=True)
+    with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
+        require(stream.read(1024 * 1024 + 1) == manifest_raw, "Embedded diagnostic manifest mismatch")
+
+    trace = json.loads(raw("decision-service-trace.json", 16 * 1024 * 1024))
+    gates = {fixture: json.loads(raw(f"{fixture}.json", 1024 * 1024))["assessment"]["report"]["gate"]
+             for fixture in json.loads((root / "contracts/fixtures.json").read_text())}
+    require(set(trace) == {"scope", "qualifies", "manifestSha256", "overrideSha256", "images",
+                           "onlyProbeEnvironmentChanged", "fixtureGates", "replay",
+                           "versionCancellation", "revoked", "services"}
+            and trace["scope"] == "separate-disposable-instrumented-service-execution"
+            and trace["qualifies"] is False and trace["manifestSha256"] == digest(manifest_raw)
+            and trace["overrideSha256"] == digest(override_raw)
+            and set(trace["images"]) == {"application", "evaluator"}
+            and all(re.fullmatch(r"sha256:[0-9a-f]{64}", value) for value in trace["images"].values())
+            and trace["fixtureGates"] == gates
+            and all(trace[key] is True for key in ("onlyProbeEnvironmentChanged", "replay",
+                                                   "versionCancellation", "revoked"))
+            and set(trace["services"]) == {"api", "worker"}, "Incomplete actual service decision execution")
+
+    def edges(rows):
+        return {(row["path"], row["id"], edge) for row in rows for edge, count in row["counts"].items() if count}
+
+    unit = json.loads(raw("decision-trace.json", 8 * 1024 * 1024))
+    observed = set().union(*(edges(suite["trace"] or []) for suite in unit["suites"]))
+    measurements = {"unit": len(observed)}
+    for suite in ("system", "access"):
+        browser = json.loads(raw(f"decision-browser-{suite}.json", 4 * 1024 * 1024))
+        points = edges(browser["rows"])
+        measurements["browser-" + suite] = len(points)
+        observed.update(points)
+    identities = set()
+    by_dist = {info["dist"]: path for path, info in manifest["files"].items()}
+    for role, processes in trace["services"].items():
+        principal = f"apps/{role}/dist/main.js"
+        children = {f"apps/worker/dist/{name}.js" for name in
+                    ("claim", "finish", "heartbeat", "runner-status", "health")} if role == "worker" else set()
+        require(isinstance(processes, list) and 1 <= len(processes) <= 256, "Diagnostic process bound")
+        snapshots = 0
+        successes = {entry: 0 for entry in children}
+        points = set()
+        for process in processes:
+            entry = process["entrypoint"]
+            require(set(process) == {"scope", "qualifies", "manifestSha256", "id", "role",
+                                    "entrypoint", "kind", "exitCode", "loaded", "rows"}
+                    and process["scope"] == "disposable-probe-service" and process["qualifies"] is False
+                    and process["manifestSha256"] == digest(manifest_raw) and process["role"] == role
+                    and SERVICE_UUID.fullmatch(process["id"]) and process["id"] not in identities
+                    and entry in ({principal} | children) and by_dist[entry] in process["loaded"]
+                    and set(process["loaded"]) <= set(dispositions)
+                    and all(dispositions[path] == proof for path, proof in process["loaded"].items()),
+                    "Diagnostic process source identity mismatch")
+            identities.add(process["id"])
+            if entry == principal:
+                require(process["kind"] == "snapshot" and process["exitCode"] is None,
+                        "Invalid resident process snapshot")
+                snapshots += 1
+            else:
+                require(process["kind"] == "exit" and type(process["exitCode"]) is int
+                        and 0 <= process["exitCode"] <= 255, "Invalid child process status")
+                successes[entry] += int(process["exitCode"] == 0)
+            seen = set()
+            require(isinstance(process["rows"], list) and len(process["rows"]) <= len(indexed),
+                    "Invalid service decision rows")
+            for row in process["rows"]:
+                key = (row["path"], row["id"])
+                require(set(row) == {"path", "id", "counts"} and key in indexed and key not in seen
+                        and row["path"] in process["loaded"]
+                        and set(row["counts"]) == set(indexed[key]["edges"])
+                        and all(type(count) is int and 0 <= count < 2**53 for count in row["counts"].values())
+                        and 0 < sum(row["counts"].values()) < 2**53, "Unsupported service decision edge")
+                seen.add(key)
+            points.update(edges(process["rows"]))
+        require(snapshots == 1 and points, "Missing resident service decision evidence")
+        if role == "worker":
+            require(all(successes[f"apps/worker/dist/{name}.js"] >= len(gates)
+                        for name in ("claim", "finish")), "Missing actual completed worker child evidence")
+        measurements[role] = len(points)
+        observed.update(points)
+    require(0 < len(observed) <= inventory["instrumentableEdges"] <= inventory["edgeCount"],
+            "Invalid combined service decision union")
+    print("Instrumented unit, browser and service decision edges (not qualification):", json.dumps({
+        **measurements, "union": len(observed), "instrumentable": inventory["instrumentableEdges"],
+        "total": inventory["edgeCount"]}, sort_keys=True))
+
+
 GENERAL_OPERATORS = {
     "===": "!==", "!==": "===", "==": "!=", "!=": "==",
     "<": "<=", "<=": "<", ">": ">=", ">=": ">",
@@ -1521,6 +1710,8 @@ def required_outputs(catalog):
     names.append("decision-trace.json")
     names.extend(("decision-browser-build.json", "decision-browser-build.tar",
                   "decision-browser-access.json", "decision-browser-system.json"))
+    names.extend(("decision-service-manifest.json", "decision-service-override.json",
+                  "decision-service-code.json", "decision-service-trace.json"))
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
     names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json"))
     names.append("evidence-db-coverage.json")
@@ -1582,6 +1773,7 @@ def main(folder):
     check_decision_inventory(folder)
     check_decision_trace(folder)
     check_browser_decision_trace(folder)
+    check_service_decision_trace(folder)
     check_general_mutations(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)

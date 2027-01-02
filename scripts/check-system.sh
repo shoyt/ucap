@@ -67,8 +67,15 @@ bash tests/directory/port-test.sh
 UCAP_RUNTIME_COVERAGE=1 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 bash scripts/check-python-host-coverage.sh access | tee "$UCAP_RESULTS/access.txt"
 COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
+# Run the direct service probe only after the ordinary production-image suites.
+node tests/service-decision-build.mjs "$UCAP_RESULTS/decision-inventory.json" \
+  "$UCAP_RESULTS/decision-service-manifest.json" "$UCAP_RESULTS/decision-service-override.json" \
+  "$UCAP_RESULTS/decision-service-code.json"
+python3 -I -B tests/service-decision.py "$UCAP_RESULTS"
+
 python3 -I -B tests/decision-trace-proof.py
 python3 -I -B tests/browser-decision-proof.py
+python3 -I -B tests/service-decision-proof.py
 python3 -I -B tests/publisher-source-verifiers.py
 if [[ ! -s "$UCAP_RESULTS/decision-trace.json" ]]; then
   bash scripts/check-decision-trace.sh
