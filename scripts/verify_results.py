@@ -229,6 +229,23 @@ def check_runtime_overlay(folder):
         require(unit["files"][data["original"]]["sha256"] == data["sourceSha256"],
                 "Source mapping identity drift")
 
+    browser_inventory = json.loads((folder / "browser-coverage-system.json").read_text())["bundleInventory"]
+    require({name: data["compiledSha256"] for name, data in overlay["browserMaps"].items()} == browser_inventory,
+            "Browser maps differ from captured bundle")
+    mapped_web = set()
+    for data in overlay["browserMaps"].values():
+        require(re.fullmatch(r"[0-9a-f]{64}", data["mapSha256"])
+                and type(data["dependencySourcesExcluded"]) is int
+                and data["dependencySourcesExcluded"] >= 0, "Invalid browser mapping evidence")
+        for path, digest in data["firstPartySources"].items():
+            require(re.fullmatch(r"apps/web/src/[a-zA-Z0-9_-]+\.tsx?", path)
+                    and unit["files"][path]["sha256"] == digest, "Untrusted browser source mapping")
+            mapped_web.add(path)
+    require(mapped_web, "No first-party browser source mapped")
+    require(all(row["source"] in mapped_web for row in overlay["reconciliations"] if row["service"] == "browser"),
+            "Browser reconciliation includes untrusted source")
+
+
 
 def check_runtime_lines(folder):
     report = json.loads((folder / "coverage-runtime-lines.json").read_text())
@@ -239,6 +256,7 @@ def check_runtime_lines(folder):
             and report["qualifies"] is False, "Wrong line evidence scope")
     require(set(report["files"]) == set(unit["files"]), "Line inventory drift")
     mapped = {entry["original"] for entry in overlay["maps"].values()}
+    mapped.update(path for entry in overlay["browserMaps"].values() for path in entry["firstPartySources"])
     summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
     raw_paths = set()
     for path, data in report["files"].items():

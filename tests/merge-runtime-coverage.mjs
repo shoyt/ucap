@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCoverageMap, createFileCoverage } from "@vitest/istanbul-lib-coverage";
 import convert from "ast-v8-to-istanbul";
 import { parseAstAsync } from "vite";
+import { browserMapEvidence, buildBrowserMaps, remapBrowser } from "./browser-source-coverage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -244,6 +245,38 @@ async function main(folder) {
       }
     }
   }
+  const browserSnapshots = ["system", "access"].map((suite) => {
+    const snapshot = json(join(folder, `browser-coverage-${suite}.json`));
+    assert.equal(snapshot.scope, "disposable-chromium-raw-v8");
+    assert.equal(snapshot.qualifies, false);
+    assert.equal(snapshot.suite, suite);
+    return snapshot;
+  });
+  const browserInventory = browserSnapshots[0].bundleInventory;
+  const browserBuilds = buildBrowserMaps(browserInventory, unitInventory);
+  for (const snapshot of browserSnapshots) {
+    assert.deepEqual(snapshot.bundleInventory, browserInventory);
+    assert.deepEqual(Object.keys(snapshot.scripts).sort(), [...browserBuilds.keys()].sort());
+    for (const [name, record] of Object.entries(snapshot.scripts)) {
+      const build = browserBuilds.get(name);
+      assert.equal(record.sha256, build.compiledSha256);
+      assert.equal(record.length, build.code.length);
+      const mapped = await remapBrowser(name, build, record.functions);
+      for (const [original, data] of mapped) {
+        const unitFile = report.get(original);
+        assert.ok(unitFile);
+        const lineFile = lines.get(original);
+        unionLines(lineFile.runtime, sourceLines(data, lineFile.maxLine));
+        reconciliations.push({
+          suite: snapshot.suite,
+          service: "browser",
+          phase: "final",
+          source: original,
+          ...mergeExact(unitFile, data),
+        });
+      }
+    }
+  }
   const merged = Object.fromEntries([...report.values()].map((data) => [data.path, data]));
   const summary = createCoverageMap(merged).getCoverageSummary().data;
   for (const metric of ["lines", "statements", "functions", "branches"]) {
@@ -277,9 +310,10 @@ async function main(folder) {
             },
           ]),
         ),
+        browserMaps: browserMapEvidence(browserBuilds),
         missing: [
           "unmatched runtime locations",
-          "browser",
+          "unmatched browser locations and unobserved client behavior",
           "isolated evaluator",
           "one-off services",
           "Python and shell",
