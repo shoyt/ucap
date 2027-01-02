@@ -73,11 +73,47 @@ def summarize(root, report):
                                              "independent decision-edge coverage", "mutations"]}
 
 
+def empty_access_metrics(report, unit):
+    """A genuinely empty coverage.py process DB can omit the branch inventory.
+
+    Validate every zero-hit source line against the independent branch-bearing
+    unit inventory. No claim is made about unobserved access-suite arcs.
+    """
+    require(report["meta"]["version"] == VERSION and report["meta"]["branch_coverage"] is False
+            and set(report["files"]) == set(unit["files"]), "Unexpected empty access coverage inventory")
+    total = 0
+    for path, data in report["files"].items():
+        expected = unit["files"][path]
+        lines = set(expected["executed_lines"]) | set(expected["missing_lines"])
+        missing = data["missing_lines"]
+        require(data["executed_lines"] == [] and data["excluded_lines"] == []
+                and len(missing) == len(lines) and all(type(line) is int for line in missing)
+                and set(missing) == lines and "executed_branches" not in data and "missing_branches" not in data,
+                "Nonzero or inconsistent empty access source report")
+        summary = data["summary"]
+        require(summary["num_statements"] == summary["missing_lines"] == len(lines)
+                and summary["covered_lines"] == summary["excluded_lines"] == 0
+                and not any("branch" in key for key in summary), "Empty access source count drift")
+        total += len(lines)
+    summary = report["totals"]
+    require(summary["num_statements"] == summary["missing_lines"] == total
+            and summary["covered_lines"] == summary["excluded_lines"] == 0
+            and not any("branch" in key for key in summary), "Empty access aggregate count drift")
+    return {"lines": {"total": total, "covered": 0}, "branches": None}
+
+
 def combine(root, reports):
     """Reconcile exact executable lines and arcs, never sum overlapping hits."""
     require(set(reports) == {"unit", "system", "access"}, "Python coverage suites mismatch")
-    inventories = {suite: summarize(root, report) for suite, report in reports.items()}
+    empty_access = reports["access"]["meta"]["branch_coverage"] is False
+    inventories = {suite: summarize(root, report) for suite, report in reports.items()
+                   if not (suite == "access" and empty_access)}
     unit = inventories["unit"]
+    suite_metrics = {suite: inventory["metrics"] for suite, inventory in inventories.items()}
+    suite_status = {suite: "branch-bearing" for suite in inventories}
+    if empty_access:
+        suite_metrics["access"] = empty_access_metrics(reports["access"], reports["unit"])
+        suite_status["access"] = "zero-source-execution-no-branch-measurement"
     # These three actual host entry points execute through the measured interpreter.
     required = {"scripts/check-host.py", "scripts/provision-synthetic-git.py", "scripts/ucap.py"}
     require(all(inventories["system"]["files"][path]["lines"]["covered"] > 0 for path in required),
@@ -93,6 +129,10 @@ def combine(root, reports):
             expected = None
             union = set()
             for suite, report in reports.items():
+                if suite == "access" and empty_access:
+                    # Its complete zero-hit line inventory was already reconciled;
+                    # no branch inventory exists and no hits of either kind are credited.
+                    continue
                 require(inventories[suite]["files"][path]["sha256"] == baseline["sha256"],
                         "Python source digest mismatch")
                 data = report["files"][path]
@@ -110,7 +150,7 @@ def combine(root, reports):
         files[path] = record
     return {"scope": "python-unit-and-disposable-host-process-source-only", "qualifies": False,
             "provider": VERSION, "metrics": metrics, "files": files,
-            "suiteMetrics": {suite: inventory["metrics"] for suite, inventory in inventories.items()},
+            "suiteMetrics": suite_metrics, "suiteStatus": suite_status,
             "missingQualificationEvidence": ["absolute-interpreter launcher invocations",
                                              "container and other unobserved processes", "shell",
                                              "independent decision-edge coverage", "mutations"]}

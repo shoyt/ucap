@@ -72,6 +72,33 @@ class PythonInventory(unittest.TestCase):
             self.assertFalse(result["qualifies"])
             self.assertEqual(result["metrics"], {"lines": {"total": 9, "covered": 9},
                                                  "branches": {"total": 6, "covered": 6}})
+            # The real access suite can run no file-based production Python.
+            # Coverage.py then reports zero lines and does not emit a branch inventory.
+            empty_access = report([], [])
+            empty_access["meta"]["branch_coverage"] = False
+            for data in empty_access["files"].values():
+                for key in ("executed_branches", "missing_branches"):
+                    del data[key]
+                for key in ("covered_branches", "missing_branches", "num_branches"):
+                    del data["summary"][key]
+            for key in ("covered_branches", "missing_branches", "num_branches"):
+                del empty_access["totals"][key]
+            empty_reports = {**reports, "access": empty_access}
+            result_empty = combine(root, empty_reports)
+            self.assertEqual(result_empty["metrics"], result["metrics"])
+            self.assertIsNone(result_empty["suiteMetrics"]["access"]["branches"])
+            self.assertEqual(result_empty["suiteStatus"]["access"], "zero-source-execution-no-branch-measurement")
+            for change in (
+                lambda value: value["access"]["files"][paths[0]].update(executed_lines=[1]),
+                lambda value: value["access"]["files"][paths[0]].update(missing_lines=[1, 2, 3]),
+                lambda value: value["access"]["files"][paths[0]].update(executed_branches=[]),
+                lambda value: value["access"]["totals"].update(covered_lines=1),
+                lambda value: value["access"]["files"].pop(paths[0]),
+            ):
+                changed = copy.deepcopy(empty_reports)
+                change(changed)
+                with self.assertRaises(ValueError):
+                    combine(root, changed)
             for change in (
                 lambda value: value.pop("access"),
                 lambda value: value.update(system=report([], [])),
