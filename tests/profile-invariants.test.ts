@@ -3,18 +3,18 @@ import { expect, it, vi } from "vitest";
 import {
   aiProfile,
   calculate as calculatePolicy,
+  sourcePin as calculateSourcePin,
+  validSourceBinding as checkSourceBinding,
   type Decision,
   type Evaluation,
   evaluate as evaluatePolicy,
   evaluateSnapshot as evaluateStoredSnapshot,
-  profile,
-  profileFor as selectProfile,
-  type Rule,
   snapshot as lookupSnapshot,
   sourceFor as lookupSource,
-  sourcePin as calculateSourcePin,
+  profile,
+  type Rule,
+  profileFor as selectProfile,
   validateResult,
-  validSourceBinding as checkSourceBinding,
 } from "../packages/core/src/profile.js";
 
 // An unexpected domain exception is a failed behavioral assertion on a

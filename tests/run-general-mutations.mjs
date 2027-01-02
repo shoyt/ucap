@@ -262,6 +262,8 @@ const remaining = Object.entries(reports).flatMap(([path, report]) =>
 console.log(
   "General mutation gap priorities (not qualification):",
   JSON.stringify(
-    Object.keys(reports).flatMap((path) => remaining.filter((row) => row.path === path).slice(0, 24)),
+    Object.keys(reports).flatMap((path) =>
+      remaining.filter((row) => row.path === path).slice(0, 24),
+    ),
   ),
 );
