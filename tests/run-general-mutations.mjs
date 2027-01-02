@@ -1,0 +1,205 @@
+// Actual partial general mutation execution on two fixed, pure, synthetic unit suites.
+// The full source inventory stays in the denominator; unexecuted entries earn no credit.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { digest, parseSource, replaceSite } from "./general-mutation-inventory.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const targets = {
+  "apps/api/src/source-admission.ts": {
+    dependencies: [],
+    suite: "tests/source-admission.test.ts",
+  },
+  "packages/core/src/guidance.ts": {
+    dependencies: [
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/guidance-invariants.test.ts",
+  },
+};
+const [, , inventoryPath, output] = process.argv;
+assert.equal(process.argv.length, 4);
+const raw = readFileSync(inventoryPath);
+const inventory = JSON.parse(raw);
+assert.equal(inventory.scope, "partial-js-ts-general-mutation-operator-inventory");
+assert.equal(inventory.qualifies, false);
+const reports = {};
+let attempted = 0;
+let completed = 0;
+let detected = 0;
+for (const [source, { dependencies, suite }] of Object.entries(targets)) {
+  const record = inventory.files[source];
+  assert.ok(record?.mutants.length > 0 && record.mutants.length <= 160);
+  const original = readFileSync(join(root, source), "utf8");
+  assert.equal(digest(original), record.sha256);
+  const workspace = mkdtempSync(join(tmpdir(), "ucap-general-mutants-"));
+  try {
+    for (const path of [source, ...dependencies, suite]) {
+      mkdirSync(dirname(join(workspace, path)), { recursive: true });
+      copyFileSync(join(root, path), join(workspace, path));
+    }
+    symlinkSync(join(root, "node_modules"), join(workspace, "node_modules"), "dir");
+    writeFileSync(join(workspace, "package.json"), '{"private":true,"type":"module"}\n');
+    const home = join(workspace, "home");
+    mkdirSync(home);
+    function run(code) {
+      writeFileSync(join(workspace, source), code);
+      const reportPath = join(workspace, "result.json");
+      rmSync(reportPath, { force: true });
+      const result = spawnSync(
+        process.execPath,
+        [
+          join(root, "node_modules/vitest/vitest.mjs"),
+          "run",
+          "--root",
+          workspace,
+          suite,
+          "--reporter=json",
+          "--outputFile.json",
+          reportPath,
+        ],
+        {
+          cwd: workspace,
+          env: {
+            PATH: process.env.PATH,
+            HOME: home,
+            TMPDIR: home,
+            LANG: "C.UTF-8",
+            TZ: "UTC",
+            CI: "1",
+          },
+          timeout: 30000,
+          encoding: "utf8",
+          maxBuffer: 1024 * 1024,
+        },
+      );
+      assert.ok(!result.error && !result.signal && [0, 1].includes(result.status));
+      const report = JSON.parse(readFileSync(reportPath, "utf8"));
+      assert.equal(report.testResults.length, 1);
+      assert.equal(report.numPendingTests, 0);
+      assert.equal(report.numTodoTests, 0);
+      const tests = report.testResults[0].assertionResults;
+      assert.equal(tests.length, report.numTotalTests);
+      assert.equal(new Set(tests.map((test) => test.title)).size, tests.length);
+      assert.ok(tests.every((test) => ["passed", "failed"].includes(test.status)));
+      const failed = tests.filter((test) => test.status === "failed");
+      assert.equal(report.numFailedTests, failed.length);
+      assert.equal(report.numPassedTests, tests.length - failed.length);
+      assert.equal(result.status, failed.length ? 1 : 0);
+      assert.equal(report.success, failed.length === 0);
+      return {
+        titles: tests.map((test) => test.title).sort(),
+        failedTests: failed.map((test) => test.title).sort(),
+        assertionFailedTests: failed
+          .filter((test) =>
+            test.failureMessages.some(
+              (message) =>
+                message.includes(join(workspace, suite)) &&
+                (message.startsWith("AssertionError:") ||
+                  (message.startsWith("Error: promise resolved ") &&
+                    message.includes("instead of rejecting") &&
+                    message.includes("Assertion.__VITEST_REJECTS__"))),
+            ),
+          )
+          .map((test) => test.title)
+          .sort(),
+        exitCode: result.status,
+      };
+    }
+    const baseline = run(original);
+    assert.ok(baseline.exitCode === 0 && baseline.titles.length > 0);
+    const outcomes = [];
+    for (const row of record.mutants) {
+      const changed = replaceSite(original, row.sites[0]);
+      assert.equal(digest(changed), row.mutatedSha256);
+      let outcome = {
+        id: row.id,
+        result: "syntax-invalid",
+        exitCode: null,
+        failedTests: [],
+        assertionFailedTests: [],
+      };
+      try {
+        parseSource(source, changed);
+      } catch {
+        outcomes.push(outcome);
+        continue;
+      }
+      attempted++;
+      try {
+        const result = run(changed);
+        assert.deepEqual(result.titles, baseline.titles);
+        completed++;
+        const { failedTests, assertionFailedTests, exitCode } = result;
+        const classification =
+          exitCode === 0
+            ? "survived"
+            : assertionFailedTests.length > 0
+              ? "behavior-detected"
+              : "non-assertion-failure";
+        outcome = {
+          id: row.id,
+          result: classification,
+          exitCode,
+          failedTests,
+          assertionFailedTests,
+        };
+        if (classification === "behavior-detected") detected++;
+      } catch {
+        outcome.result = "infrastructure-error";
+      }
+      outcomes.push(outcome);
+    }
+    reports[source] = {
+      materials: Object.fromEntries(
+        [source, ...dependencies, suite].map((path) => [
+          path,
+          digest(readFileSync(join(root, path))),
+        ]),
+      ),
+      baseline: { exitCode: 0, tests: baseline.titles },
+      outcomes,
+    };
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
+const selected = Object.values(reports).reduce((sum, report) => sum + report.outcomes.length, 0);
+const result = {
+  scope: "partial-general-mutant-behavioral-run",
+  qualifies: false,
+  inventorySha256: digest(raw),
+  total: inventory.total,
+  selected,
+  attempted,
+  completed,
+  detected,
+  unselected: inventory.total - selected,
+  reports,
+};
+writeFileSync(resolve(output), `${JSON.stringify(result)}\n`);
+console.log(
+  "General mutation rehearsal (not qualification):",
+  JSON.stringify({
+    selected,
+    attempted,
+    completed,
+    detected,
+    total: inventory.total,
+    unselected: result.unselected,
+  }),
+);

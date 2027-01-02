@@ -36,6 +36,9 @@ jobs:
           python3 -I -B tests/decision-trace-proof.py
           python3 -I -B tests/publisher-source-verifiers.py
           UCAP_RESULTS=results bash scripts/check-decision-trace.sh
+          node tests/general-mutation-inventory-check.mjs
+          python3 -I -B tests/general-mutation-proof.py
+          UCAP_RESULTS=results bash scripts/check-general-mutations.sh
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
           python3 -I -B tests/shell-coverage-proof.py

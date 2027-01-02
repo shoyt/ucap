@@ -62,6 +62,11 @@ python3 -I -B tests/publisher-source-verifiers.py
 if [[ ! -s "$UCAP_RESULTS/decision-trace.json" ]]; then
   bash scripts/check-decision-trace.sh
 fi
+node tests/general-mutation-inventory-check.mjs
+python3 -I -B tests/general-mutation-proof.py
+if [[ ! -s "$UCAP_RESULTS/general-mutation-results.json" ]]; then
+  bash scripts/check-general-mutations.sh
+fi
 if [[ ! -s "$UCAP_RESULTS/python-coverage-raw.json" || ! -s "$UCAP_RESULTS/python-coverage-inventory.json" ]]; then
   bash scripts/check-python-coverage.sh
 fi

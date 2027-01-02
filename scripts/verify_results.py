@@ -1230,6 +1230,142 @@ def check_decision_trace(folder):
         "total": trace["edgeCount"], "passingTests": passed}, sort_keys=True))
 
 
+
+GENERAL_OPERATORS = {
+    "===": "!==", "!==": "===", "==": "!=", "!=": "==",
+    "<": "<=", "<=": "<", ">": ">=", ">=": ">",
+    "&&": "||", "||": "&&", "??": "||", "&&=": "||=", "||=": "&&=", "??=": "||=",
+    "+": "-", "-": "+", "*": "/", "/": "*", "%": "*",
+    "+=": "-=", "-=": "+=", "*=": "/=", "/=": "*=",
+}
+GENERAL_TARGETS = {
+    "apps/api/src/source-admission.ts": ("tests/source-admission.test.ts",),
+    "packages/core/src/guidance.ts": ("packages/core/src/profile.ts", "contracts/fixtures.json",
+                                      "contracts/repository-sources.json", "tests/guidance-invariants.test.ts"),
+}
+
+
+def check_general_mutations(folder):
+    root = Path(__file__).resolve().parents[1]
+    raw = (folder / "general-mutation-inventory.json").read_bytes()
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    inventory = json.loads(raw)
+    require(set(inventory) == {"scope", "qualifies", "sourceFiles", "total", "sites", "files"}
+            and inventory["scope"] == "partial-js-ts-general-mutation-operator-inventory"
+            and inventory["qualifies"] is False
+            and set(inventory["files"]) == set(unit["files"])
+            and type(inventory["sourceFiles"]) is int
+            and inventory["sourceFiles"] == unit["sourceFiles"] == len(unit["files"]),
+            "General mutation inventory mismatch")
+    total = sites = 0
+    for path, record in inventory["files"].items():
+        source = root / path
+        payload = source.read_bytes()
+        base = payload.decode("utf-8").encode("utf-16-le")
+        require(source.is_file() and not source.is_symlink()
+                and set(record) == {"sha256", "mutants"}
+                and record["sha256"] == unit["files"][path]["sha256"] == hashlib.sha256(payload).hexdigest()
+                and isinstance(record["mutants"], list), "General mutant source mismatch")
+        unique = set()
+        locations = set()
+        for mutant in record["mutants"]:
+            require(set(mutant) == {"id", "mutatedSha256", "sites"}
+                    and re.fullmatch(r"[a-f0-9]{64}", mutant["id"])
+                    and mutant["id"] == mutant["mutatedSha256"] and mutant["id"] not in unique
+                    and isinstance(mutant["sites"], list) and mutant["sites"], "Invalid unique mutant")
+            unique.add(mutant["id"])
+            for site in mutant["sites"]:
+                require(set(site) == {"start", "end", "operator", "original", "replacement"}
+                        and type(site["start"]) is int and type(site["end"]) is int
+                        and 0 <= 2 * site["start"] < 2 * site["end"] <= len(base)
+                        and isinstance(site["original"], str) and isinstance(site["replacement"], str),
+                        "Invalid general mutation site")
+                start, end = 2 * site["start"], 2 * site["end"]
+                original, replacement, operator = site["original"], site["replacement"], site["operator"]
+                location = (start, end, replacement)
+                require(location not in locations and base[start:end].decode("utf-16-le") == original
+                        and original != replacement, "General mutation location mismatch")
+                locations.add(location)
+                if operator == "operator":
+                    require(GENERAL_OPERATORS.get(original) == replacement, "Unsupported general operator")
+                elif operator == "update":
+                    require((original, replacement) in (("++", "--"), ("--", "++")), "Invalid update mutant")
+                elif operator == "negation":
+                    require((original, replacement) == ("!", "!!"), "Invalid negation mutant")
+                elif operator == "boolean":
+                    require((original, replacement) in (("true", "false"), ("false", "true")),
+                            "Invalid boolean mutant")
+                else:
+                    require(operator == "integer" and re.fullmatch(r"0|[1-9][0-9]*", original)
+                            and re.fullmatch(r"-?(0|[1-9][0-9]*)", replacement)
+                            and abs(int(original) - int(replacement)) == 1
+                            and max(abs(int(original)), abs(int(replacement))) < 2**53,
+                            "Invalid bounded integer mutant")
+                changed = (base[:start] + replacement.encode("utf-16-le") + base[end:]).decode("utf-16-le").encode()
+                require(hashlib.sha256(changed).hexdigest() == mutant["mutatedSha256"],
+                        "Mutant bytes mismatch")
+                sites += 1
+            total += 1
+    require(type(inventory["total"]) is int and inventory["total"] == total
+            and type(inventory["sites"]) is int and inventory["sites"] == sites
+            and 0 < total <= 20_000 and total <= sites <= 25_000, "General mutant totals mismatch")
+    result = json.loads((folder / "general-mutation-results.json").read_text())
+    require(set(result) == {"scope", "qualifies", "inventorySha256", "total", "selected", "attempted",
+                            "completed", "detected", "unselected", "reports"}
+            and result["scope"] == "partial-general-mutant-behavioral-run"
+            and result["qualifies"] is False and result["inventorySha256"] == hashlib.sha256(raw).hexdigest()
+            and set(result["reports"]) == set(GENERAL_TARGETS), "General mutation result scope mismatch")
+    selected = attempted = completed = detected = 0
+    for path, dependencies in GENERAL_TARGETS.items():
+        report = result["reports"][path]
+        require(set(report) == {"materials", "baseline", "outcomes"}
+                and report["materials"] == {source: hashlib.sha256((root / source).read_bytes()).hexdigest()
+                                            for source in (path, *dependencies)},
+                "General mutation test material mismatch")
+        baseline = report["baseline"]
+        require(set(baseline) == {"exitCode", "tests"} and type(baseline["exitCode"]) is int
+                and baseline["exitCode"] == 0 and isinstance(baseline["tests"], list)
+                and all(isinstance(title, str) and 0 < len(title) <= 512 for title in baseline["tests"])
+                and len(baseline["tests"]) == len(set(baseline["tests"])) > 0,
+                "General mutation baseline refused")
+        remaining = {mutant["id"] for mutant in inventory["files"][path]["mutants"]}
+        require(0 < len(remaining) <= 160, "General mutation execution bound")
+        for row in report["outcomes"]:
+            require(set(row) == {"id", "result", "exitCode", "failedTests", "assertionFailedTests"}
+                    and row["id"] in remaining, "Unexpected general mutant result")
+            remaining.remove(row["id"])
+            selected += 1
+            status = row["result"]
+            failed = row["failedTests"]
+            assertions = row["assertionFailedTests"]
+            require(isinstance(failed, list) and isinstance(assertions, list)
+                    and len(failed) == len(set(failed)) and len(assertions) == len(set(assertions))
+                    and set(assertions) <= set(failed) <= set(baseline["tests"]), "General mutation test mismatch")
+            if status in ("syntax-invalid", "infrastructure-error"):
+                require(row["exitCode"] is None and not failed and not assertions,
+                        "Invalid failed-infrastructure mutation claim")
+                attempted += int(status == "infrastructure-error")
+            else:
+                attempted += 1
+                completed += 1
+                require(type(row["exitCode"]) is int, "Invalid general mutant exit code")
+                if status == "survived":
+                    require(row["exitCode"] == 0 and not failed and not assertions, "Invalid survivor proof")
+                elif status == "behavior-detected":
+                    require(row["exitCode"] == 1 and bool(assertions), "Missing behavioral assertion")
+                    detected += 1
+                else:
+                    require(status == "non-assertion-failure" and row["exitCode"] == 1
+                            and bool(failed) and not assertions, "Invalid nondetection proof")
+        require(not remaining, "Missing selected general mutant results")
+    values = {"total": total, "selected": selected, "attempted": attempted, "completed": completed,
+              "detected": detected, "unselected": total - selected}
+    require(all(type(result[key]) is int and result[key] == count for key, count in values.items())
+            and 0 <= detected <= completed <= attempted <= selected <= total,
+            "General mutant aggregate mismatch")
+    print("Partial general mutation measurement (not qualification):", json.dumps(values, sort_keys=True))
+
+
 def check_source_pressure(folder):
     report = json.loads((folder / "source-pressure.json").read_text())
     expected = {"scope": "disposable-source-pressure", "qualifies": False,
@@ -1273,6 +1409,7 @@ def required_outputs(catalog):
     names.append("source-pressure.json")
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
+    names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
     names.append("editor-retry.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
@@ -1332,6 +1469,7 @@ def main(folder):
     check_source_pressure(folder)
     check_decision_inventory(folder)
     check_decision_trace(folder)
+    check_general_mutations(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
