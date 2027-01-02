@@ -25,6 +25,7 @@ mkdir -p "$UCAP_RESULTS"
 bash scripts/start.sh
 if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
   python3 -I -B tests/provision-coverage.py "$UCAP_RESULTS/provision-coverage.json"
+  python3 -I -B tests/project-guard-live.py "$UCAP_RESULTS/project-guard.json"
 fi
 python3 -I -B tests/isolation_runtime.py 2>&1 | tee "$UCAP_RESULTS/runtime.txt"
 python3 -I -B tests/isolation.py -v 2>&1 | tee "$UCAP_RESULTS/launcher.txt"

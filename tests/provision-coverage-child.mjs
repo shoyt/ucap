@@ -132,7 +132,8 @@ try {
     "uninitialized-denied",
     "Uninitialized secret set",
   );
-  run("create", [], 0, "created", "");
+  deniedUnchanged("validate-uninitialized", [], "uninitialized-denied", "Uninitialized secret set");
+  run("create", ["initialize"], 0, "created", "");
   for (const path of passwords) inspect(path, 64, 0o444);
   inspect(key, 32, 0o400);
   const before = snapshot();
@@ -163,6 +164,12 @@ try {
   } finally {
     clear(before);
   }
+  deniedUnchanged(
+    "initialize-repeat",
+    ["initialize"],
+    "initialize-denied",
+    "Secret set already initialized",
+  );
   deniedUnchanged("stage-duplicate", ["stage", "2"], "overwrite-denied", "EEXIST");
   for (const [label, args] of [
     ["stage-missing-version", ["stage"]],

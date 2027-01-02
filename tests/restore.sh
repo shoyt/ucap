@@ -96,6 +96,7 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
   checked=$(clock_ms)
   echo 'PASS encrypted snapshots and separate key recovery credentials'
 
+  COMPOSE_PROJECT_NAME="$target" python3 -I -B scripts/prepare-project.py --prepare
   dest up -d --wait db
   # Provision fresh database roles and ACLs. Replace only the new disposable schema.
   dest exec -T db bash /migrations/migrate.sh >/dev/null

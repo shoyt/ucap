@@ -616,9 +616,11 @@ async function main(folder) {
   });
   const provisionCases = {
     "stage-uninitialized": 1,
+    "validate-uninitialized": 1,
     create: 0,
     repeat: 0,
     stage: 0,
+    "initialize-repeat": 1,
     "stage-duplicate": 1,
     "stage-missing-version": 1,
     "stage-leading-zero": 1,

@@ -130,6 +130,7 @@ def main():
     require(not compose("ps", "-aq") and not run("docker", "volume", "ls", "-q",
             "--filter", f"name={project}_"), "Expected a fresh project")
     try:
+        run(sys.executable, "-I", "-B", "scripts/prepare-project.py", "--prepare", timeout=150)
         compose("up", "-d", "--wait", "db")
         compose("exec", "-T", "db", "bash", "/migrations/migrate.sh")
         compose("up", "-d", "--no-deps", "--wait", "worker", "api")

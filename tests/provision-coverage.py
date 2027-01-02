@@ -17,9 +17,11 @@ MOUNTS = {"db-secret": "/run/db", "api-secret": "/run/api", "worker-secret": "/r
           "bootstrap-secret": "/run/bootstrap", "keys": "/run/keys"}
 SCENARIOS = {
     "stage-uninitialized": (1, "uninitialized-denied"),
+    "validate-uninitialized": (1, "uninitialized-denied"),
     "create": (0, "created"),
     "repeat": (0, "preserved"),
     "stage": (0, "staged"),
+    "initialize-repeat": (1, "initialize-denied"),
     "stage-duplicate": (1, "overwrite-denied"),
     "stage-missing-version": (1, "invalid-stage-denied"),
     "stage-leading-zero": (1, "invalid-stage-denied"),

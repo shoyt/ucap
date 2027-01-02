@@ -64,14 +64,17 @@ function verifySecret(path, hex) {
 const present = required.filter((path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined);
 if (present.length && present.length !== required.length)
   throw Error("Incomplete secret set. Restore original volumes.");
+const initializing = process.argv.length === 3 && process.argv[2] === "initialize";
 if (!present.length) {
-  if (process.argv.length !== 2) throw Error("Uninitialized secret set.");
+  if (!initializing) throw Error("Uninitialized secret set. Run the guarded installer.");
   for (const path of paths) writeSecret(path, true);
   writeSecret(key, false);
+} else if (initializing) {
+  throw Error("Secret set already initialized.");
 }
 for (const path of required) verifySecret(path, path !== key);
 
-if (process.argv.length > 2) {
+if (process.argv.length > 2 && !initializing) {
   const [, , command, raw] = process.argv;
   if (
     command !== "stage" ||

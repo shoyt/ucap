@@ -11,6 +11,7 @@ dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
 cleanup() { dc down --volumes --timeout 5; }
 trap cleanup EXIT
+python3 -I -B scripts/prepare-project.py --prepare
 dc up -d --wait db
 dc exec -T db bash /migrations/migrate.sh
 dc exec -T db psql -Xq -U postgres -d ucap -v ON_ERROR_STOP=1 < tests/verify-framework.sql

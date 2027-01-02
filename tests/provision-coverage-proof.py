@@ -9,7 +9,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import PROVISION_SOURCE, PROVISION_SCENARIOS, check_provision_coverage
+from verify_results import (PROVISION_SOURCE, PROVISION_SCENARIOS, PROJECT_GUARD_SCENARIOS,
+                            check_provision_coverage, check_project_guard)
 
 
 class ProvisionEvidence(unittest.TestCase):
@@ -57,6 +58,35 @@ class ProvisionEvidence(unittest.TestCase):
                 proof.write_text(json.dumps(changed))
                 with self.assertRaises(ValueError):
                     check_provision_coverage(folder)
+
+
+    def test_rejects_changed_project_guard_outcomes(self):
+        materials = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+                     for path in ("scripts/prepare-project.py", "scripts/launcher.py",
+                                  PROVISION_SOURCE, "compose.yaml", "tests/runtime-coverage.compose.yaml",
+                                  "tests/project-guard-live.py")}
+        record = {"scope": "disposable-project-volume-guard", "qualifies": False,
+                  "project": "ucap-guard-00000000-0000-4000-8000-000000000000",
+                  "cleanupVerified": True, "scenarios": dict(PROJECT_GUARD_SCENARIOS),
+                  "materials": materials}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            proof = folder / "project-guard.json"
+            proof.write_text(json.dumps(record))
+            check_project_guard(folder)
+            for change in (
+                lambda value: value.update(qualifies=True),
+                lambda value: value.update(cleanupVerified=False),
+                lambda value: value.update(project="ucap"),
+                lambda value: value["scenarios"].pop("missing-all-secrets"),
+                lambda value: value["scenarios"].update({"missing-pgdata": "created"}),
+                lambda value: value["materials"].update({"scripts/prepare-project.py": "0" * 64}),
+            ):
+                changed = copy.deepcopy(record)
+                change(changed)
+                proof.write_text(json.dumps(changed))
+                with self.assertRaises(ValueError):
+                    check_project_guard(folder)
 
 
 if __name__ == "__main__":

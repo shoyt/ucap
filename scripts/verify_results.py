@@ -691,9 +691,11 @@ def check_oneoff_coverage(folder):
 PROVISION_SOURCE = "deploy/provision.mjs"
 PROVISION_SCENARIOS = {
     "stage-uninitialized": (1, "uninitialized-denied"),
+    "validate-uninitialized": (1, "uninitialized-denied"),
     "create": (0, "created"),
     "repeat": (0, "preserved"),
     "stage": (0, "staged"),
+    "initialize-repeat": (1, "initialize-denied"),
     "stage-duplicate": (1, "overwrite-denied"),
     "stage-missing-version": (1, "invalid-stage-denied"),
     "stage-leading-zero": (1, "invalid-stage-denied"),
@@ -746,6 +748,28 @@ def check_provision_coverage(folder):
         check_runtime_scripts(row["scripts"], inventory, lengths, PROVISION_SOURCE)
         require(any(r["count"] > 0 for fn in row["scripts"][PROVISION_SOURCE]["functions"] for r in fn["ranges"]),
                 "Missing provision execution")
+
+
+PROJECT_GUARD_SCENARIOS = {
+    "fresh-and-repeat": "initialized-once-and-validated",
+    "recreated-empty-objects": "validate-only-denied",
+    "missing-all-secrets": "refused-without-creation",
+    **{f"missing-{key}": "refused-without-creation" for key in
+       ("db-secret", "api-secret", "worker-secret", "bootstrap-secret", "keys", "pgdata", "evidence")},
+}
+
+
+def check_project_guard(folder):
+    report = json.loads((folder / "project-guard.json").read_text())
+    materials = {path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+                 for path in ("scripts/prepare-project.py", "scripts/launcher.py",
+                              "deploy/provision.mjs", "compose.yaml", "tests/runtime-coverage.compose.yaml",
+                              "tests/project-guard-live.py")}
+    require(set(report) == {"scope", "qualifies", "project", "cleanupVerified", "scenarios", "materials"}
+            and report["scope"] == "disposable-project-volume-guard" and report["qualifies"] is False
+            and re.fullmatch(r"ucap-guard-[a-f0-9-]{36}", report["project"])
+            and report["cleanupVerified"] is True and report["scenarios"] == PROJECT_GUARD_SCENARIOS
+            and report["materials"] == materials, "Project guard evidence identity or outcomes changed")
 
 
 def check_runtime_overlay(folder):
@@ -1031,6 +1055,7 @@ def required_outputs(catalog):
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
     names.append("provision-coverage.json")
+    names.append("project-guard.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
@@ -1079,6 +1104,7 @@ def main(folder):
     check_guidance_coverage(folder)
     check_oneoff_coverage(folder)
     check_provision_coverage(folder)
+    check_project_guard(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
