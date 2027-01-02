@@ -29,6 +29,7 @@ jobs:
           python3 -I -B scripts/coverage_inventory.py results/coverage-vitest/coverage-summary.json > results/coverage-vitest-inventory.json
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
+          UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh
       - name: Configure rootless Docker on this disposable Linux runner
         run: |

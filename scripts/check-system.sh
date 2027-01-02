@@ -33,6 +33,9 @@ if [[ ! -s "$UCAP_RESULTS/coverage-vitest/coverage-final.json" || ! -s "$UCAP_RE
   node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory="$UCAP_RESULTS/coverage-vitest"
   python3 -I -B scripts/coverage_inventory.py "$UCAP_RESULTS/coverage-vitest/coverage-summary.json" > "$UCAP_RESULTS/coverage-vitest-inventory.json"
 fi
+if [[ ! -s "$UCAP_RESULTS/python-coverage-raw.json" || ! -s "$UCAP_RESULTS/python-coverage-inventory.json" ]]; then
+  bash scripts/check-python-coverage.sh
+fi
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs
 python3 -I -B tests/coverage-lines.py

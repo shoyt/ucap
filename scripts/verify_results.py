@@ -214,6 +214,15 @@ def check_runtime_coverage(folder):
 SDK_NATIVE = {"build": "sdk/javascript/build.mjs", "native": "sdk/javascript/index.mjs"}
 
 
+def check_python_coverage(folder):
+    import runpy
+    summarize = runpy.run_path(str(Path(__file__).with_name("python_coverage_inventory.py")))["summarize"]
+    raw = json.loads((folder / "python-coverage-raw.json").read_text())
+    inventory = json.loads((folder / "python-coverage-inventory.json").read_text())
+    require(summarize(Path(__file__).resolve().parents[1], raw) == inventory,
+            "Python source inventory or coverage drift")
+
+
 def check_sdk_coverage(folder):
     report = json.loads((folder / "sdk-native-coverage.json").read_text())
     unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
@@ -337,7 +346,7 @@ def required_outputs(catalog):
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
-    names.append("sdk-native-coverage.json")
+    names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
@@ -354,13 +363,15 @@ def main(folder):
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_sdk_coverage(folder)
+    check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
     # Public, bounded numeric diagnostics only; the artifacts retain the full evidence.
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     lines = json.loads((folder / "coverage-runtime-lines.json").read_text())
     print("Coverage measurement (not qualification):", json.dumps({
-        "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"]
+        "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"],
+        "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"]
     }, sort_keys=True))
     digests = {}
     for name in required_outputs(catalog):
