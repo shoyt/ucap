@@ -145,9 +145,14 @@ try {
   await page.getByText(/Connection interrupted/).waitFor();
   assert(await button("Create role").isDisabled());
   assert(await button("Edit", row("Retry auditors")).isDisabled());
-  await refresh.click();
-  await page.getByText("Up to date", { exact: true }).waitFor();
+  await button("Refresh", page.getByRole("alert")).click();
+  await page.locator("article[aria-busy=false]").waitFor();
   assert(!(await button("Create role").isDisabled()));
+  await refresh.click();
+  const updated = page.getByRole("alert").filter({ hasText: "Up to date" });
+  await updated.waitFor();
+  await button("Close", updated).click();
+  await updated.waitFor({ state: "hidden" });
   console.log("PASS interrupted administration refresh disables changes until recovery");
   console.log("PASS duplicate correction, committed role response loss, exact replay and search");
   // A separate authorized session writes while this editor retains its earlier version.
@@ -459,6 +464,47 @@ try {
   assert(
     await page.evaluate(() => [localStorage.length, sessionStorage.length].every((n) => n === 0)),
   );
+  // Revoke a separate real administrator bearer while its UI is active.
+  // The capture stays in memory; the only retained evidence is the tested outcome.
+  let activeToken;
+  const captureLogin = async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await forward(route);
+    assert.equal(response.status(), 200);
+    activeToken = (await responseJson(response)).token;
+    assert.ok(typeof activeToken === "string");
+    await route.fulfill({ response });
+  };
+  await page.route("**/v1/session", captureLogin);
+  try {
+    await signIn(username, password);
+    await page.getByRole("heading", { name: "Users", exact: true }).waitFor();
+  } finally {
+    await page.unroute("**/v1/session", captureLogin);
+  }
+  const revoked = await safeCall(
+    () =>
+      page.request.delete(`${base}/session`, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+        maxRedirects: 0,
+      }),
+    "External synthetic revocation failed",
+  );
+  assert.equal(revoked.status(), 200);
+  activeToken = undefined;
+  const sessionUrl = `${base}/session`;
+  const cleanup = page.waitForResponse(
+    (response) => response.url() === sessionUrl && response.request().method() === "DELETE",
+  );
+  await button("Refresh", page.locator("main > header")).click();
+  await page.getByText("Your session expired. Sign in again.", { exact: true }).waitFor();
+  assert.equal((await cleanup).status(), 401);
+  assert.equal(await button("Sign out").count(), 0);
+  assert.equal(await page.getByText(/Server revocation could not be confirmed/).count(), 0);
+  assert(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length].every((n) => n === 0)),
+  );
+  console.log("PASS actual external session revocation evicts the active administration UI");
   await writeFile(
     `${out}/browser-session.json`,
     JSON.stringify({
@@ -466,6 +512,9 @@ try {
       actualServerRevocation: true,
       warningVisible: true,
       clientStateCleared: true,
+      externalRevocation: true,
+      revokedSessionEvicted: true,
+      expectedUnauthorizedCleanup: true,
     }) + "\n",
   );
   console.log("PASS lost revocation response, visible warning and no retained client session");

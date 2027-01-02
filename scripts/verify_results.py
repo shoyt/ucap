@@ -57,6 +57,16 @@ def compare_reports(folder, catalog):
     require(not remaining, "Missing isolated results")
 
 
+def check_browser_session(folder):
+    logout = json.loads((folder / "browser-session.json").read_text())
+    require(logout == {"scope": "disposable-browser-logout-response-loss",
+                       "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True,
+                       "externalRevocation": True, "revokedSessionEvicted": True,
+                       "expectedUnauthorizedCleanup": True}
+            and all(type(logout[key]) is bool for key in logout if key != "scope"),
+            "Incomplete browser session revocation proof")
+
+
 def check_browser(folder):
     for name in SCREENS:
         with (folder / f"{name}.png").open("rb") as image:
@@ -80,12 +90,7 @@ def check_browser(folder):
                     and all(case[key] is True for key in
                             ("committed", "replayed", "fieldsFrozen", "tokenWithheld"))
                     for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
-    logout = json.loads((folder / "browser-session.json").read_text())
-    require(logout == {"scope": "disposable-browser-logout-response-loss",
-                       "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True}
-            and all(type(logout[key]) is bool for key in
-                    ("actualServerRevocation", "warningVisible", "clientStateCleared")),
-            "Incomplete browser session revocation proof")
+    check_browser_session(folder)
     queue = json.loads((folder / "asset-retry.json").read_text())
     require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
                       "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,

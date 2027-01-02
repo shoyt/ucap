@@ -7,10 +7,36 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_results import check_browser_coverage
+from verify_results import check_browser_coverage, check_browser_session
 
 
 class BrowserCoverageProof(unittest.TestCase):
+    def test_session_proof_rejects_missing_false_or_nonboolean_assertions(self):
+        record = {"scope": "disposable-browser-logout-response-loss",
+                  "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True,
+                  "externalRevocation": True, "revokedSessionEvicted": True,
+                  "expectedUnauthorizedCleanup": True}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            report = folder / "browser-session.json"
+            report.write_text(json.dumps(record))
+            check_browser_session(folder)
+            for key in record:
+                if key == "scope":
+                    continue
+                for value in (False, 1, None):
+                    with self.subTest(key=key, value=value):
+                        report.write_text(json.dumps({**record, key: value}))
+                        with self.assertRaises(ValueError):
+                            check_browser_session(folder)
+                report.write_text(json.dumps({k: v for k, v in record.items() if k != key}))
+                with self.assertRaises(ValueError):
+                    check_browser_session(folder)
+            for altered in ({**record, "scope": "production"}, {**record, "unexpected": True}):
+                report.write_text(json.dumps(altered))
+                with self.assertRaises(ValueError):
+                    check_browser_session(folder)
+
     def test_valid_and_invalid_records(self):
         digest = "a" * 64
         name = "index-test.js"
