@@ -193,6 +193,37 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_shell_coverage(folder):
+    root = Path(__file__).resolve().parents[1]
+    expected = {}
+    for parent in ("scripts", "db"):
+        for path in sorted((root / parent).glob("*.sh")):
+            require(path.is_file() and not path.is_symlink(), "Unexpected shell source")
+            code = path.read_bytes()
+            expected[path.relative_to(root).as_posix()] = {
+                "sha256": hashlib.sha256(code).hexdigest(), "maxLine": code.count(b"\n") + 1}
+    for suite in ("system", "access"):
+        result = json.loads((folder / f"shell-coverage-{suite}.json").read_text())
+        require(set(result) == {"scope", "qualifies", "suite", "traceEvents", "files"}
+                and result["scope"] == "disposable-host-shell-executed-lines"
+                and result["qualifies"] is False and result["suite"] == suite
+                and set(result["files"]) == set(expected), "Shell source coverage scope mismatch")
+        unique = 0
+        for path, record in result["files"].items():
+            require(set(record) == {"sha256", "maxLine", "executedLines"}
+                    and all(record[key] == value for key, value in expected[path].items()),
+                    "Shell source bytes mismatch")
+            lines = record["executedLines"]
+            require(isinstance(lines, list) and all(type(line) is int and 1 <= line <= record["maxLine"] for line in lines)
+                    and lines == sorted(set(lines)), "Shell executed line mismatch")
+            unique += len(lines)
+        require(type(result["traceEvents"]) is int and 0 < unique <= result["traceEvents"] <= 1_000_000,
+                "Missing or excessive shell execution")
+        required = ({"scripts/start.sh", "scripts/assess.sh", "scripts/runner.sh"} if suite == "system"
+                    else {"scripts/diagnose.sh"})
+        require(all(result["files"][path]["executedLines"] for path in required), "Missing host script execution")
+
+
 def check_runtime_coverage(folder):
     first = None
     for suite in ("system", "access"):
@@ -374,6 +405,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
+    names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
@@ -390,6 +422,7 @@ def main(folder):
     check_browser_coverage(folder)
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
+    check_shell_coverage(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_python_coverage(folder)
@@ -398,6 +431,17 @@ def main(folder):
     # Public, bounded numeric diagnostics only; the artifacts retain the full evidence.
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     lines = json.loads((folder / "coverage-runtime-lines.json").read_text())
+    shell_reports = {suite: json.loads((folder / f"shell-coverage-{suite}.json").read_text())
+                     for suite in ("system", "access")}
+    shell_observed = {path: set() for path in shell_reports["system"]["files"]}
+    for report in shell_reports.values():
+        for path, data in report["files"].items():
+            shell_observed[path].update(data["executedLines"])
+    print("Shell raw executed-line evidence (not a coverage percentage):", json.dumps({
+        "filesObserved": sum(bool(lines) for lines in shell_observed.values()),
+        "filesInventoried": len(shell_observed),
+        "distinctExecutedLines": sum(len(lines) for lines in shell_observed.values())
+    }, sort_keys=True))
     print("Coverage measurement (not qualification):", json.dumps({
         "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"],
         "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"]
