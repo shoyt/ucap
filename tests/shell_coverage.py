@@ -34,8 +34,7 @@ def inventory(root):
             require(LINE.fullmatch(relative), "Unexpected shell source path")
             data = path.read_bytes()
             result[relative] = {"sha256": hashlib.sha256(data).hexdigest(),
-                                "maxLine": data.count(b"\n") + (not data.endswith(b"\n")),
-                                "eofBoundary": data.count(b"\n") + 2}
+                                "maxLine": data.count(b"\n") + (not data.endswith(b"\n"))}
     require(result, "No shell source inventory")
     return result
 
@@ -44,7 +43,6 @@ def capture(root, command, environment=None):
     root = root.resolve()
     expected = inventory(root)
     observed = {path: set() for path in expected}
-    terminal = {path: 0 for path in expected}
     env = dict(os.environ if environment is None else environment)
     # Prevent ambient xtrace settings from directing command text to the pipe.
     for name in ("BASH_XTRACEFD", "SHELLOPTS", "BASHOPTS", "PS4", "ENV"):
@@ -99,11 +97,6 @@ def capture(root, command, environment=None):
                             invalid.add("nonnumeric-line")
                             continue
                         line = int(number)
-                        # Bash DEBUG can report parser epilogue locations immediately
-                        # beyond physical EOF. Retain counts separately; never credit them.
-                        if expected[path]["maxLine"] < line <= expected[path]["eofBoundary"]:
-                            terminal[path] += 1
-                            continue
                         if not 1 <= line <= expected[path]["maxLine"]:
                             # Only known source identifiers and verified integer offsets.
                             invalid.add(f"source-range:{path}:{line}")
@@ -115,7 +108,7 @@ def capture(root, command, environment=None):
         require(not invalid and not pending, "Invalid shell trace: " + ",".join(sorted(invalid))
                 + (",partial-row" if pending else ""))
         require(inventory(root) == expected, "Changed shell source inventory")
-        result = {path: {**data, "executedLines": sorted(observed[path]), "terminalEvents": terminal[path]}
+        result = {path: {**data, "executedLines": sorted(observed[path])}
                   for path, data in expected.items()}
         require(events > 0 and any(observed.values()), "Missing shell execution")
         return status, {"traceEvents": events, "files": result}

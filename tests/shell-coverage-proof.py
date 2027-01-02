@@ -35,13 +35,9 @@ class ShellTrace(unittest.TestCase):
             status, result = capture(root, ["scripts/main.sh"], env)
             self.assertEqual(status, 7)
             main = result["files"]["scripts/main.sh"]["executedLines"]
-            self.assertIn(3, main)
-            self.assertIn(5, main)
-            self.assertIn(9, main)
+            self.assertTrue({1, 3, 5, 6, 9, 10}.issubset(main), main)
             self.assertNotIn(7, main)
             self.assertIn(2, result["files"]["scripts/child.sh"]["executedLines"])
-            self.assertGreater(result["files"]["scripts/main.sh"]["terminalEvents"], 0)
-            self.assertGreater(result["files"]["scripts/child.sh"]["terminalEvents"], 0)
             self.assertTrue(all(line <= 10 for line in main))
             self.assertEqual(result["files"]["scripts/unused.sh"]["executedLines"], [])
             self.assertNotIn(env["FIXTURE_SECRET"], json.dumps(result))
@@ -58,7 +54,7 @@ class ShellTrace(unittest.TestCase):
             ):
                 reports[suite] = {"scope": "disposable-host-shell-executed-lines", "qualifies": False,
                                   "suite": suite, "traceEvents": len(required),
-                                  "files": {path: {**data, "executedLines": [1] if path in required else [], "terminalEvents": 0}
+                                  "files": {path: {**data, "executedLines": [1] if path in required else []}
                                             for path, data in expected.items()}}
 
             def write(suite, value):
