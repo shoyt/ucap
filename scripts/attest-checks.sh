@@ -51,6 +51,10 @@ if verify "$tmp/changed" >/dev/null 2>&1; then echo 'FAIL accepted altered prove
 echo 'PASS image users and scope, disposable signature, altered manifest rejection'
 python3 -I -B scripts/verify-provenance.py "$out"
 python3 -I -B tests/readiness.py "$out"
+UCAP_RESULTS="$out" bash scripts/check-lifecycle-coverage.sh
+openssl pkeyutl -sign -rawin -inkey "$tmp/ephemeral" -in "$out/lifecycle-provenance.json" \
+  -out "$out/lifecycle-provenance.sig"
+python3 -I -B scripts/verify-lifecycle.py "$out"
 if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
   cat "$out/release-review.md" >> "$GITHUB_STEP_SUMMARY"
 fi

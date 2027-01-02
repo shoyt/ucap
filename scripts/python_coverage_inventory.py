@@ -104,7 +104,9 @@ def empty_access_metrics(report, unit):
 
 def combine(root, reports):
     """Reconcile exact executable lines and arcs, never sum overlapping hits."""
-    require(set(reports) == {"unit", "system", "access"}, "Python coverage suites mismatch")
+    base_suites = {"unit", "system", "access"}
+    require(set(reports) in (base_suites, base_suites | {"lifecycle"}), "Python coverage suites mismatch")
+    lifecycle = "lifecycle" in reports
     empty_access = reports["access"]["meta"]["branch_coverage"] is False
     inventories = {suite: summarize(root, report) for suite, report in reports.items()
                    if not (suite == "access" and empty_access)}
@@ -118,6 +120,11 @@ def combine(root, reports):
     required = {"scripts/check-host.py", "scripts/provision-synthetic-git.py", "scripts/ucap.py"}
     require(all(inventories["system"]["files"][path]["lines"]["covered"] > 0 for path in required),
             "Missing actual host Python entry point")
+    if lifecycle:
+        verifier_paths = {"scripts/verify_results.py", "scripts/verify-provenance.py",
+                          "scripts/verify-1c.py", "scripts/readiness.py"}
+        require(all(inventories["lifecycle"]["files"][path]["lines"]["covered"] > 0
+                    for path in verifier_paths), "Missing actual verification lifecycle entry point")
     metrics = {"lines": {"total": 0, "covered": 0}, "branches": {"total": 0, "covered": 0}}
     files = {}
     for path, baseline in unit["files"].items():
@@ -148,7 +155,9 @@ def combine(root, reports):
             for key, number in record[metric].items():
                 metrics[metric][key] += number
         files[path] = record
-    return {"scope": "python-unit-and-disposable-host-process-source-only", "qualifies": False,
+    scope = ("python-unit-host-and-verification-lifecycle-source-only" if lifecycle else
+             "python-unit-and-disposable-host-process-source-only")
+    return {"scope": scope, "qualifies": False,
             "provider": VERSION, "metrics": metrics, "files": files,
             "suiteMetrics": suite_metrics, "suiteStatus": suite_status,
             "missingQualificationEvidence": ["absolute-interpreter launcher invocations",
@@ -160,11 +169,12 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) == 2:
             result = summarize(ROOT, json.loads(Path(sys.argv[1]).read_text()))
-        elif len(sys.argv) == 4:
+        elif len(sys.argv) in (4, 5):
+            suites = ("unit", "system", "access", "lifecycle")[:len(sys.argv)-1]
             result = combine(ROOT, {suite: json.loads(Path(path).read_text())
-                                    for suite, path in zip(("unit", "system", "access"), sys.argv[1:])})
+                                    for suite, path in zip(suites, sys.argv[1:], strict=True)})
         else:
-            raise ValueError("Expected one or three report inputs")
+            raise ValueError("Expected one, three or four report inputs")
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, TypeError):
         sys.exit("Python coverage inventory could not be verified")

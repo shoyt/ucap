@@ -17,7 +17,8 @@ export COVERAGE_RCFILE="$PWD/tests/python.coveragerc"
 for suite in coverage_inventory host isolation git-source git-pack git-https \
   recovery-inventory recover-host prepare-project review-manifest review-coverage reassess release_review proof ci-proof \
   coverage-lines browser-coverage-proof sdk-coverage-proof python-coverage-inventory \
-  shell-coverage-proof evidence-file-mutation-proof canonical-coverage-proof worker-child-coverage-proof evaluator-coverage-proof directory-coverage-proof evidence-db-coverage-proof guidance-coverage-proof oneoff-coverage-proof provision-coverage-proof; do
+  shell-coverage-proof evidence-file-mutation-proof canonical-coverage-proof worker-child-coverage-proof evaluator-coverage-proof directory-coverage-proof evidence-db-coverage-proof guidance-coverage-proof oneoff-coverage-proof provision-coverage-proof \
+  identity-race-proof source-pressure-proof decision-inventory-proof lifecycle-proof; do
   "$py" -I -B -m coverage run --parallel-mode "tests/$suite.py"
 done
 "$py" -I -B -m coverage combine

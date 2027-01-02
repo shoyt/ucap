@@ -111,5 +111,39 @@ class PythonInventory(unittest.TestCase):
                     combine(root, changed)
 
 
+    def test_lifecycle_union_uses_all_real_verifier_paths_without_summing_hits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "scripts").mkdir()
+            paths = ["scripts/check-host.py", "scripts/provision-synthetic-git.py", "scripts/ucap.py",
+                     "scripts/verify_results.py", "scripts/verify-provenance.py",
+                     "scripts/verify-1c.py", "scripts/readiness.py"]
+            for path in paths:
+                (root / path).write_text("if x:\n    print(1)\nelse:\n    print(2)\n")
+
+            def report(hits, arcs):
+                data = {"executed_lines": hits, "missing_lines": sorted({1, 2, 4} - set(hits)),
+                        "excluded_lines": [], "executed_branches": arcs,
+                        "missing_branches": [arc for arc in [[1, 2], [1, 4]] if arc not in arcs]}
+                data["summary"] = {"num_statements": 3, "covered_lines": len(hits),
+                                   "missing_lines": 3-len(hits), "excluded_lines": 0,
+                                   "num_branches": 2, "covered_branches": len(arcs),
+                                   "missing_branches": 2-len(arcs)}
+                return {"meta": {"version": "7.17.0", "branch_coverage": True},
+                        "files": {path: copy.deepcopy(data) for path in paths},
+                        "totals": {key: value * len(paths) for key, value in data["summary"].items()}}
+
+            reports = {"unit": report([1, 2], [[1, 2]]), "system": report([1, 2], [[1, 2]]),
+                       "access": report([], []), "lifecycle": report([1, 4], [[1, 4]])}
+            combined = combine(root, reports)
+            self.assertEqual(combined["scope"], "python-unit-host-and-verification-lifecycle-source-only")
+            self.assertEqual(combined["metrics"], {"lines": {"total": 21, "covered": 21},
+                                                   "branches": {"total": 14, "covered": 14}})
+            self.assertFalse(combined["qualifies"])
+            changed = {**reports, "lifecycle": report([], [])}
+            with self.assertRaises(ValueError):
+                combine(root, changed)
+
+
 if __name__ == "__main__":
     unittest.main()
