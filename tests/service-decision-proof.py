@@ -81,6 +81,9 @@ trace = {"scope": "separate-disposable-instrumented-service-execution", "qualifi
          "images": {"application": "sha256:" + "b" * 64, "evaluator": "sha256:" + "c" * 64},
          "onlyProbeEnvironmentChanged": True, "fixtureGates": {name: "pass" for name in catalog},
          "replay": True, "versionCancellation": True, "revoked": True,
+         "operationChecks": {name: True for name in ("scopedDiscovery", "independentApproval",
+                            "governanceGatePreserved", "teamLeaseRevoked",
+                            "credentialReplayAndRotation", "accountRevocation")},
          "services": {"api": [process("api", paths[0], "snapshot")],
                       "worker": [process("worker", paths[1], "snapshot")] +
                       [process("worker", path, "exit") for path in paths[2:] for _ in catalog]}}
@@ -166,6 +169,12 @@ with tempfile.TemporaryDirectory() as directory:
             run["fixtureGates"][next(iter(catalog))] = "blocked"
         if fault == "no-revocation":
             run["revoked"] = False
+        if fault == "missing-operation":
+            del run["operationChecks"]["teamLeaseRevoked"]
+        if fault == "failed-operation":
+            run["operationChecks"]["independentApproval"] = False
+        if fault == "numeric-operation":
+            run["operationChecks"]["credentialReplayAndRotation"] = 1
         if fault == "qualification":
             run["qualifies"] = True
         (folder / "decision-service-manifest.json").write_bytes(build_raw)
@@ -181,11 +190,12 @@ with tempfile.TemporaryDirectory() as directory:
               "omitted-module", "wrong-probe", "wrong-embedded", "extra-preload", "extra-environment",
               "unknown-edge", "boolean-count", "duplicate-row", "unknown-loaded", "wrong-process-digest",
               "no-snapshot", "no-worker-child", "duplicate-process", "wrong-image", "wrong-gate",
-              "no-revocation", "qualification", "wrong-compiler", "nonreproducible", "part-count")
+              "no-revocation", "qualification", "wrong-compiler", "nonreproducible", "part-count",
+              "missing-operation", "failed-operation", "numeric-operation")
     for fault in faults:
         try:
             validate(fault)
         except ValueError:
             continue
         raise AssertionError(f"Diagnostic service proof accepted: {fault}")
-print("PASS twenty-five independent service decision proof refusal controls")
+print("PASS twenty-eight independent service decision proof refusal controls")

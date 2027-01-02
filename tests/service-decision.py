@@ -5,6 +5,7 @@ Only synthetic behavior labels and executed source edge identities are retained.
 """
 import copy
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -17,7 +18,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from ucap import api
+from ucap import api, distinct_object, invalid_constant
 
 TRACE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.json")
 IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
@@ -28,9 +29,13 @@ FIXTURES = {
 }
 
 
+class ProbeRefused(ValueError):
+    """Only fixed, non-secret diagnostic assertion messages."""
+
+
 def require(ok, message):
     if not ok:
-        raise ValueError(message)
+        raise ProbeRefused(message)
 
 
 def run(*args, data=None, timeout=90):
@@ -67,6 +72,7 @@ def exercise(token, evaluator):
         "name": "unapproved", "fixture": "good", "authorizeReadOnly": False
     }, uuid.uuid4()))
     asset_ids = {}
+    completed = {}
     for fixture, gate in FIXTURES.items():
         key = uuid.uuid4()
         requested = {"name": fixture, "fixture": fixture, "authorizeReadOnly": True}
@@ -96,6 +102,7 @@ def exercise(token, evaluator):
                 and len(evidence["result"]["observations"]) == (3 if fixture.startswith("ai-") else 2),
                 "Diagnostic evidence binding incorrect")
         actual[fixture] = gate
+        completed[fixture] = report
     asset = asset_ids["good"]
     canceled = api("POST", f"assets/{asset}/assessments", token, key=uuid.uuid4())["id"]
     cancel_path = f"assessments/{canceled}/cancel"
@@ -104,7 +111,226 @@ def exercise(token, evaluator):
     require(api("POST", cancel_path, token, {"version": 1}) == {"status": "ok"}
             and api("GET", f"assessments/{canceled}", token)["status"] == "canceled",
             "Diagnostic cancellation not committed")
-    return actual
+    return actual, asset_ids, completed
+
+def exercise_access(admin, assets, completed):
+    """Real scoped API and worker decisions, using fresh synthetic identities."""
+    def change(path, body, actor=admin, key=None, method="POST"):
+        return api(method, path, actor, body, key or uuid.uuid4())
+
+    def deny(status, path, body, actor=admin, key=None, method="POST", code=None):
+        expect_error(status, lambda: change(path, body, actor, key, method), code)
+
+    good = completed["good"]
+    bad = completed["bad"]
+    good_approval = f"assessments/{good['assessmentId']}/approval"
+    bad_approval = f"assessments/{bad['assessmentId']}/approval"
+    work = f"assessments/{bad['assessmentId']}/findings/LOCAL-02/governance"
+    critical = f"assessments/{bad['assessmentId']}/findings/LOCAL-01/governance"
+    expect_error(404, lambda: api("GET", f"assessments/{uuid.uuid4()}", admin), "NOT_FOUND")
+    expect_error(404, lambda: api("GET", f"evidence/{uuid.uuid4()}", admin), "NOT_FOUND")
+    require(api("GET", f"assets/{assets['good']}", admin)["assetId"] == assets["good"],
+            "Diagnostic direct asset lookup mismatch")
+    require(len(api("GET", "assets", admin)["assets"]) == len(FIXTURES),
+            "Diagnostic registry scope mismatch")
+    expect_error(400, lambda: api("POST", f"assets/{assets['good']}/assessments", admin),
+                 "BAD_PARAMETER")
+    denied_role = {"name": "Forbidden privilege", "permissions": ["access.manage"]}
+    deny(403, "admin/roles", denied_role, code="FORBIDDEN")
+    role_data = {"name": "Diagnostic reviewers", "permissions": [
+        "assessment.read", "evidence.read", "assessment.approve", "risk.accept",
+        "remediation.manage", "remediation.review"]}
+    key = uuid.uuid4()
+    role = change("admin/roles", role_data, key=key)
+    require(role["version"] == 1 and not role["replayed"], "Diagnostic role creation mismatch")
+    replay = change("admin/roles", role_data, key=key)
+    require(replay["id"] == role["id"] and replay["replayed"] is True,
+            "Diagnostic role replay mismatch")
+    deny(409, "admin/roles", {**role_data, "name": "Conflicting role"}, key=key,
+         code="IDEMPOTENCY_CONFLICT")
+    deny(409, "admin/roles", role_data, code="DUPLICATE")
+    deny(409, f"admin/roles/{role['id']}", {**role_data, "version": 2},
+         method="PUT", code="VERSION_CONFLICT")
+
+    def create_user(name, scope):
+        credentials = {"username": name, "password": secrets.token_hex(24)}
+        body = {**credentials, "grants": [{"roleId": role["id"], "assetId": assets[f]}
+                                        for f in scope]}
+        request_key = uuid.uuid4()
+        account = change("admin/users", body, key=request_key)
+        replay = change("admin/users", body, key=request_key)
+        require(replay["id"] == account["id"] and replay["replayed"] is True,
+                "Diagnostic user replay mismatch")
+        deny(409, "admin/users", {**body, "password": secrets.token_hex(24)}, key=request_key,
+             code="IDEMPOTENCY_CONFLICT")
+        session = api("POST", "session", body=credentials)["token"]
+        require(api("GET", "session", session)["userId"] == account["id"],
+                "Diagnostic user session identity mismatch")
+        return account, session, body["grants"]
+
+    print("Diagnostic service probe: scoped identity and review discovery", flush=True)
+    owner, owner_token, owner_grants = create_user("decision-owner", ["bad"])
+    reviewer, review_token, _ = create_user("decision-reviewer", ["good", "bad"])
+    try:
+        expect_error(403, lambda: api("GET", "admin/access", review_token), "FORBIDDEN")
+        expect_error(403, lambda: api("GET", f"assets/{assets['good']}", review_token), "FORBIDDEN")
+        expect_error(403, lambda: api("GET", f"assessments/{completed['ai-good']['assessmentId']}",
+                                     review_token), "FORBIDDEN")
+        expect_error(403, lambda: api("GET", f"evidence/{completed['ai-good']['report']['evidenceId']}",
+                                     review_token), "FORBIDDEN")
+        require(api("GET", "assets", review_token) == {"assets": [], "truncated": False},
+                "Diagnostic registry exposed an ungranted asset")
+        # The list endpoint intentionally returns an array, unlike the CLI's
+        # object-only api() transport. Bound and validate this response separately.
+        rows = review_queue(review_token)
+        require({row["assessmentId"] for row in rows} == {good["assessmentId"], bad["assessmentId"]}
+                and all(row["assetName"] == "Restricted asset" and row["canApprove"] is True
+                        and row["canGovern"] is True and row["requestedByMe"] is False
+                        and row["approved"] is False for row in rows),
+                "Diagnostic review discovery exceeded scope")
+
+        print("Diagnostic service probe: independent approval", flush=True)
+        decision = {"version": good["version"], "ticket": "QA-101"}
+        expect_error(404, lambda: api("GET", good_approval, review_token), "NOT_FOUND")
+        deny(403, good_approval, decision, admin)
+        deny(409, good_approval, {**decision, "version": 1}, review_token,
+             code="VERSION_OR_STATE_CONFLICT")
+        deny(409, bad_approval, {"version": bad["version"], "ticket": "QA-102"}, review_token,
+             code="GATE_BLOCKED")
+        key = uuid.uuid4()
+        approval = change(good_approval, decision, review_token, key)
+        require(approval["reviewerId"] == reviewer["id"]
+                and approval["evidenceId"] == good["report"]["evidenceId"]
+                and approval["ticket"] == decision["ticket"]
+                and change(good_approval, decision, review_token, key) == approval
+                and api("GET", good_approval, review_token) == approval,
+                "Diagnostic independent approval or replay mismatch")
+        deny(409, good_approval, {**decision, "ticket": "QA-103"}, review_token, key,
+             code="IDEMPOTENCY_CONFLICT")
+        deny(409, good_approval, decision, review_token, code="ALREADY_APPROVED")
+        require(any(row["assessmentId"] == good["assessmentId"] and row["approved"] is True
+                    for row in review_queue(review_token)), "Diagnostic review approval not visible")
+
+        print("Diagnostic service probe: independent governance", flush=True)
+        opened = {"action": "open", "version": 0, "ticket": "FIX-101",
+                  "justification": "Synthetic dependency pin remediation.", "days": 7}
+        accepted = {"action": "accept", "version": 0, "ticket": "RISK-101",
+                    "justification": "Restricted synthetic evaluation only.", "days": 2}
+        deny(403, critical, accepted, review_token, code="FORBIDDEN")
+        deny(409, f"assessments/{good['assessmentId']}/findings/LOCAL-02/governance",
+             accepted, review_token, code="FINDING_NOT_CURRENT")
+        key = uuid.uuid4()
+        first = change(work, opened, owner_token, key)
+        require(first["version"] == 1 and change(work, opened, owner_token, key)["replayed"] is True,
+                "Diagnostic remediation replay mismatch")
+        deny(409, work, opened, owner_token, code="VERSION_OR_STATE_CONFLICT")
+        submitted = {"action": "submit", "version": 1, "ticket": "FIX-101",
+                     "justification": "Synthetic change ready for review."}
+        require(change(work, submitted, owner_token)["version"] == 2,
+                "Diagnostic remediation submission mismatch")
+        closed = {"action": "close", "version": 2, "ticket": "FIX-101",
+                  "justification": "Independent synthetic change review."}
+        deny(403, work, closed, owner_token, code="FORBIDDEN")
+        require(change(work, {**accepted, "version": 2}, review_token)["version"] == 3
+                and change(work, {**closed, "version": 3}, review_token)["version"] == 4,
+                "Diagnostic independent governance mismatch")
+        history = api("GET", work, review_token)
+        require(history["riskStatus"] == "active" and history["remediationStatus"] == "closed"
+                and [event["action"] for event in history["events"]] == ["open", "submit", "accept", "close"]
+                and api("GET", f"assessments/{bad['assessmentId']}", review_token)["report"]["gate"] == "blocked",
+                "Diagnostic governance changed the measured gate")
+
+        # An actual scoped team authorizes a pending job. Revocation while the
+        # real worker owns the lease must prevent both heartbeat and completion.
+        print("Diagnostic service probe: actual team lease revocation", flush=True)
+        scope_role = change("admin/roles", {"name": "Diagnostic scope", "permissions": [
+            "asset.read", "assessment.start", "assessment.read", "evidence.read"]})
+        scope_asset = assets["git-good"]
+        grant = {"roleId": scope_role["id"], "assetId": scope_asset}
+        team_body = {"name": "Diagnostic team", "memberIds": [owner["id"]], "grants": [grant]}
+        key = uuid.uuid4()
+        team = change("admin/teams", team_body, key=key)
+        require(change("admin/teams", team_body, key=key)["replayed"] is True,
+                "Diagnostic team replay mismatch")
+        require(api("GET", f"assets/{scope_asset}", owner_token)["assetId"] == scope_asset,
+                "Diagnostic team scope missing")
+        started = api("POST", f"assets/{scope_asset}/assessments", owner_token, key=uuid.uuid4())["id"]
+        attempt = json.loads(compose("exec", "-T", "worker", "node", "apps/worker/dist/claim.js"))
+        require(attempt["jobId"] == started, "Diagnostic worker claimed a different job")
+        def heartbeat():
+            return json.loads(compose("exec", "-T", "worker", "node", "apps/worker/dist/heartbeat.js",
+                                      data=json.dumps(attempt)))
+        require(heartbeat() == {"active": True}, "Diagnostic claim heartbeat missing")
+        update = {**team_body, "memberIds": [], "version": team["version"]}
+        require(change(f"admin/teams/{team['id']}", update, method="PUT")["version"] == 2,
+                "Diagnostic team removal mismatch")
+        deny(409, f"admin/teams/{team['id']}", update, method="PUT", code="VERSION_CONFLICT")
+        require(heartbeat() == {"active": False}, "Revoked diagnostic scope retained a lease")
+        refusal = subprocess.run(
+            ["docker", "compose", "exec", "-T", "worker", "node", "apps/worker/dist/finish.js"],
+            cwd=ROOT, input=json.dumps({**attempt, "error": "SANDBOX_FAILED"}), text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90, check=False)
+        require(refusal.returncode == 1, "Revoked diagnostic worker finish did not fail closed")
+        failed = api("GET", f"assessments/{started}", admin)
+        require(failed["status"] == "failed" and failed["errorCode"] == "SCOPE_REVOKED"
+                and failed["report"] is None, "Revoked diagnostic attempt left an invalid report")
+        expect_error(403, lambda: api("GET", f"assets/{scope_asset}", owner_token), "FORBIDDEN")
+        deny(403, f"assets/{scope_asset}/assessments", None, owner_token, code="FORBIDDEN")
+
+        print("Diagnostic service probe: scoped credential rotation", flush=True)
+        service = change("admin/service-accounts", {"username": "decision-service", "grants": [grant]})
+        service_path = f"admin/service-accounts/{service['id']}"
+        key = uuid.uuid4()
+        credential = change(service_path + "/credentials", {"days": 1, "version": 1}, key=key)
+        first_token = credential["token"]
+        repeated = change(service_path + "/credentials", {"days": 1, "version": 1}, key=key)
+        require(repeated["replayed"] is True and "token" not in repeated,
+                "Diagnostic service credential was re-disclosed")
+        require(api("GET", f"assets/{scope_asset}", first_token)["assetId"] == scope_asset,
+                "Diagnostic service scope missing")
+        expect_error(403, lambda: api("GET", "admin/access", first_token), "FORBIDDEN")
+        expect_error(403, lambda: api("GET", f"assets/{assets['good']}", first_token), "FORBIDDEN")
+        rotated = change(service_path + "/credentials", {"days": 1, "version": credential["version"]})
+        expect_error(401, lambda: api("GET", "session", first_token), "UNAUTHORIZED")
+        require(api("GET", "session", rotated["token"])["userId"] == service["id"],
+                "Diagnostic rotated credential identity mismatch")
+        change(service_path + "/revocations", {"version": rotated["version"]})
+        expect_error(401, lambda: api("GET", "session", rotated["token"]), "UNAUTHORIZED")
+
+        # Disable through the ordinary API, then prove the old session fails
+        # immediately, including after the account is re-enabled.
+        owner_path = f"admin/users/{owner['id']}"
+        disabled = change(owner_path, {"disabled": True, "grants": owner_grants,
+                                       "version": owner["version"]}, method="PUT")
+        expect_error(401, lambda: api("GET", "session", owner_token), "UNAUTHORIZED")
+        change(owner_path, {"disabled": False, "grants": owner_grants,
+                            "version": disabled["version"]}, method="PUT")
+        expect_error(401, lambda: api("GET", "session", owner_token), "UNAUTHORIZED")
+        owner_token = None
+    finally:
+        for session in (owner_token, review_token):
+            if session:
+                api("DELETE", "session", session)
+    require(api("GET", "admin/access", admin)["actorId"] == api("GET", "session", admin)["userId"],
+            "Diagnostic administrative snapshot identity mismatch")
+    return {"scopedDiscovery": True, "independentApproval": True, "governanceGatePreserved": True,
+            "teamLeaseRevoked": True, "credentialReplayAndRotation": True,
+            "accountRevocation": True}
+
+
+def review_queue(token):
+    connection = http.client.HTTPConnection("127.0.0.1", int(os.environ["UCAP_PORT"]), timeout=15)
+    try:
+        connection.request("GET", "/v1/reviews", headers={"Authorization": "Bearer " + token})
+        response = connection.getresponse()
+        raw = response.read(131073)
+        require(response.status == 200 and len(raw) <= 131072, "Diagnostic review discovery refused")
+        rows = json.loads(raw, object_pairs_hook=distinct_object, parse_constant=invalid_constant)
+        require(isinstance(rows, list) and len(rows) <= 50
+                and all(isinstance(row, dict) for row in rows), "Invalid diagnostic review discovery")
+        return rows
+    finally:
+        connection.close()
 
 
 def drain(role):
@@ -183,7 +409,9 @@ def main(folder):
         token = api("POST", "session", body={**credentials, "provider": "local"})["token"]
         print("Diagnostic service probe: exercise synthetic API and evaluator", flush=True)
         try:
-            actual = exercise(token, images["evaluator"])
+            actual, assets, completed = exercise(token, images["evaluator"])
+            print("Diagnostic service probe: exercise scoped access, governance, credentials and lease revocation", flush=True)
+            checks = exercise_access(token, assets, completed)
         finally:
             require(api("DELETE", "session", token) == {"status": "ok"}, "Diagnostic session revocation refused")
         expect_error(401, lambda: api("GET", "session", token))
@@ -195,7 +423,7 @@ def main(folder):
             "overrideSha256": hashlib.sha256(override.read_bytes()).hexdigest(),
             "images": images, "onlyProbeEnvironmentChanged": True,
             "fixtureGates": actual, "replay": True, "versionCancellation": True, "revoked": True,
-            "services": services,
+            "operationChecks": checks, "services": services,
         }
     finally:
         os.environ["UCAP_PORT"] = "0"
@@ -209,5 +437,7 @@ if __name__ == "__main__":
         if len(sys.argv) != 2:
             raise ValueError("Expected diagnostic results directory")
         main(Path(sys.argv[1]).resolve())
-    except (ValueError, OSError, KeyError, TypeError, SystemExit, subprocess.SubprocessError):
+    except ProbeRefused as fault:
+        sys.exit(f"Disposable service decision exercise refused: {fault}")
+    except (ValueError, OSError, KeyError, TypeError, SystemExit, http.client.HTTPException, subprocess.SubprocessError):
         sys.exit("Disposable service decision exercise refused; no runtime values retained")

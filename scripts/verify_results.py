@@ -1495,7 +1495,7 @@ def check_service_decision_trace(folder):
              for fixture in json.loads((root / "contracts/fixtures.json").read_text())}
     require(set(trace) == {"scope", "qualifies", "manifestSha256", "overrideSha256", "images",
                            "onlyProbeEnvironmentChanged", "fixtureGates", "replay",
-                           "versionCancellation", "revoked", "services"}
+                           "versionCancellation", "revoked", "operationChecks", "services"}
             and trace["scope"] == "separate-disposable-instrumented-service-execution"
             and trace["qualifies"] is False and trace["manifestSha256"] == digest(manifest_raw)
             and trace["overrideSha256"] == digest(override_raw)
@@ -1504,6 +1504,11 @@ def check_service_decision_trace(folder):
             and trace["fixtureGates"] == gates
             and all(trace[key] is True for key in ("onlyProbeEnvironmentChanged", "replay",
                                                    "versionCancellation", "revoked"))
+            and isinstance(trace["operationChecks"], dict)
+            and set(trace["operationChecks"]) == {"scopedDiscovery", "independentApproval",
+                                                  "governanceGatePreserved", "teamLeaseRevoked",
+                                                  "credentialReplayAndRotation", "accountRevocation"}
+            and all(value is True for value in trace["operationChecks"].values())
             and set(trace["services"]) == {"api", "worker"}, "Incomplete actual service decision execution")
 
     def edges(rows):
