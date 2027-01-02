@@ -457,6 +457,26 @@ def check_sdk_ci_coverage(folder):
         require(report["sourceInventory"] == expected, "CI CLI source inventory drift")
 
 
+SDK_QUICK = {"submit": ("sdk/javascript/quickstart.mjs", 0), "replay": ("sdk/javascript/quickstart.mjs", 0),
+             "gate-pass": ("sdk/javascript/quickstart.mjs", 0), "gate-blocked": ("sdk/javascript/quickstart.mjs", 1),
+             "access": ("sdk/javascript/access.mjs", 0)}
+
+
+def check_sdk_quick_coverage(folder):
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    collector = hashlib.sha256(Path("tests/sdk-quickstart-coverage.py").read_bytes()).hexdigest()
+    for label, (entrypoint, exit_code) in SDK_QUICK.items():
+        report = json.loads((folder / f"sdk-quickstart-coverage-{label}.json").read_text())
+        require(set(report) == {"scope", "qualifies", "outcome", "exitCode", "sourceInventory", "scripts", "collectorSha256"}
+                and report["scope"] == "disposable-sdk-quickstart-raw-v8" and report["qualifies"] is False
+                and report["outcome"] == label and type(report["exitCode"]) is int
+                and report["exitCode"] == exit_code and report["collectorSha256"] == collector
+                and set(report["scripts"]) == {entrypoint, "sdk/javascript/index.mjs"},
+                "Invalid SDK quickstart execution scope")
+        expected = {path: check_sdk_source(path, script, unit) for path, script in report["scripts"].items()}
+        require(report["sourceInventory"] == expected, "SDK quickstart source inventory drift")
+
+
 def check_sdk_coverage(folder):
     report = json.loads((folder / "sdk-native-coverage.json").read_text())
     unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
@@ -602,6 +622,15 @@ def check_runtime_overlay(folder):
                 if row["service"] == "sdk-ci"), "Unexpected CI CLI overlay source")
     require(all(row["source"] in overlay["sdkSources"] for row in overlay["reconciliations"]
                 if row["service"] == "sdk-native"), "Unexpected SDK overlay source")
+    quick_sources = {}
+    for label in SDK_QUICK:
+        raw = json.loads((folder / f"sdk-quickstart-coverage-{label}.json").read_text())
+        for path, digest in raw["sourceInventory"].items():
+            require(path not in quick_sources or quick_sources[path] == digest, "SDK quickstart source drift")
+            quick_sources[path] = digest
+    require(overlay["sdkQuickSources"] == quick_sources
+            and all(row["source"] in quick_sources for row in overlay["reconciliations"]
+                    if row["service"] == "sdk-quickstart"), "SDK quickstart overlay identity drift")
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
     require(overlay["evidenceDbSources"] == evidence_db["sources"]
             and {row["source"] for row in overlay["reconciliations"] if row["service"] == "evidence-db"}
@@ -648,10 +677,14 @@ def check_runtime_canonical(folder):
                      [f"{suite}:final:browser" for suite in ("system", "access")])
     native = overlay["sdkSources"]
     ci = overlay["sdkCiSources"]
-    for path in set(native) | set(ci):
+    quick = overlay["sdkQuickSources"]
+    for path in set(native) | set(ci) | set(quick):
         observations = [f"sdk-native:{command}" for command, source in SDK_NATIVE.items() if source == path]
         if path in ci:
             observations.extend(f"sdk-ci:{label}" for label in SDK_CI)
+        if path in quick:
+            observations.extend(f"sdk-quickstart:{label}" for label, (entrypoint, _) in SDK_QUICK.items()
+                                if path in {entrypoint, "sdk/javascript/index.mjs"})
         register(path, "sdk", path, unit[path]["sha256"], observations)
     evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
     for path, digest in overlay["evaluatorSources"].items():
@@ -759,6 +792,7 @@ def check_runtime_lines(folder):
     mapped.update(path for entry in overlay["browserMaps"].values() for path in entry["firstPartySources"])
     mapped.update(overlay["sdkSources"])
     mapped.update(overlay["sdkCiSources"])
+    mapped.update(overlay["sdkQuickSources"])
     mapped.update(overlay["evaluatorSources"])
     mapped.update(overlay["evidenceDbSources"])
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
@@ -816,6 +850,7 @@ def required_outputs(catalog):
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
+    names.extend(f"sdk-quickstart-coverage-{label}.json" for label in SDK_QUICK)
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
@@ -839,6 +874,7 @@ def main(folder):
     check_critical_request_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
+    check_sdk_quick_coverage(folder)
     check_evaluator_coverage(folder, catalog)
     check_evidence_db_coverage(folder)
     check_python_coverage(folder)

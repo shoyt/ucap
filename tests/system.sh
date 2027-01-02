@@ -441,14 +441,23 @@ sdk_login=$(printf '{"username":"sdk-operator","password":"%s"}' "$(openssl rand
 key=$(cat /proc/sys/kernel/random/uuid)
 request 200 POST admin/users "${sdk_login%\}},\"grants\":[{\"roleId\":\"$sdk_role\",\"assetId\":null}]}" "$token"
 unset key
-sdk() { printf %s "$sdk_login" | node sdk/javascript/quickstart.mjs "$base" "$@"; }
+sdk() {
+  local outcome=$1
+  shift
+  if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+    printf %s "$sdk_login" | python3 -I -B tests/sdk-quickstart-coverage.py \
+      "${UCAP_RESULTS:?}/sdk-quickstart-coverage-$outcome.json" "$outcome" "$base" "$@"
+  else
+    printf %s "$sdk_login" | node sdk/javascript/quickstart.mjs "$base" "$@"
+  fi
+}
 pair="$(cat /proc/sys/kernel/random/uuid),$(cat /proc/sys/kernel/random/uuid)"
-result=$(sdk submit --authorize-read-only "$pair")
-[[ $(sdk submit --authorize-read-only "$pair") == "$result" ]]
+result=$(sdk submit submit --authorize-read-only "$pair")
+[[ $(sdk replay submit --authorize-read-only "$pair") == "$result" ]]
 sdk_run=$(field assessmentId)
 bash scripts/assess.sh
-sdk gate "$sdk_run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["passed"] and r["findings"]==2'
-if sdk gate "$bad"; then echo 'FAIL SDK accepted blocked report'; exit 1; else [[ $? == 1 ]]; fi
+sdk gate-pass gate "$sdk_run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["passed"] and r["findings"]==2'
+if sdk gate-blocked gate "$bad"; then echo 'FAIL SDK accepted blocked report'; exit 1; else [[ $? == 1 ]]; fi
 echo 'PASS SDK registration, replay, isolated assessment, evidence and blocked CI exit'
 request 200 DELETE session '' "$token"
 request 401 GET session '' "$token"

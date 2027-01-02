@@ -78,7 +78,12 @@ request 409 POST admin/users "${local_user/$pw/$secret}" "$admin"
 unset key
 request 200 POST session "$login"
 reader_token=$(field token)
-printf '%s\n%s' "$reader_token" "$admin" | node sdk/javascript/access.mjs "$base" "$asset" "$second"
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  printf '%s\n%s' "$reader_token" "$admin" | python3 -I -B tests/sdk-quickstart-coverage.py \
+    "${UCAP_RESULTS:?}/sdk-quickstart-coverage-access.json" access "$base" "$asset" "$second"
+else
+  printf '%s\n%s' "$reader_token" "$admin" | node sdk/javascript/access.mjs "$base" "$asset" "$second"
+fi
 request 403 GET admin/key-rotations '' "$reader_token"
 request 403 GET admin/access '' "$reader_token"
 request 200 GET "assets/$asset" '' "$reader_token"

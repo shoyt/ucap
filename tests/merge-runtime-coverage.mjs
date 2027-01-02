@@ -406,6 +406,8 @@ async function main(folder) {
     "sdk/javascript/build.mjs",
     "sdk/javascript/index.mjs",
     "sdk/javascript/ci-gate.mjs",
+    "sdk/javascript/quickstart.mjs",
+    "sdk/javascript/access.mjs",
   ]) {
     const code = readFileSync(join(root, path), "utf8");
     canonical.register(path, await directMap(path, zeroFunctions(code)), {
@@ -457,6 +459,34 @@ async function main(folder) {
     assert.deepEqual(Object.keys(raw.scripts).sort(), sdkCiPaths);
     for (const path of sdkCiPaths)
       await mergeSdk(outcome, path, raw.scripts[path], sdkCiSources, "sdk-ci");
+  }
+
+  const sdkQuickSources = {};
+  for (const [outcome, path, exitCode] of [
+    ["submit", "sdk/javascript/quickstart.mjs", 0],
+    ["replay", "sdk/javascript/quickstart.mjs", 0],
+    ["gate-pass", "sdk/javascript/quickstart.mjs", 0],
+    ["gate-blocked", "sdk/javascript/quickstart.mjs", 1],
+    ["access", "sdk/javascript/access.mjs", 0],
+  ]) {
+    const raw = json(join(folder, `sdk-quickstart-coverage-${outcome}.json`));
+    assert.equal(raw.scope, "disposable-sdk-quickstart-raw-v8");
+    assert.equal(raw.qualifies, false);
+    assert.equal(raw.outcome, outcome);
+    assert.equal(raw.exitCode, exitCode);
+    const paths = [path, "sdk/javascript/index.mjs"].sort();
+    const sources = Object.fromEntries(
+      paths.map((source) => {
+        const digest = hash(readFileSync(join(root, source)));
+        assert.equal(unitInventory[source]?.sha256, digest);
+        sdkQuickSources[source] = digest;
+        return [source, digest];
+      }),
+    );
+    assert.deepEqual(raw.sourceInventory, sources);
+    assert.deepEqual(Object.keys(raw.scripts).sort(), paths);
+    for (const source of paths)
+      await mergeSdk(outcome, source, raw.scripts[source], sources, "sdk-quickstart");
   }
 
   const evaluator = json(join(folder, "evaluator-coverage.json"));
@@ -568,6 +598,7 @@ async function main(folder) {
         browserMaps: browserMapEvidence(browserBuilds),
         sdkSources,
         sdkCiSources,
+        sdkQuickSources,
         evaluatorSources,
         evaluatorImage: evaluator.image,
         evidenceDbSources,
