@@ -12,16 +12,26 @@ def require(ok, label):
         raise SystemExit(f"Review required for {label}")
 
 
-def verify(folder):
-    migration = (Path(__file__).resolve().parents[1] / "db/013-ai-static.sql").read_text()
+MAX_SOURCE_BYTES = 16 * 1024 * 1024
+FRAMEWORKS = "INSERT INTO frameworks(id,version,publisher,publication_month,source_uri,license_uri,sha256) VALUES"
+
+
+def _verify_materials(folder, migration):
+    """Compare supplied bytes and semantic anchors against a trusted migration."""
+    require(migration.count(FRAMEWORKS) == 1, "framework pins")
+    pins = migration.split(FRAMEWORKS, 1)[1].split(";", 1)[0]
     sources = {}
     for name, identifier in (("owasp", "owasp.llm"), ("ac6", "nist.sp.800-53"),
                              ("mcp", "mcp"), ("roles", "nist.nice")):
         file = folder / name
-        require(file.is_file() and file.stat().st_size <= 16 * 1024 * 1024, name)
-        raw = file.read_bytes()
+        require(file.is_file() and not file.is_symlink() and file.stat().st_size <= MAX_SOURCE_BYTES, name)
+        with file.open("rb") as stream:
+            raw = stream.read(MAX_SOURCE_BYTES + 1)
+        require(len(raw) <= MAX_SOURCE_BYTES, name)
         digest = sha256(raw).hexdigest()
-        entry = migration.split(f"('{identifier}',", 1)[1].split(")", 1)[0]
+        marker = f"('{identifier}',"
+        require(pins.count(marker) == 1, name)
+        entry = pins.split(marker, 1)[1].split(")", 1)[0]
         require(f"'{digest}'" in entry, name)
         if name in ("owasp", "mcp"):
             text = " ".join(unescape(re.sub("<[^>]*>", " ", raw.decode())).split())
@@ -44,5 +54,12 @@ def verify(folder):
     return sources
 
 
+def verify(folder):
+    migration = (Path(__file__).resolve().parents[1] / "db/013-ai-static.sql").read_text()
+    return _verify_materials(folder, migration)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python3 -I -B scripts/verify-ai-sources.py <folder>")
     print(json.dumps(verify(Path(sys.argv[1])), indent=2))

@@ -83,6 +83,13 @@ if __name__ == "__main__":
         result = check(Path(sys.argv[1]))
         print("Python verification lifecycle union (not qualification):",
               json.dumps(result["metrics"], sort_keys=True))
+        priorities = {}
+        for metric in ("lines", "branches"):
+            gaps = [{"path": path, "missing": entry[metric]["total"] - entry[metric]["covered"],
+                     "total": entry[metric]["total"]} for path, entry in result["files"].items()]
+            priorities[metric] = sorted((row for row in gaps if row["missing"]),
+                                        key=lambda row: (-row["missing"], row["path"]))[:12]
+        print("Lifecycle coverage priorities (not qualification):", json.dumps(priorities, sort_keys=True))
         print("PASS second rehearsal signature, unchanged primary proof and exact Python source/arc union")
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError):
         sys.exit("Verification lifecycle proof refused")

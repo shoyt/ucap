@@ -34,6 +34,7 @@ jobs:
           python3 -I -B tests/decision-inventory-proof.py
           node tests/decision-inventory.mjs results/coverage-vitest-inventory.json > results/decision-inventory.json
           python3 -I -B tests/decision-trace-proof.py
+          python3 -I -B tests/publisher-source-verifiers.py
           UCAP_RESULTS=results bash scripts/check-decision-trace.sh
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
