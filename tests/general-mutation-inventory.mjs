@@ -60,9 +60,7 @@ export function mutants(path, source) {
   const locate = (from, to, operator) => {
     const matches = tree.tokens.filter(
       (token) =>
-        token.start >= from &&
-        token.end <= to &&
-        source.slice(token.start, token.end) === operator,
+        token.start >= from && token.end <= to && source.slice(token.start, token.end) === operator,
     );
     assert.equal(matches.length, 1, "Ambiguous operator token");
     return matches[0];
