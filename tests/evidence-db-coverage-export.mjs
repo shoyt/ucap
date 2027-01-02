@@ -2,7 +2,7 @@
 // Runs in the existing disposable workspace volume, read-only, network none.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = "/work";
