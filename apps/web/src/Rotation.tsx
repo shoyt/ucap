@@ -27,7 +27,13 @@ type Status = {
     correlationId: string;
   }[];
 };
+type RotationIntent = {
+  key: string;
+  body: { action: "start" | "cancel" | "resume"; target: number; ticket: string; version: number };
+};
 const path = "admin/key-rotations";
+const conflicts = ["VERSION_CONFLICT", "VERSION_OR_STATE_CONFLICT", "IDEMPOTENCY_CONFLICT"];
+const validTicket = /^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/;
 export function Rotation({ token, expired }: { token: string; expired: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,6 +41,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
   const [error, setError] = useState("");
   const [ticket, setTicket] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState<RotationIntent>();
   const job = status?.latest;
   const action =
     !job || job.state === "completed"
@@ -46,49 +53,89 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
   const title = { start: "Start rotation", cancel: "Cancel rotation", resume: "Resume rotation" }[
     action
   ];
-  async function refresh(submit = false) {
+  function reportError(e: unknown, accepted = false) {
+    if (e instanceof ApiError && e.status === 401) expired();
+    else if (accepted)
+      setError("Rotation request accepted. Refresh status before taking another action.");
+    else
+      setError(
+        e instanceof ApiError && e.status === 403
+          ? "Only the original local administrator can manage installation keys."
+          : failure(e),
+      );
+  }
+  async function refresh() {
     if (busy) return;
     setOpen(true);
     setBusy(true);
     setError("");
     setConfirmed(false);
+    setPending(undefined);
     setStatus(undefined);
+    setTicket("");
     try {
-      if (submit) {
-        await api(
-          path,
-          token,
-          "POST",
-          { action, target, ticket, version: action === "start" ? 0 : job?.version },
-          crypto.randomUUID(),
-        );
-      }
-      setTicket("");
       setStatus(await api<Status>(path, token));
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expired();
-      else
-        setError(
-          e instanceof ApiError && e.status === 403
-            ? "Only the original local administrator can manage installation keys."
-            : failure(e),
-        );
+      reportError(e);
     } finally {
       setBusy(false);
     }
+  }
+  async function submit() {
+    if (busy || !status) return;
+    // Keep a single immutable intent in the mounted dialog when the outcome
+    // is uncertain. A new status read always requires a new confirmation.
+    let request = pending;
+    if (!request) {
+      const version = action === "start" ? 0 : job?.version;
+      if (!confirmed || !validTicket.test(ticket) || target === undefined || version === undefined)
+        return;
+      request = { body: { action, target, ticket, version }, key: crypto.randomUUID() };
+    }
+    setBusy(true);
+    setError("");
+    let accepted = false;
+    try {
+      await api(path, token, "POST", request.body, request.key);
+      accepted = true;
+      setPending(undefined);
+      setConfirmed(false);
+      setStatus(undefined);
+      setTicket("");
+      setStatus(await api<Status>(path, token));
+    } catch (e) {
+      const definitive =
+        e instanceof ApiError &&
+        (e.status === 401 ||
+          e.status === 403 ||
+          conflicts.includes(e.code));
+      if (!accepted && !definitive && (pending || !(e instanceof ApiError) || e.status >= 500))
+        setPending(request);
+      else {
+        setPending(undefined);
+        setConfirmed(false);
+        setStatus(undefined);
+      }
+      reportError(e, accepted);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setPending(undefined);
+    setConfirmed(false);
+    setStatus(undefined);
+    setTicket("");
+    setError("");
   }
   return (
     <>
       <Button startIcon={<KeyRound size={18} />} variant="outlined" onClick={() => refresh()}>
         Key rotation
       </Button>
-      <Dialog
-        open={open}
-        onClose={() => !busy && setOpen(false)}
-        aria-labelledby="rotation-title"
-        fullWidth
-        maxWidth="sm"
-      >
+      <Dialog open={open} onClose={close} aria-labelledby="rotation-title" fullWidth maxWidth="sm">
         <DialogTitle id="rotation-title">Evidence key rotation</DialogTitle>
         <DialogContent dividers aria-busy={busy}>
           {busy && <p role="status">Checking rotation status…</p>}
@@ -99,6 +146,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
                 <strong>Active key v{status.activeVersion}</strong>
                 <span className="badge">{job?.state ?? "No rotations"}</span>
               </div>
+              {job && <small>Current request version {job.version}</small>}
               <p>
                 {status.remaining} verified {status.remaining === 1 ? "object" : "objects"} awaiting
                 rewrap · {status.retained} other {status.retained === 1 ? "object" : "objects"}{" "}
@@ -115,6 +163,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
                 Change ticket
                 <input
                   value={ticket}
+                  disabled={busy || !!pending}
                   placeholder="ROT-123"
                   maxLength={29}
                   onChange={(e) => setTicket(e.target.value)}
@@ -124,19 +173,26 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
                 <input
                   type="checkbox"
                   checked={confirmed}
+                  disabled={busy || !!pending}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
                 {action === "start"
                   ? "I verified the recovery copy for this installation."
                   : `I authorize this change for key v${target} across the installation.`}
               </label>
+              {pending && (
+                <Alert severity="warning">
+                  The previous outcome is uncertain. Retry the identical request or refresh status
+                  before choosing a new action.
+                </Alert>
+              )}
               <Button
                 variant="contained"
                 color={action === "cancel" ? "warning" : "primary"}
-                disabled={!confirmed || !/^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/.test(ticket)}
-                onClick={() => refresh(true)}
+                disabled={busy || (!pending && (!confirmed || !validTicket.test(ticket)))}
+                onClick={submit}
               >
-                {title}
+                {pending ? "Retry same request" : title}
               </Button>
               <h3>Recent events</h3>
               {status.events.length === 0 && <p>No rotation activity yet.</p>}
@@ -159,7 +215,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
           <Button disabled={busy} onClick={() => refresh()}>
             Refresh status
           </Button>
-          <Button disabled={busy} onClick={() => setOpen(false)}>
+          <Button disabled={busy} onClick={close}>
             Close
           </Button>
         </DialogActions>

@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startBrowserCoverage } from "./browser-coverage.mjs";
+import { rotationStatusProbe } from "./rotation-probes.mjs";
 
 const [, , base, out] = process.argv;
 if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(base) || !out) throw Error("Disposable host required");
@@ -305,9 +306,41 @@ try {
   await dialog.locator("summary").first().click();
   assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await page.screenshot({ path: `${out}/rotation-mobile.png` });
-  // No v3 key is staged in this disposable project.
-  await click("Start rotation");
-  await dialog.getByText(/distinct staged key/).waitFor();
+  // No v3 key is staged in this disposable project. Interrupt the first
+  // browser delivery before forwarding; the retry must reach the real API
+  // with precisely the same body and key, and receive the real missing-key denial.
+  const rotationPattern = "**/v1/admin/key-rotations";
+  let rotationIntent;
+  let rotationCalls = 0;
+  let rotationExactRetry = false;
+  const interruptedRotation = async (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.continue();
+    const key = req.headers()["idempotency-key"];
+    const body = req.postData();
+    rotationCalls++;
+    if (rotationCalls === 1) {
+      rotationIntent = { key, body };
+      assert.ok(typeof key === "string" && typeof body === "string");
+      return route.abort("connectionreset");
+    }
+    rotationExactRetry =
+      rotationCalls === 2 && key === rotationIntent.key && body === rotationIntent.body;
+    assert.ok(rotationExactRetry);
+    return route.continue();
+  };
+  await page.route(rotationPattern, interruptedRotation);
+  try {
+    await click("Start rotation");
+    await dialog.getByText(/previous outcome is uncertain/).waitFor();
+    assert.ok(await dialog.getByLabel("Change ticket").isDisabled());
+    assert.ok(await dialog.getByRole("checkbox").isDisabled());
+    await click("Retry same request");
+    await dialog.getByText(/distinct staged key/).waitFor();
+    assert.ok(rotationExactRetry && rotationCalls === 2);
+  } finally {
+    await page.unroute(rotationPattern, interruptedRotation);
+  }
   await click("Refresh status");
   await dialog.getByText("Active key v2").waitFor();
   assert(await button("Start rotation").isDisabled());
@@ -315,7 +348,18 @@ try {
   await page.screenshot({ path: `${out}/rotation.png` });
   await click("Close");
   await dialog.waitFor({ state: "hidden" });
-  console.log("PASS rotation history, recovery confirmation, missing key denial and refresh");
+  const rotationProbe = await rotationStatusProbe(page);
+  await writeFile(
+    `${out}/rotation-retry.json`,
+    JSON.stringify({
+      scope: "disposable-browser-rotation-intent",
+      realRetry: { calls: rotationCalls, exact: rotationExactRetry, missingKeyRefused: true },
+      controlled: rotationProbe,
+    }) + "\n",
+  );
+  console.log(
+    "PASS rotation status, exact retry, conflict refresh, missing key and accepted-read failure",
+  );
   assert(
     await page.evaluate(() => [localStorage.length, sessionStorage.length].every((x) => x === 0)),
   );

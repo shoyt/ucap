@@ -67,6 +67,25 @@ def check_browser_session(folder):
             "Incomplete browser session revocation proof")
 
 
+def check_rotation_retry(folder):
+    proof = json.loads((folder / "rotation-retry.json").read_text())
+    require(set(proof) == {"scope", "realRetry", "controlled"}
+            and proof["scope"] == "disposable-browser-rotation-intent",
+            "Incorrect browser rotation proof scope")
+    real = proof["realRetry"]
+    require(set(real) == {"calls", "exact", "missingKeyRefused"}
+            and type(real["calls"]) is int and real["calls"] == 2
+            and real["exact"] is True and real["missingKeyRefused"] is True,
+            "Incomplete real browser rotation retry proof")
+    controlled = proof["controlled"]
+    fields = {"exactRetry", "conflictRequiresRefresh", "cancelUsesCurrentVersion",
+              "acceptedReadFailureNoRetry", "resumeForbidden"}
+    require(set(controlled) == fields | {"posts"}
+            and type(controlled["posts"]) is int and controlled["posts"] == 4
+            and all(controlled[key] is True for key in fields),
+            "Incomplete controlled browser rotation proof")
+
+
 def check_browser(folder):
     for name in SCREENS:
         with (folder / f"{name}.png").open("rb") as image:
@@ -91,6 +110,7 @@ def check_browser(folder):
                             ("committed", "replayed", "fieldsFrozen", "tokenWithheld"))
                     for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
     check_browser_session(folder)
+    check_rotation_retry(folder)
     queue = json.loads((folder / "asset-retry.json").read_text())
     require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
                       "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,
@@ -1417,7 +1437,8 @@ def check_browser_decision_trace(folder):
     measurements = {"unit": len(observed)}
     paths = {"/" if name == "index.html" else "/" + name for name in outputs}
     expected = {
-        "access": ["admin-navigation-search-filter-and-unsaved-editor", "asset-read-and-unsent-confirmation"],
+        "access": ["admin-navigation-search-filter-and-unsaved-editor", "controlled-rotation-intent-retry-conflict-and-refresh",
+                   "asset-read-and-unsent-confirmation"],
         "system": ["blocked-ai-critical-and-signed-evidence-read", "read-only-registry-evidence-inspection"],
     }
     for suite, steps in expected.items():
@@ -1945,7 +1966,7 @@ def required_outputs(catalog):
     names.extend(("decision-service-manifest.json", "decision-service-override.json",
                   "decision-service-code.json", "decision-service-trace.json"))
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
-    names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json"))
+    names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json", "rotation-retry.json"))
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)

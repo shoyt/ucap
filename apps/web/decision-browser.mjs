@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { rotationStatusProbe } from "./rotation-probes.mjs";
 
 const [, , base, out, suite, buildDirectory] = process.argv;
 assert.equal(process.argv.length, 6);
@@ -172,6 +173,8 @@ try {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await click("Toggle color theme");
     steps.push("admin-navigation-search-filter-and-unsaved-editor");
+    await rotationStatusProbe(page);
+    steps.push("controlled-rotation-intent-retry-conflict-and-refresh");
     await signOut();
     await signIn("assets");
     await page.getByLabel("Search assets").fill("Fresh inventory");

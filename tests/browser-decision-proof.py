@@ -40,7 +40,8 @@ manifest = {"scope": "test-only-browser-decision-build", "qualifies": False,
                 path: {"sourceSha256": source_sha, "transformedSha256": transformed_sha}},
             "outputs": {name: {"sha256": sha(data), "bytes": len(data)} for name, data in files.items()}}
 steps = {
-    "access": ["admin-navigation-search-filter-and-unsaved-editor", "asset-read-and-unsent-confirmation"],
+    "access": ["admin-navigation-search-filter-and-unsaved-editor", "controlled-rotation-intent-retry-conflict-and-refresh",
+                   "asset-read-and-unsent-confirmation"],
     "system": ["blocked-ai-critical-and-signed-evidence-read", "read-only-registry-evidence-inspection"],
 }
 with tempfile.TemporaryDirectory() as directory:
