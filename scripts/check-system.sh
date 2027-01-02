@@ -26,6 +26,7 @@ python3 -I -B tests/directory-coverage-proof.py
 python3 -I -B tests/evidence-db-coverage-proof.py
 python3 -I -B tests/guidance-coverage-proof.py
 python3 -I -B tests/oneoff-coverage-proof.py
+python3 -I -B tests/provision-coverage-proof.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh

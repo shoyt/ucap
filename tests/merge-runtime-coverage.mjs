@@ -598,6 +598,57 @@ async function main(folder) {
         `guidance:${outcome}:process`,
       );
   }
+  const provision = json(join(folder, "provision-coverage.json"));
+  assert.equal(provision.scope, "disposable-provision-native-v8");
+  assert.equal(provision.qualifies, false);
+  assert.equal(provision.cleanupVerified, true);
+  const provisionPath = "deploy/provision.mjs";
+  const provisionCode = readFileSync(join(root, provisionPath), "utf8");
+  const provisionHash = hash(provisionCode);
+  const provisionSources = { [provisionPath]: provisionHash };
+  assert.equal(unitInventory[provisionPath]?.sha256, provisionHash);
+  assert.deepEqual(provision.sourceInventory, provisionSources);
+  assert.deepEqual(provision.sourceLengths, { [provisionPath]: provisionCode.length });
+  canonical.register(provisionPath, await directMap(provisionPath, zeroFunctions(provisionCode)), {
+    kind: "provision",
+    name: provisionPath,
+    sha256: provisionHash,
+  });
+  const provisionCases = {
+    "stage-uninitialized": 1,
+    create: 0,
+    repeat: 0,
+    stage: 0,
+    "stage-duplicate": 1,
+    "stage-missing-version": 1,
+    "stage-leading-zero": 1,
+    "stage-too-low": 1,
+    "stage-too-high": 1,
+    "stage-extra-argument": 1,
+    "stage-unknown-command": 1,
+    "stage-max": 0,
+    "missing-db": 1,
+    "missing-api": 1,
+    "missing-worker": 1,
+    "missing-bootstrap": 1,
+    "missing-key": 1,
+    "password-size": 1,
+    "password-content": 1,
+    "key-size": 1,
+    "password-symlink": 1,
+    "password-dangling-symlink": 1,
+    "password-directory": 1,
+    "password-hardlink": 1,
+    "key-mode": 1,
+    "final-repeat": 0,
+  };
+  assert.deepEqual(Object.keys(provision.scenarios).sort(), Object.keys(provisionCases).sort());
+  for (const [outcome, code] of Object.entries(provisionCases)) {
+    const row = provision.scenarios[outcome];
+    assert.equal(row.exitCode, code);
+    assert.deepEqual(Object.keys(row.scripts), [provisionPath]);
+    await mergeSdk(outcome, provisionPath, row.scripts[provisionPath], provisionSources, "provision");
+  }
   for (const [outcome, service, code] of [
     ["bootstrap-duplicate", "bootstrap", 1],
     ["bootstrap-created", "bootstrap", 0],
@@ -673,11 +724,12 @@ async function main(folder) {
         evaluatorImage: evaluator.image,
         evidenceDbSources,
         guidanceSources,
+        provisionSources,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",
           "evaluator isolation failures and unobserved evaluator behavior",
-          "unmeasured provisioning and one-off failure paths",
+          "unmeasured provisioning and one-off failure paths outside captured scenarios",
           "Python and shell",
           "decision edges",
           "mutation qualification",

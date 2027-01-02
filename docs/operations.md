@@ -77,6 +77,9 @@ Run `bash scripts/diagnose.sh` for service availability and loopback readiness, 
 
 ## Upgrade and recover
 
+The local provisioner requires all four password files and the initial wrapping key to be regular, single-link files with the original restrictive modes (passwords 0444 within their separately mounted volumes; key 0400), correct sizes and canonical hexadecimal password contents. A partial or malformed set is a stop condition; neither provision nor key staging repairs, overwrites or regenerates it. Inspect the intended project and restore the original authorized volumes; do not change modes or regenerate files as a shortcut. This check does not independently establish that an otherwise well-formed key matches the database or backup, and an entirely absent secret set is indistinguishable from a fresh installation to the isolated provisioner alone. Preserve the database and evidence volumes and verify recovery prerequisites before attempting installation or recovery.
+
+
 Stop the old API before applying migration 016 (login admission accounting); do not run mixed identity implementation versions against the new table. The migration conservatively preserves active admission windows; they reset on the existing one-minute schedule. Use the documented candidate backup and migration workflow, not a destructive upgrade.
 
 **Stop before an in-place upgrade from Debian PostgreSQL.** The Alpine 18.7 image uses UID 70 instead of 999 and musl instead of glibc. The database entrypoint rejects a mismatched volume owner. Ownership alone cannot prove compatibility. Never change ownership to bypass this guard or mount a Debian data directory in Alpine.

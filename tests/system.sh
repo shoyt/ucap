@@ -23,6 +23,9 @@ sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1";
 export UCAP_RESULTS=${UCAP_RESULTS:-.local/system}
 mkdir -p "$UCAP_RESULTS"
 bash scripts/start.sh
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  python3 -I -B tests/provision-coverage.py "$UCAP_RESULTS/provision-coverage.json"
+fi
 python3 -I -B tests/isolation_runtime.py 2>&1 | tee "$UCAP_RESULTS/runtime.txt"
 python3 -I -B tests/isolation.py -v 2>&1 | tee "$UCAP_RESULTS/launcher.txt"
 python3 -I -B tests/isolation_docker.py | tee "$UCAP_RESULTS/isolation.ndjson"

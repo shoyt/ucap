@@ -1,18 +1,76 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  writeFileSync,
+} from "node:fs";
 
 const paths = ["db", "api", "worker", "bootstrap"].map((name) => `/run/${name}/password`);
 const key = "/run/keys/local.1.key";
-const present = [...paths, key].filter((path) => existsSync(path));
-if (present.length && present.length !== 5)
-  throw Error("Incomplete secret set. Restore original volumes.");
-if (!present.length && process.argv.length === 2) {
-  for (const path of paths)
-    writeFileSync(path, randomBytes(32).toString("hex"), { flag: "wx", mode: 0o444 });
-  writeFileSync(key, randomBytes(32), { flag: "wx", mode: 0o400 });
+const required = [...paths, key];
+
+function writeSecret(path, hex) {
+  const bytes = randomBytes(32);
+  try {
+    writeFileSync(path, hex ? bytes.toString("hex") : bytes, {
+      flag: "wx",
+      mode: hex ? 0o444 : 0o400,
+      flush: true,
+    });
+  } finally {
+    bytes.fill(0);
+  }
 }
-for (const path of [...paths, key])
-  if (statSync(path).size !== (path === key ? 32 : 64)) throw Error("Invalid secret size");
+
+function verifyFile(info, hex) {
+  if (
+    !info ||
+    !info.isFile() ||
+    info.nlink !== 1 ||
+    (info.mode & 0o7777) !== (hex ? 0o444 : 0o400) ||
+    info.size !== (hex ? 64 : 32)
+  ) {
+    throw Error("Invalid secret file. Restore original volumes.");
+  }
+}
+
+function verifySecret(path, hex) {
+  verifyFile(lstatSync(path, { throwIfNoEntry: false }), hex);
+  if (!hex) return;
+
+  // Never follow a replacement symlink or read an unbounded password file.
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const bytes = Buffer.alloc(65);
+  try {
+    verifyFile(fstatSync(fd), true);
+    const count = readSync(fd, bytes, 0, bytes.length, 0);
+    if (
+      count !== 64 ||
+      !bytes
+        .subarray(0, count)
+        .every((byte) => (byte >= 48 && byte <= 57) || (byte >= 97 && byte <= 102))
+    ) {
+      throw Error("Invalid password material. Restore original volumes.");
+    }
+  } finally {
+    bytes.fill(0);
+    closeSync(fd);
+  }
+}
+
+const present = required.filter((path) => lstatSync(path, { throwIfNoEntry: false }) !== undefined);
+if (present.length && present.length !== required.length)
+  throw Error("Incomplete secret set. Restore original volumes.");
+if (!present.length) {
+  if (process.argv.length !== 2) throw Error("Uninitialized secret set.");
+  for (const path of paths) writeSecret(path, true);
+  writeSecret(key, false);
+}
+for (const path of required) verifySecret(path, path !== key);
 
 if (process.argv.length > 2) {
   const [, , command, raw] = process.argv;
@@ -25,11 +83,6 @@ if (process.argv.length > 2) {
     process.argv.length !== 4
   )
     throw Error("Expected stage and a new key version");
-  const bytes = randomBytes(32);
-  try {
-    writeFileSync(`/run/keys/local.${raw}.key`, bytes, { flag: "wx", mode: 0o400, flush: true });
-  } finally {
-    bytes.fill(0);
-  }
+  writeSecret(`/run/keys/local.${raw}.key`, false);
   console.log(`Staged key version ${raw}. Protect a separate recovery copy before activation.`);
 }

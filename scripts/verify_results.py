@@ -688,6 +688,66 @@ def check_oneoff_coverage(folder):
                 "Missing actual one-off entrypoint execution")
 
 
+PROVISION_SOURCE = "deploy/provision.mjs"
+PROVISION_SCENARIOS = {
+    "stage-uninitialized": (1, "uninitialized-denied"),
+    "create": (0, "created"),
+    "repeat": (0, "preserved"),
+    "stage": (0, "staged"),
+    "stage-duplicate": (1, "overwrite-denied"),
+    "stage-missing-version": (1, "invalid-stage-denied"),
+    "stage-leading-zero": (1, "invalid-stage-denied"),
+    "stage-too-low": (1, "invalid-stage-denied"),
+    "stage-too-high": (1, "invalid-stage-denied"),
+    "stage-extra-argument": (1, "invalid-stage-denied"),
+    "stage-unknown-command": (1, "invalid-stage-denied"),
+    "stage-max": (0, "staged"),
+    "missing-db": (1, "partial-denied"),
+    "missing-api": (1, "partial-denied"),
+    "missing-worker": (1, "partial-denied"),
+    "missing-bootstrap": (1, "partial-denied"),
+    "missing-key": (1, "partial-denied"),
+    "password-size": (1, "invalid-file-denied"),
+    "password-content": (1, "invalid-password-denied"),
+    "key-size": (1, "invalid-file-denied"),
+    "password-symlink": (1, "invalid-file-denied"),
+    "password-dangling-symlink": (1, "invalid-file-denied"),
+    "password-directory": (1, "invalid-file-denied"),
+    "password-hardlink": (1, "invalid-file-denied"),
+    "key-mode": (1, "invalid-file-denied"),
+    "final-repeat": (0, "preserved"),
+}
+
+
+def check_provision_coverage(folder):
+    report = json.loads((folder / "provision-coverage.json").read_text())
+    data = Path(PROVISION_SOURCE).read_bytes()
+    inventory = {PROVISION_SOURCE: hashlib.sha256(data).hexdigest()}
+    lengths = {PROVISION_SOURCE: len(data.decode("utf-8").encode("utf-16-le")) // 2}
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())["files"]
+    materials = {path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+                 for path in (PROVISION_SOURCE, "tests/provision-coverage.py", "tests/provision-coverage-child.mjs")}
+    require(set(report) == {"scope", "qualifies", "project", "image", "sourceInventory", "sourceLengths",
+                            "materials", "scenarios", "cleanupVerified"}
+            and report["scope"] == "disposable-provision-native-v8" and report["qualifies"] is False
+            and report["cleanupVerified"] is True
+            and re.fullmatch(r"ucap-provision-[a-f0-9-]{36}", report["project"])
+            and re.fullmatch(r"sha256:[a-f0-9]{64}", report["image"])
+            and report["sourceInventory"] == inventory and report["sourceLengths"] == lengths
+            and unit[PROVISION_SOURCE]["sha256"] == inventory[PROVISION_SOURCE]
+            and report["materials"] == materials
+            and set(report["scenarios"]) == set(PROVISION_SCENARIOS), "Provision evidence identity drift")
+    for label, (exit_code, observation) in PROVISION_SCENARIOS.items():
+        row = report["scenarios"][label]
+        require(set(row) == {"exitCode", "observation", "scripts"}
+                and type(row["exitCode"]) is int and row["exitCode"] == exit_code
+                and row["observation"] == observation and set(row["scripts"]) == {PROVISION_SOURCE},
+                "Provision behavior mismatch")
+        check_runtime_scripts(row["scripts"], inventory, lengths, PROVISION_SOURCE)
+        require(any(r["count"] > 0 for fn in row["scripts"][PROVISION_SOURCE]["functions"] for r in fn["ranges"]),
+                "Missing provision execution")
+
+
 def check_runtime_overlay(folder):
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
@@ -741,6 +801,13 @@ def check_runtime_overlay(folder):
     require(overlay["guidanceSources"] == guidance["sourceInventory"]
             and all(row["source"] in overlay["guidanceSources"] for row in overlay["reconciliations"]
                     if row["service"] == "guidance"), "Guidance overlay identity drift")
+    provision = json.loads((folder / "provision-coverage.json").read_text())
+    actual_provision = [row for row in overlay["reconciliations"] if row["service"] == "provision"]
+    require(overlay["provisionSources"] == provision["sourceInventory"]
+            and len(actual_provision) == len(PROVISION_SCENARIOS)
+            and {row["suite"] for row in actual_provision} == set(PROVISION_SCENARIOS)
+            and all(row["source"] == PROVISION_SOURCE for row in actual_provision),
+            "Provision overlay identity drift")
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
     require(overlay["evidenceDbSources"] == evidence_db["sources"]
             and {row["source"] for row in overlay["reconciliations"] if row["service"] == "evidence-db"}
@@ -804,6 +871,8 @@ def check_runtime_canonical(folder):
         register(path, "sdk", path, unit[path]["sha256"], observations)
     for path, digest in overlay["guidanceSources"].items():
         register(path, "host-script", path, digest, [f"guidance:{label}" for label in GUIDANCE_SCENARIOS])
+    for path, digest in overlay["provisionSources"].items():
+        register(path, "provision", path, digest, [f"provision:{label}" for label in PROVISION_SCENARIOS])
     evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
     for path, digest in overlay["evaluatorSources"].items():
         register(path, "evaluator", path, digest,
@@ -914,6 +983,7 @@ def check_runtime_lines(folder):
     mapped.update(overlay["evaluatorSources"])
     mapped.update(overlay["evidenceDbSources"])
     mapped.update(overlay["guidanceSources"])
+    mapped.update(overlay["provisionSources"])
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
     for path, data in evidence_db["coverage"].items():
         merged = report["files"][path]["runtime"]
@@ -960,6 +1030,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
+    names.append("provision-coverage.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
@@ -1007,6 +1078,7 @@ def main(folder):
     check_evidence_db_coverage(folder)
     check_guidance_coverage(folder)
     check_oneoff_coverage(folder)
+    check_provision_coverage(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

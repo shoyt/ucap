@@ -44,7 +44,7 @@ class CanonicalEvidence(unittest.TestCase):
             write("coverage-vitest-inventory.json", {"files": {path: {"sha256": digest},
                                                              missing: {"sha256": other}}})
             write("coverage-runtime-overlay.json", {"maps": {name: {"original": path, "compiledSha256": "0"*64}},
-                                                    "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "sdkQuickSources": {}, "evaluatorSources": {}, "guidanceSources": {}})
+                                                    "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "sdkQuickSources": {}, "evaluatorSources": {}, "guidanceSources": {}, "provisionSources": {}})
             write("evaluator-coverage.json", {"fixtures": {}})
             write("guidance-coverage.json", {"scenarios": {}})
             for label in ("bootstrap-duplicate", "bootstrap-created", "bootstrap-repeat", "recovery-valid",
