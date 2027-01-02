@@ -50,17 +50,17 @@ sites = {
     paths[24]: [("operator", "===", "!==")],
     paths[25]: [("negation", "!", "!!")],
     paths[26]: [("boolean", "false", "true")],
+    paths[27]: [("operator", "!==", "===")],
+    paths[28]: [("operator", "===", "!==")],
 }
-unit = {"sourceFiles": 27, "files": {}}
+unit = {"sourceFiles": len(paths), "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 27, "total": 31, "sites": 31, "files": {}}
+             "sourceFiles": len(paths), "total": sum(map(len, sites.values())), "sites": sum(map(len, sites.values())), "files": {}}
 reports = {}
+# Keep one sample of each distinct failure classification, plus actual
+# designated synthetic assertion-shaped records for every other site.
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
-            "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected")
+            "syntax-invalid", "infrastructure-error") + ("behavior-detected",) * (inventory["total"] - 5)
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -88,8 +88,9 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 31, "selected": 31, "attempted": 30,
-          "completed": 29, "detected": 27, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": inventory["total"], "selected": inventory["total"],
+          "attempted": inventory["total"] - 1, "completed": inventory["total"] - 2,
+          "detected": inventory["total"] - 4, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)

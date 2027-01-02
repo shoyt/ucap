@@ -190,6 +190,21 @@ const targets = {
     dependencies: ["apps/worker/src/rotation.ts", "tests/worker-command-probe.ts"],
     suite: "tests/worker-resident-invariants.test.ts",
   },
+  "deploy/provision.mjs": {
+    dependencies: [],
+    suite: "tests/provision-invariants.test.mjs",
+  },
+  "packages/core/src/index.ts": {
+    dependencies: [
+      "packages/core/src/ci-event.ts",
+      "packages/core/src/guidance.ts",
+      "packages/core/src/jobs.ts",
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/core-pool-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

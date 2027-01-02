@@ -111,6 +111,9 @@ fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-worker-resident.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-worker-resident.json"
 fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-core-pool.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-core-pool.json"
+fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-http-boundary.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-http-boundary.json"
 fi

@@ -20,6 +20,20 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-core-pool.json": {
+    id: "core-pool",
+    source: "packages/core/src/index.ts",
+    dependencies: [
+      "packages/core/src/ci-event.ts",
+      "packages/core/src/guidance.ts",
+      "packages/core/src/jobs.ts",
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/core-pool-invariants.test.ts",
+    catalog: "tests/core-pool-mutations.json",
+  },
   "critical-mutations-worker-claim.json": {
     id: "worker-claim",
     source: "apps/worker/src/claim.ts",

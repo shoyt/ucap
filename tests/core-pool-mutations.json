@@ -1,0 +1,176 @@
+[
+  {
+    "id": "api-role",
+    "before": "[\"worker\", \"api\", \"bootstrap\"]",
+    "after": "[\"worker\", \"root\", \"bootstrap\"]",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "worker-role",
+    "before": "[\"worker\", \"api\", \"bootstrap\"]",
+    "after": "[\"api\", \"bootstrap\"]",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "bootstrap-role",
+    "before": "[\"worker\", \"api\", \"bootstrap\"]",
+    "after": "[\"worker\", \"api\"]",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "unknown-role",
+    "before": "if (!role || ![\"worker\", \"api\", \"bootstrap\"].includes(role))",
+    "after": "if (!role)",
+    "expectedTest": "rejects missing and unrecognized roles before any secret read or connection"
+  },
+  {
+    "id": "missing-role",
+    "before": "if (!role || ![\"worker\", \"api\", \"bootstrap\"].includes(role))",
+    "after": "if (role && ![\"worker\", \"api\", \"bootstrap\"].includes(role))",
+    "expectedTest": "rejects missing and unrecognized roles before any secret read or connection"
+  },
+  {
+    "id": "secret-path",
+    "before": "`/run/${role}/password`",
+    "after": "`/run/api/password`",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "credential-validation",
+    "before": "if (!/^[a-f0-9]{64}$/.test(password))",
+    "after": "if (false)",
+    "expectedTest": "rejects malformed credentials and preserves secret read failure without opening a pool"
+  },
+  {
+    "id": "credential-length",
+    "before": "{64}",
+    "after": "{63,65}",
+    "expectedTest": "rejects malformed credentials and preserves secret read failure without opening a pool"
+  },
+  {
+    "id": "credential-alphabet",
+    "before": "[a-f0-9]",
+    "after": "[a-z0-9]",
+    "expectedTest": "rejects malformed credentials and preserves secret read failure without opening a pool"
+  },
+  {
+    "id": "database-host",
+    "before": "host: \"db\"",
+    "after": "host: \"localhost\"",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "database-name",
+    "before": "database: \"ucap\"",
+    "after": "database: \"postgres\"",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "database-role",
+    "before": "`ucap_${role}`",
+    "after": "\"ucap_api\"",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "database-password",
+    "before": "    password,",
+    "after": "    password: \"\",",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "pool-separation",
+    "before": "role === \"api\" ? 8 : 3",
+    "after": "role === \"api\" ? 3 : 8",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "connect-timeout",
+    "before": "connectionTimeoutMillis: 2500",
+    "after": "connectionTimeoutMillis: 0",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "statement-timeout",
+    "before": "    statement_timeout: 5000",
+    "after": "    statement_timeout: 0",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "idle-timeout",
+    "before": "idle_in_transaction_session_timeout: 5000",
+    "after": "idle_in_transaction_session_timeout: 0",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "application-name",
+    "before": "`ucap-${role}`",
+    "after": "\"ucap\"",
+    "expectedTest": "admits only the three service identities and exact per-role pool configuration"
+  },
+  {
+    "id": "error-handler",
+    "before": "pool.on(\"error\", () => log(\"database.disconnected\"));",
+    "after": "pool.on(\"error\", (error) => log(\"database.disconnected\", { detail: String(error) }));",
+    "expectedTest": "logs database errors without forwarding the underlying failure and emits structured fields"
+  },
+  {
+    "id": "structured-fields",
+    "before": "...fields",
+    "after": "...{}",
+    "expectedTest": "logs database errors without forwarding the underlying failure and emits structured fields"
+  },
+  {
+    "id": "begin",
+    "before": "await c.query(\"BEGIN\");",
+    "after": "void c;",
+    "expectedTest": "commits only successful callback work on the acquired client then releases it exactly once"
+  },
+  {
+    "id": "commit",
+    "before": "await c.query(\"COMMIT\");",
+    "after": "void c;",
+    "expectedTest": "commits only successful callback work on the acquired client then releases it exactly once"
+  },
+  {
+    "id": "result",
+    "before": "return result;",
+    "after": "return undefined;",
+    "expectedTest": "commits only successful callback work on the acquired client then releases it exactly once"
+  },
+  {
+    "id": "rollback",
+    "before": "await c.query(\"ROLLBACK\");",
+    "after": "void c;",
+    "expectedTest": "rolls back begin callback and commit failures and preserves the original rejection"
+  },
+  {
+    "id": "original-error",
+    "before": "throw err;",
+    "after": "throw Error(\"synthetic substituted error\");",
+    "expectedTest": "rolls back begin callback and commit failures and preserves the original rejection"
+  },
+  {
+    "id": "discard-uncertain",
+    "before": "discard = true;",
+    "after": "discard = false;",
+    "expectedTest": "discards an uncertain connection after rollback failure without hiding the original error"
+  },
+  {
+    "id": "release",
+    "before": "c.release(discard);",
+    "after": "void c;",
+    "expectedTest": "commits only successful callback work on the acquired client then releases it exactly once"
+  },
+  {
+    "id": "discard-clean",
+    "before": "let discard = false;",
+    "after": "let discard = true;",
+    "expectedTest": "commits only successful callback work on the acquired client then releases it exactly once"
+  },
+  {
+    "id": "connect-failure",
+    "before": "const c = await pool.connect();",
+    "after": "const c = await pool.connect().catch(() => undefined as unknown as PoolClient);",
+    "expectedTest": "does not run work or release an unacquired client after connect failure"
+  }
+]

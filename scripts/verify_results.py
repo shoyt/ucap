@@ -302,6 +302,17 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_core_pool_mutations(folder):
+    check_critical_catalog(folder, "core-pool", "packages/core/src/index.ts",
+                           "tests/core-pool-mutations.json", "tests/core-pool-invariants.test.ts",
+                           {"packages/core/src/ci-event.ts",
+                            "packages/core/src/guidance.ts",
+                            "packages/core/src/jobs.ts",
+                            "packages/core/src/profile.ts",
+                            "contracts/fixtures.json",
+                            "contracts/repository-sources.json"})
+
+
 def check_critical_worker_claim_mutations(folder):
     check_critical_catalog(folder, "worker-claim", "apps/worker/src/claim.ts",
                            "tests/worker-claim-mutations.json", "tests/worker-claim-invariants.test.ts",
@@ -1886,6 +1897,18 @@ GENERAL_TARGETS = {
         "tests/worker-command-probe.ts",
         "tests/worker-resident-invariants.test.ts",
     ),
+    "deploy/provision.mjs": (
+        "tests/provision-invariants.test.mjs",
+    ),
+    "packages/core/src/index.ts": (
+        "packages/core/src/ci-event.ts",
+        "packages/core/src/guidance.ts",
+        "packages/core/src/jobs.ts",
+        "packages/core/src/profile.ts",
+        "contracts/fixtures.json",
+        "contracts/repository-sources.json",
+        "tests/core-pool-invariants.test.ts",
+    ),
 }
 
 
@@ -2106,7 +2129,7 @@ def required_outputs(catalog):
                   "critical-mutations-worker-claim.json",
                   "critical-mutations-worker-heartbeat.json",
                   "critical-mutations-worker-health.json",
-                  "critical-mutations-worker-resident.json"))
+                  "critical-mutations-worker-resident.json", "critical-mutations-core-pool.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -2145,6 +2168,7 @@ def main(folder):
     check_critical_worker_heartbeat_mutations(folder)
     check_critical_worker_health_mutations(folder)
     check_critical_worker_resident_mutations(folder)
+    check_critical_core_pool_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

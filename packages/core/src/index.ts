@@ -25,16 +25,22 @@ export async function transaction<T>(
   fn: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const c = await pool.connect();
+  let discard = false;
   try {
     await c.query("BEGIN");
     const result = await fn(c);
     await c.query("COMMIT");
     return result;
   } catch (err) {
-    await c.query("ROLLBACK").catch(() => {});
+    try {
+      await c.query("ROLLBACK");
+    } catch {
+      // A connection with unknown transaction state must never return to the pool.
+      discard = true;
+    }
     throw err;
   } finally {
-    c.release();
+    c.release(discard);
   }
 }
 export function log(event: string, fields: Record<string, string | number> = {}) {
