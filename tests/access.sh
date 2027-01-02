@@ -251,6 +251,10 @@ if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]
   runner='/mnt/c/Program Files/nodejs/node.exe'
 fi
 printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"
+if [[ -n ${UCAP_DECISION_BROWSER_DIR:-} ]]; then
+  printf %s "$credentials" | "$runner" apps/web/decision-browser.mjs "$base" \
+    "${UCAP_RESULTS:?}" access "$UCAP_DECISION_BROWSER_DIR"
+fi
 
 # Direct distinct Linux loopback peers in the disposable API container;
 # spoofed forwarded headers cannot acquire new budgets.

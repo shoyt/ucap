@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import uuid
 
@@ -1246,6 +1247,98 @@ def check_decision_trace(folder):
 
 
 
+def check_browser_decision_trace(folder):
+    raw = (folder / "decision-inventory.json").read_bytes()
+    inventory = json.loads(raw)
+    manifest_raw = (folder / "decision-browser-build.json").read_bytes()
+    manifest = json.loads(manifest_raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    require(set(manifest) == {"scope", "qualifies", "inventorySha256", "transformed", "outputs"}
+            and manifest["scope"] == "test-only-browser-decision-build"
+            and manifest["qualifies"] is False and manifest["inventorySha256"] == digest
+            and isinstance(manifest["transformed"], dict) and "apps/web/src/main.tsx" in manifest["transformed"],
+            "Invalid diagnostic build scope")
+    transformed = manifest["transformed"]
+    for path, data in transformed.items():
+        require(path.startswith("apps/web/src/") and path in inventory["files"]
+                and set(data) == {"sourceSha256", "transformedSha256"}
+                and data["sourceSha256"] == inventory["files"][path]["sha256"]
+                and re.fullmatch(r"[0-9a-f]{64}", data["transformedSha256"]),
+                "Diagnostic transformed source mismatch")
+    outputs = manifest["outputs"]
+    require(isinstance(outputs, dict) and 2 <= len(outputs) <= 33
+            and "index.html" in outputs and any(name.endswith(".js") for name in outputs),
+            "Invalid diagnostic build inventory")
+    for name, data in outputs.items():
+        require(re.fullmatch(r"(index\.html|assets/[a-zA-Z0-9_-]+\.(js|css))", name)
+                and set(data) == {"sha256", "bytes"} and re.fullmatch(r"[0-9a-f]{64}", data["sha256"])
+                and type(data["bytes"]) is int and 0 < data["bytes"] <= 8 * 1024 * 1024,
+                "Invalid diagnostic build output")
+    archive = folder / "decision-browser-build.tar"
+    require(0 < archive.stat().st_size <= 80 * 1024 * 1024, "Diagnostic build archive size refused")
+    remaining = set(outputs)
+    directory_seen = False
+    # Read-only archive inspection; never extract or follow archived paths.
+    with tarfile.open(archive, "r:") as bundle:
+        for member in bundle:
+            if member.name == "assets" and member.isdir() and not directory_seen:
+                directory_seen = True
+                continue
+            require(member.name in remaining and member.isfile() and not member.issparse()
+                    and member.size == outputs[member.name]["bytes"], "Unexpected diagnostic archive member")
+            remaining.remove(member.name)
+            with bundle.extractfile(member) as stream:
+                require(hashlib.file_digest(stream, "sha256").hexdigest() == outputs[member.name]["sha256"],
+                        "Diagnostic archived bytes changed")
+    require(directory_seen and not remaining, "Incomplete diagnostic archive")
+    indexed = {(path, row["id"]): row for path in transformed
+               for row in inventory["files"][path]["decisions"] if row["mode"] is not None}
+    ordinary = json.loads((folder / "inspection-trace.json").read_text())
+    unit = json.loads((folder / "decision-trace.json").read_text())
+    observed = {(row["path"], row["id"], edge)
+                for suite in unit["suites"] for row in suite["trace"] or []
+                for edge, count in row["counts"].items() if count}
+    measurements = {"unit": len(observed)}
+    paths = {"/" if name == "index.html" else "/" + name for name in outputs}
+    expected = {
+        "access": ["admin-navigation-search-filter-and-unsaved-editor", "asset-read-and-unsent-confirmation"],
+        "system": ["blocked-ai-critical-and-signed-evidence-read", "read-only-registry-evidence-inspection"],
+    }
+    for suite, steps in expected.items():
+        trace = json.loads((folder / f"decision-browser-{suite}.json").read_text())
+        require(set(trace) == {"scope", "qualifies", "suite", "browserVersion", "inventorySha256",
+                               "buildManifestSha256", "served", "steps", "rows"}
+                and trace["scope"] == "disposable-probe-browser-ui" and trace["qualifies"] is False
+                and trace["suite"] == suite and trace["browserVersion"] == ordinary["browser"]
+                and trace["inventorySha256"] == digest
+                and trace["buildManifestSha256"] == hashlib.sha256(manifest_raw).hexdigest()
+                and trace["steps"] == steps and isinstance(trace["served"], list)
+                and len(trace["served"]) == len(set(trace["served"]))
+                and set(trace["served"]) <= paths and "/" in trace["served"]
+                and any(path.endswith(".js") for path in trace["served"])
+                and isinstance(trace["rows"], list) and 0 < len(trace["rows"]) <= len(indexed),
+                "Invalid actual browser decision trace")
+        seen = set()
+        edges = set()
+        for row in trace["rows"]:
+            require(set(row) == {"path", "id", "counts"}, "Unexpected browser decision trace fields")
+            key = (row["path"], row["id"])
+            require(key in indexed and key not in seen
+                    and set(row["counts"]) == set(indexed[key]["edges"])
+                    and all(type(count) is int and 0 <= count < 2**53 for count in row["counts"].values())
+                    and 0 < sum(row["counts"].values()) < 2**53, "Unsupported or invalid browser decision edge")
+            seen.add(key)
+            edges.update((*key, edge) for edge, count in row["counts"].items() if count)
+        require(edges, "Missing observed browser edges")
+        measurements[suite] = len(edges)
+        observed.update(edges)
+    require(0 < len(observed) <= inventory["instrumentableEdges"] <= inventory["edgeCount"],
+            "Invalid integrated decision edge union")
+    print("Instrumented unit plus browser decision edges (not qualification):", json.dumps({
+        **measurements, "union": len(observed), "instrumentable": inventory["instrumentableEdges"],
+        "total": inventory["edgeCount"]}, sort_keys=True))
+
+
 GENERAL_OPERATORS = {
     "===": "!==", "!==": "===", "==": "!=", "!=": "==",
     "<": "<=", "<=": "<", ">": ">=", ">=": ">",
@@ -1424,6 +1517,8 @@ def required_outputs(catalog):
     names.append("source-pressure.json")
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
+    names.extend(("decision-browser-build.json", "decision-browser-build.tar",
+                  "decision-browser-access.json", "decision-browser-system.json"))
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
     names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json"))
     names.append("evidence-db-coverage.json")
@@ -1484,6 +1579,7 @@ def main(folder):
     check_source_pressure(folder)
     check_decision_inventory(folder)
     check_decision_trace(folder)
+    check_browser_decision_trace(folder)
     check_general_mutations(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)

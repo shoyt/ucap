@@ -17,6 +17,24 @@ python3 -I -B - < scripts/check-host.py | tee "$UCAP_RESULTS/host.txt"
 bash scripts/check-local-env.sh | tee -a "$UCAP_RESULTS/host.txt"
 npm run build
 npm run build -w @ucap/web
+# Hosted CI generates this inventory with its disposable PostgreSQL tests.
+# A standalone local verification creates a fresh unit baseline if absent.
+if [[ ! -s "$UCAP_RESULTS/coverage-vitest/coverage-final.json" || ! -s "$UCAP_RESULTS/coverage-vitest-inventory.json" ]]; then
+  node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory="$UCAP_RESULTS/coverage-vitest"
+  python3 -I -B scripts/coverage_inventory.py "$UCAP_RESULTS/coverage-vitest/coverage-summary.json" > "$UCAP_RESULTS/coverage-vitest-inventory.json"
+fi
+node tests/decision-inventory-check.mjs
+python3 -I -B tests/decision-inventory-proof.py
+node tests/decision-inventory.mjs "$UCAP_RESULTS/coverage-vitest-inventory.json" > "$UCAP_RESULTS/decision-inventory.json"
+# Separate diagnostic browser bundle; the production-bundle tests remain mandatory.
+# No application image or served checkout is modified.
+probe_dir=$(mktemp -d)
+trap 'rm -rf -- "$probe_dir"' EXIT
+export UCAP_DECISION_BROWSER_DIR="$probe_dir/browser"
+node apps/web/decision-build.mjs "$UCAP_RESULTS/decision-inventory.json" \
+  "$UCAP_DECISION_BROWSER_DIR" "$UCAP_RESULTS/decision-browser-build.json"
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+  -C "$UCAP_DECISION_BROWSER_DIR" -cf "$UCAP_RESULTS/decision-browser-build.tar" index.html assets
 node tests/browser-coverage-check.mjs
 python3 -I -B tests/browser-coverage-proof.py
 python3 -I -B tests/runtime-coverage.py
@@ -48,16 +66,8 @@ bash tests/directory/port-test.sh
 UCAP_RUNTIME_COVERAGE=1 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 bash scripts/check-python-host-coverage.sh access | tee "$UCAP_RESULTS/access.txt"
 COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
-# Hosted CI generates this inventory with its disposable PostgreSQL tests.
-# A standalone local verification creates a fresh unit baseline if absent.
-if [[ ! -s "$UCAP_RESULTS/coverage-vitest/coverage-final.json" || ! -s "$UCAP_RESULTS/coverage-vitest-inventory.json" ]]; then
-  node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory="$UCAP_RESULTS/coverage-vitest"
-  python3 -I -B scripts/coverage_inventory.py "$UCAP_RESULTS/coverage-vitest/coverage-summary.json" > "$UCAP_RESULTS/coverage-vitest-inventory.json"
-fi
-node tests/decision-inventory-check.mjs
-python3 -I -B tests/decision-inventory-proof.py
-node tests/decision-inventory.mjs "$UCAP_RESULTS/coverage-vitest-inventory.json" > "$UCAP_RESULTS/decision-inventory.json"
 python3 -I -B tests/decision-trace-proof.py
+python3 -I -B tests/browser-decision-proof.py
 python3 -I -B tests/publisher-source-verifiers.py
 if [[ ! -s "$UCAP_RESULTS/decision-trace.json" ]]; then
   bash scripts/check-decision-trace.sh

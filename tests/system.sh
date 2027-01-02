@@ -321,6 +321,10 @@ if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]
   runner='/mnt/c/Program Files/nodejs/node.exe'
 fi
 printf %s "$reviewLogin" | "$runner" apps/web/review-browser.mjs "$base" "${UCAP_RESULTS:-.local/review}"
+if [[ -n ${UCAP_DECISION_BROWSER_DIR:-} ]]; then
+  printf %s "$reviewLogin" | "$runner" apps/web/decision-browser.mjs "$base" \
+    "${UCAP_RESULTS:?}" system "$UCAP_DECISION_BROWSER_DIR"
+fi
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
 governance_after_browser
