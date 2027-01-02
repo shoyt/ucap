@@ -52,7 +52,7 @@ describe("bounded unambiguous HTTP request", () => {
       null,
       true,
       0,
-      "literal punctuation: {} [] and escaped \"key\"",
+      'literal punctuation: {} [] and escaped "key"',
       { "": "", "a:b": "value", "escaped\\": "value", "🧪": "value" },
       [{ a: 1 }, [{ a: 2 }], { a: 3 }],
     ]) {
@@ -127,9 +127,9 @@ describe("bounded unambiguous HTTP request", () => {
       "transfer-encoding",
     ]) {
       for (const values of [[], ["a"]]) {
-        expect(
-          headerOutcome({ url: "/v1/session", headersDistinct: { [name]: values } }),
-        ).toEqual({ accepted: true });
+        expect(headerOutcome({ url: "/v1/session", headersDistinct: { [name]: values } })).toEqual({
+          accepted: true,
+        });
       }
       expect(
         headerOutcome({ url: "/v1/session", headersDistinct: { [name]: ["a", "b"] } }),

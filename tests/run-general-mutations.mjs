@@ -39,6 +39,10 @@ const targets = {
     dependencies: ["packages/identity/src/credentials.ts"],
     suite: "tests/credential-input.test.ts",
   },
+  "packages/core/src/profile.ts": {
+    dependencies: ["contracts/fixtures.json", "contracts/repository-sources.json"],
+    suite: "tests/profile-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

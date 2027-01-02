@@ -19,6 +19,8 @@ async function observed(...parts: Buffer[]) {
 
 it("handles distinct string tokens, quoted colons and chunked Unicode", async () => {
   const parts = Array.from(content, (byte) => Buffer.from([byte]));
+  const whitespace = Buffer.from('{"username" \t\r\n : "password", "password" : "username"}');
+  expect(await observed(whitespace)).toEqual({ username: "password", password: "username" });
   expect(await observed(...parts)).toEqual(valid);
   expect(await observed(Buffer.from('{"username":"x","password":"x"}'))).toEqual({
     username: "x",
@@ -35,6 +37,7 @@ it("denies duplicate and escaped-equivalent credential member names", async () =
     '{"username":"first","username":"second","password":"synthetic"}',
     '{"username":"first","\\u0075sername":"second","password":"synthetic"}',
     '{"username":"first","password":"one","password":"two"}',
+    '{"username" \t:"first","username"\r\n :"second","password":"synthetic"}',
     '{"username":"first","password":"one","pass\\u0077ord":"two"}',
   ]) {
     const outcome = await Promise.allSettled([readCredentialInput(chunks(Buffer.from(source)))]);
@@ -47,6 +50,13 @@ it("denies duplicate and escaped-equivalent credential member names", async () =
 it("rejects over-budget total bytes, malformed grammar and invalid UTF-8", async () => {
   const boundary = Buffer.concat([content, Buffer.alloc(4096 - content.length, 32)]);
   expect(await observed(boundary)).toEqual(valid);
+  const wide = { username: "user", password: "é".repeat(2000) };
+  const wideBytes = Buffer.from(JSON.stringify(wide));
+  const wideBoundary = Buffer.concat([wideBytes, Buffer.alloc(4096 - wideBytes.length, 32)]);
+  expect(await observed(wideBoundary)).toEqual(wide);
+  expect(
+    await Promise.allSettled([readCredentialInput(chunks(wideBoundary, Buffer.from(" ")))]),
+  ).toMatchObject([{ status: "rejected", reason: { statusCode: 400, code: "INVALID_REQUEST" } }]);
   for (const input of [
     [boundary, Buffer.from(" ")],
     [Buffer.concat([boundary, Buffer.from(" ")])],

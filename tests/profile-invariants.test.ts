@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
+  aiProfile,
   calculate,
   type Decision,
   type Evaluation,
   evaluate,
   evaluateSnapshot,
+  profile,
+  profileFor,
   type Rule,
   snapshot,
   sourceFor,
@@ -40,7 +43,20 @@ const evidence: Evaluation = { version: 1, observations: [first, second] };
 
 it("rejects ambiguous procedures, schemas, versions, detail and profile scope", () => {
   for (const input of [
+    null,
+    true,
+    [],
+    {},
+    { ...evidence, version: 0 },
+    { ...evidence, version: "1" },
     { ...evidence, version: 2 },
+    { ...evidence, observations: null },
+    { ...evidence, observations: { 0: first, 1: second } },
+    { ...evidence, observations: [first, null] },
+    { ...evidence, observations: [first, []] },
+    { ...evidence, observations: [first, { ...second, procedure: 1 }] },
+    { ...evidence, observations: [first, { ...second, outcome: 1 }] },
+    { ...evidence, observations: [first, { ...second, detail: "é" }] },
     { ...evidence, approval: true },
     { ...evidence, observations: [first] },
     { ...evidence, observations: [first, first] },
@@ -56,6 +72,40 @@ it("rejects ambiguous procedures, schemas, versions, detail and profile scope", 
     expect(() => validateResult(input)).toThrow("INVALID_RESULT");
   }
   expect(() => validateResult(evidence, "unknown")).toThrow("INVALID_PROFILE");
+  expect(profileFor("ai-good")).toBe(aiProfile);
+  expect(profileFor("ai-bad")).toBe(aiProfile);
+  for (const fixture of ["good", "bad", "git-good", "git-bad", "unknown"]) {
+    expect(profileFor(fixture)).toBe(profile);
+  }
+  const ai: Evaluation = {
+    version: 1,
+    observations: [
+      { procedure: "agent-tools", outcome: "verified", detail: "a" },
+      { procedure: "skill-permissions", outcome: "unsupported", detail: "b" },
+      { procedure: "mcp-transport", outcome: "insufficient", detail: "c" },
+    ],
+  };
+  expect(() => validateResult(ai, aiProfile)).not.toThrow();
+  expect(() => validateResult(ai, profile)).toThrow("INVALID_RESULT");
+  expect(() => validateResult(evidence, aiProfile)).toThrow("INVALID_RESULT");
+  const aiScope = ai.observations.map((item, id) => ({
+    ...a,
+    procedure: item.procedure,
+    controlId: `AI-${id}`,
+    weight: 1,
+  }));
+  expect(evaluate(aiScope, ai, false, aiProfile)).toMatchObject({
+    score: 3.3,
+    coverage: 1 / 3,
+    gate: "blocked",
+    blockers: ["AI-1", "AI-2"],
+    findings: [
+      { state: "verified" },
+      { state: "unsupported" },
+      { state: "insufficient" },
+    ],
+  });
+  expect(() => evaluate(aiScope.slice(0, 2), ai, false, aiProfile)).toThrow("INVALID_PROFILE");
   expect(() => evaluate([...scope, { ...a, controlId: "C" }], evidence, false)).toThrow(
     "INVALID_PROFILE",
   );
@@ -126,6 +176,38 @@ it("keeps scoring, evidence coverage and mandatory or critical blockers distinct
     gate: "pass",
   });
   expect(calculate([], [])).toMatchObject({ score: null, coverage: null, gate: "blocked" });
+  expect(calculate([b], [], undefined)).toMatchObject({
+    score: 0,
+    coverage: 0,
+    gate: "blocked",
+    blockers: ["B"],
+    weights: { verified: 0, conclusive: 0, total: 1 },
+  });
+  // Optional, noncritical failure is conclusive evidence, but not a gate blocker.
+  expect(calculate([{ ...b, mandatory: false }], [no])).toMatchObject({
+    score: 0,
+    coverage: 1,
+    gate: "pass",
+    blockers: [],
+  });
+  // Unknown optional evidence remains nonconclusive.
+  expect(calculate([{ ...b, mandatory: false }], [])).toMatchObject({
+    score: 0,
+    coverage: 0,
+    gate: "pass",
+    blockers: [],
+  });
+  const maximum = { ...a, weight: Number.MAX_SAFE_INTEGER };
+  expect(calculate([maximum], [yes])).toMatchObject({
+    score: 10,
+    coverage: 1,
+    weights: {
+      verified: Number.MAX_SAFE_INTEGER,
+      conclusive: Number.MAX_SAFE_INTEGER,
+      total: Number.MAX_SAFE_INTEGER,
+    },
+    gate: "pass",
+  });
 });
 
 it("allows exclusions only with independent scoped and justified applicability approval", () => {
@@ -144,6 +226,7 @@ it("allows exclusions only with independent scoped and justified applicability a
   });
   for (const denied of [
     { ...exclude, state: "failed" as const },
+    { ...no, state: "notApplicable" as const },
     { ...exclude, approval: { ...approval, by: " " } },
     { ...exclude, approval: { ...approval, reason: " " } },
     { ...exclude, approval: { ...approval, assessmentId: "previous" } },
@@ -196,6 +279,11 @@ it("makes expired or drifted evidence stale without rewriting observations", () 
 
 it("binds both approved Git revisions to independent exact catalog digests", () => {
   const pins = JSON.parse(readFileSync("contracts/fixtures.json", "utf8"));
+  for (const fixture of ["constructor", "__proto__", "unknown", "good", "ai-good"]) {
+    expect(sourceFor(fixture)).toBeUndefined();
+    const expected = Object.hasOwn(pins, fixture) ? pins[fixture] : undefined;
+    expect(snapshot(fixture)).toBe(expected);
+  }
   const good = sourceFor("git-good");
   const bad = sourceFor("git-bad");
   expect(good).toBeDefined();
@@ -208,6 +296,22 @@ it("binds both approved Git revisions to independent exact catalog digests", () 
     expect(sourcePin(source)).toBe(pins[fixture]);
     expect(snapshot(fixture)).toBe(pins[fixture]);
     expect(validSourceBinding(fixture, pins[fixture], source)).toBe(true);
+    for (const malformed of [
+      null,
+      [],
+      {},
+      { ...source, extra: true },
+      { ...source, commit: 1 },
+      { ...source, tree: 1 },
+      { ...source, commitSha256: 1 },
+      { ...source, contentDigest: 1 },
+      { ...source, commit: "x".repeat(40) },
+      { ...source, tree: "x".repeat(40) },
+      { ...source, commitSha256: "x".repeat(64) },
+      { ...source, contentDigest: "x".repeat(64) },
+    ]) {
+      expect(validSourceBinding(fixture, pins[fixture], malformed)).toBe(false);
+    }
     for (const alternative of [
       { ...source, repositoryId: "foreign" },
       { ...source, commit: "a".repeat(40) },
