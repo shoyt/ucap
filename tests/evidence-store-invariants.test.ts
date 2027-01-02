@@ -1,14 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { afterEach, expect, it, vi } from "vitest";
-import * as envelope from "../packages/evidence/src/envelope.js";
+import * as envelopeCrypto from "../packages/evidence/src/envelope.js";
 import {
   EvidenceStore,
   EvidenceUnavailable,
   type PreparedEvidence,
 } from "../packages/evidence/src/index.js";
 
-const { digest, encrypt } = envelope;
+const { digest, encrypt } = envelopeCrypto;
 const transaction = vi.hoisted(() => vi.fn());
 vi.mock("@ucap/core", () => ({ transaction }));
 afterEach(() => vi.restoreAllMocks());
@@ -145,7 +145,7 @@ it("requires bounded evidence capacity and charges a nonce before using an owned
   db.query.mockResolvedValueOnce({});
   const supplied = Buffer.from(plain);
   const copySpy = vi.spyOn(Buffer, "from");
-  const verified = vi.spyOn(envelope, "decrypt");
+  const verified = vi.spyOn(envelopeCrypto, "decrypt");
   let handle: PreparedEvidence;
   try {
     handle = await successful(db.store.prepare(context, supplied));
@@ -292,7 +292,7 @@ it("returns evidence only after exact scoped verified revision and audit admissi
     undefined,
   ]);
   expect(db.get).not.toHaveBeenCalled();
-  const verified = vi.spyOn(envelope, "decrypt");
+  const verified = vi.spyOn(envelopeCrypto, "decrypt");
   for (const rowCount of [0, 2, 1]) {
     verified.mockClear();
     db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rowCount });
@@ -477,7 +477,7 @@ it("rewraps only current active revision without content change or lost-race cre
     const [sql, values] = db.txQuery.mock.calls[3];
     expect(sql).toContain("id=$3 AND state='verified' AND revision=$4 AND key_version=$5");
     expect(values.slice(1)).toEqual([2, item.row.evidenceId, item.row.revision, 1]);
-    const clear = envelope.decrypt(
+    const clear = envelopeCrypto.decrypt(
       { ...item.row, keyVersion: 2, envelope: values[0] },
       item.data,
       nextKey,
@@ -505,7 +505,7 @@ it("reconciles pending quarantined verified and orphaned inventory within bounds
   db.objects.set(orphan, Buffer.alloc(1));
   db.query.mockResolvedValueOnce({ rows: [pending, quarantined, verified, corrupt] });
   db.txQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({});
-  const verifiedBytes = vi.spyOn(envelope, "decrypt");
+  const verifiedBytes = vi.spyOn(envelopeCrypto, "decrypt");
   expect(await successful(db.store.reconcile(context))).toEqual({
     pending: [pending.evidenceId],
     quarantined: [quarantined.evidenceId, corrupt.evidenceId],
