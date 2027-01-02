@@ -48,6 +48,13 @@ const targets = {
     suite: "tests/credential-invariants.test.ts",
     catalog: "tests/credential-mutations.json",
   },
+  "critical-mutations-credential-input.json": {
+    id: "credential-input",
+    source: "packages/identity/src/input.ts",
+    dependencies: ["packages/identity/src/credentials.ts"],
+    suite: "tests/credential-input.test.ts",
+    catalog: "tests/credential-input-mutations.json",
+  },
   "critical-mutations-profile.json": {
     id: "profile",
     source: "packages/core/src/profile.ts",

@@ -599,10 +599,12 @@ async function main(folder) {
       );
   }
   for (const [outcome, service, code] of [
+    ["bootstrap-duplicate", "bootstrap", 1],
     ["bootstrap-created", "bootstrap", 0],
     ["bootstrap-repeat", "bootstrap", 1],
     ["recovery-valid", "recovery-verifier", 0],
     ["recovery-invalid-json", "recovery-verifier", 1],
+    ["recovery-duplicate", "recovery-verifier", 1],
     ["recovery-invalid-utf8", "recovery-verifier", 1],
     ["recovery-oversized", "recovery-verifier", 1],
   ]) {

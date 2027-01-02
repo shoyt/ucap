@@ -39,8 +39,8 @@ try {
         observation = { event: "identity.bootstrapped" };
       } else {
         assert.equal(row.event, "identity.bootstrap.failed");
-        assert.equal(row.code, "ALREADY_BOOTSTRAPPED");
-        observation = { event: "identity.bootstrap.failed", code: "ALREADY_BOOTSTRAPPED" };
+        assert.ok(["ALREADY_BOOTSTRAPPED", "INVALID_REQUEST"].includes(row.code));
+        observation = { event: "identity.bootstrap.failed", code: row.code };
       }
     } else if (result.status === 0) {
       const row = JSON.parse(result.stdout.toString("utf8"));

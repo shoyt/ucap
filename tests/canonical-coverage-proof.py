@@ -47,8 +47,8 @@ class CanonicalEvidence(unittest.TestCase):
                                                     "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "sdkQuickSources": {}, "evaluatorSources": {}, "guidanceSources": {}})
             write("evaluator-coverage.json", {"fixtures": {}})
             write("guidance-coverage.json", {"scenarios": {}})
-            for label in ("bootstrap-created", "bootstrap-repeat", "recovery-valid", "recovery-invalid-json",
-                          "recovery-invalid-utf8", "recovery-oversized"):
+            for label in ("bootstrap-duplicate", "bootstrap-created", "bootstrap-repeat", "recovery-valid",
+                          "recovery-invalid-json", "recovery-duplicate", "recovery-invalid-utf8", "recovery-oversized"):
                 write(f"oneoff-coverage-{label}.json", {"scripts": {}})
             for phase in ("mapped", "hostname-mismatch", "outage-recovery"):
                 write(f"directory-coverage-{phase}.json", {"service": {"scripts": {}}})

@@ -232,6 +232,12 @@ def check_critical_credential_mutations(folder):
                            "tests/credential-mutations.json", "tests/credential-invariants.test.ts", set())
 
 
+def check_critical_credential_input_mutations(folder):
+    check_critical_catalog(folder, "credential-input", "packages/identity/src/input.ts",
+                           "tests/credential-input-mutations.json", "tests/credential-input.test.ts",
+                           {"packages/identity/src/credentials.ts"})
+
+
 def check_critical_catalog(folder, label, source, catalog, suite, dependencies):
     root = Path(__file__).resolve().parents[1]
     paths = {source, catalog, suite, "tests/evidence-file-mutations.mjs"} | dependencies
@@ -644,10 +650,12 @@ def check_evidence_db_coverage(folder):
 
 
 ONEOFF_SCENARIOS = {
+    "bootstrap-duplicate": ("bootstrap", 1, {"event": "identity.bootstrap.failed", "code": "INVALID_REQUEST"}),
     "bootstrap-created": ("bootstrap", 0, {"event": "identity.bootstrapped"}),
     "bootstrap-repeat": ("bootstrap", 1, {"event": "identity.bootstrap.failed", "code": "ALREADY_BOOTSTRAPPED"}),
     "recovery-valid": ("recovery-verifier", 0, {"event": "recovery-verifier.valid"}),
     "recovery-invalid-json": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
+    "recovery-duplicate": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
     "recovery-invalid-utf8": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
     "recovery-oversized": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
 }
@@ -953,7 +961,8 @@ def required_outputs(catalog):
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
                   "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json",
                   "critical-mutations-request.json", "critical-mutations-guidance.json",
-                  "critical-mutations-profile.json", "critical-mutations-credential.json"))
+                  "critical-mutations-profile.json", "critical-mutations-credential.json",
+                  "critical-mutations-credential-input.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -982,6 +991,7 @@ def main(folder):
     check_critical_guidance_mutations(folder)
     check_critical_profile_mutations(folder)
     check_critical_credential_mutations(folder)
+    check_critical_credential_input_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_sdk_quick_coverage(folder)

@@ -34,13 +34,23 @@ base="http://$(dc port api 3000)/v1"
 secret=$(openssl rand -hex 24)
 credentials=$(printf '{"username":"fixture-admin","password":"%s"}' "$secret")
 bootstrap() {
+  local payload=$credentials
+  if [[ $1 == duplicate ]]; then
+    payload='{"username":"coverage-reviewer","\u0075sername":"other","password":"synthetic input only"}'
+  fi
   if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
-    printf %s "$credentials" | python3 -I -B tests/oneoff-coverage.py \
+    printf %s "$payload" | python3 -I -B tests/oneoff-coverage.py \
       "$UCAP_RESULTS/oneoff-coverage-bootstrap-$1.json" "bootstrap-$1"
   else
-    printf %s "$credentials" | dc run --no-deps --rm -T bootstrap
+    printf %s "$payload" | dc run --no-deps --rm -T bootstrap
   fi
 }
+if bootstrap duplicate; then
+  echo "Ambiguous bootstrap succeeded" >&2; exit 1
+else
+  [[ $? == 1 ]]
+fi
+[[ $(sql 'SELECT count(*) FROM users') == 0 ]]
 bootstrap created
 if bootstrap repeat; then
   echo "Repeated bootstrap succeeded" >&2; exit 1
@@ -48,7 +58,7 @@ else
   [[ $? == 1 ]]
 fi
 if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
-  for variant in valid invalid-json invalid-utf8 oversized; do
+  for variant in valid invalid-json duplicate invalid-utf8 oversized; do
     python3 -I -B tests/oneoff-coverage.py "$UCAP_RESULTS/oneoff-coverage-recovery-$variant.json" "recovery-$variant"
   done
   echo 'PASS actual isolated bootstrap and recovery-verifier coverage, no verifier values retained'

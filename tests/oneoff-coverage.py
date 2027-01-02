@@ -13,10 +13,12 @@ from runtime_coverage import ROOT, COMPOSE, expected_scripts, normalize, require
 
 CHILD = "tests/oneoff-coverage-child.mjs"
 SCENARIOS = {
+    "bootstrap-duplicate": ("bootstrap", 1, {"event": "identity.bootstrap.failed", "code": "INVALID_REQUEST"}),
     "bootstrap-created": ("bootstrap", 0, {"event": "identity.bootstrapped"}),
     "bootstrap-repeat": ("bootstrap", 1, {"event": "identity.bootstrap.failed", "code": "ALREADY_BOOTSTRAPPED"}),
     "recovery-valid": ("recovery-verifier", 0, {"event": "recovery-verifier.valid"}),
     "recovery-invalid-json": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
+    "recovery-duplicate": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
     "recovery-invalid-utf8": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
     "recovery-oversized": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
 }
@@ -47,7 +49,8 @@ def main(output, label):
                 and definition["logging"]["driver"] == "none", "Recovery verifier scope changed")
         # A random synthetic password never becomes an argument or retained result.
         payload = {"recovery-invalid-json": b"{", "recovery-invalid-utf8": b"\xff",
-                   "recovery-oversized": b" " * 4097}.get(label)
+                   "recovery-oversized": b" " * 4097,
+                   "recovery-duplicate": b'{"username":"coverage-reviewer","\\u0075sername":"other","password":"synthetic input only"}'}.get(label)
         if payload is None:
             payload = json.dumps({"username": "coverage-reviewer", "password": secrets.token_hex(24)}).encode()
         options = {"input": payload}
