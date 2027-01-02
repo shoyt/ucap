@@ -94,7 +94,7 @@ const messages: Record<string, string> = {
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    code: string,
+    readonly code: string,
     reference?: string,
   ) {
     super(

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startBrowserCoverage } from "./browser-coverage.mjs";
@@ -24,6 +24,19 @@ try {
   const row = (name) => page.getByRole("row").filter({ hasText: name });
   const dialog = page.getByRole("dialog");
   const click = async (name) => button(name).click();
+  // Playwright exceptions can include request headers or submitted data.
+  // Only a fixed, redacted stage label may cross this test boundary.
+  async function safeCall(action, label) {
+    try {
+      return await action();
+    } catch {
+      throw Error(label);
+    }
+  }
+  const forward = (route) =>
+    safeCall(() => route.fetch({ maxRedirects: 0 }), "Synthetic browser forwarding failed");
+  const responseJson = (response) =>
+    safeCall(() => response.json(), "Synthetic browser response format refused");
   async function save() {
     await click("Save changes");
     await dialog.waitFor({ state: "hidden" });
@@ -31,7 +44,10 @@ try {
   }
   async function signIn(name, pw) {
     await page.getByLabel("Username", { exact: true }).fill(name);
-    await page.getByLabel("Password", { exact: true }).fill(pw);
+    await safeCall(
+      () => page.getByLabel("Password", { exact: true }).fill(pw),
+      "Synthetic sign-in password entry failed",
+    );
     await click("Sign in");
   }
   const res = await page.goto(new URL(base).origin);
@@ -68,13 +84,13 @@ try {
       if (calls === 1) {
         originalKey = key;
         originalBody = body;
-        const response = await route.fetch({ maxRedirects: 0 });
-        committed = response.status() === 200 && (await response.json()).replayed === false;
+        const response = await forward(route);
+        committed = response.status() === 200 && (await responseJson(response)).replayed === false;
         return route.abort("connectionreset");
       }
       assert.ok(calls === 2 && key === originalKey && body === originalBody);
-      const response = await route.fetch({ maxRedirects: 0 });
-      const result = await response.json();
+      const response = await forward(route);
+      const result = await responseJson(response);
       replayed = response.status() === 200 && result.replayed === true && !result.token;
       await route.fulfill({ response });
     };
@@ -122,11 +138,69 @@ try {
   await page.getByLabel("Search", { exact: true }).fill("");
   await row("Retry auditors").waitFor();
   console.log("PASS duplicate correction, committed role response loss, exact replay and search");
+  // A separate authorized session writes while this editor retains its earlier version.
+  await button("Edit", row("Retry auditors")).click();
+  await dialog.getByLabel("Start assessments").check();
+  const secondLogin = await safeCall(
+    () =>
+      page.request.post(`${base}/session`, {
+        data: { provider: "local", username, password },
+        maxRedirects: 0,
+      }),
+    "Concurrent synthetic sign-in failed",
+  );
+  assert.equal(secondLogin.status(), 200);
+  const secondToken = (await responseJson(secondLogin)).token;
+  assert.ok(typeof secondToken === "string");
+  const headers = { Authorization: `Bearer ${secondToken}` };
+  try {
+    const current = await safeCall(
+      () => page.request.get(`${base}/admin/access`, { headers, maxRedirects: 0 }),
+      "Concurrent synthetic access read failed",
+    );
+    assert.equal(current.status(), 200);
+    const role = (await responseJson(current)).roles.find((item) => item.name === "Retry auditors");
+    assert.ok(role && Number.isSafeInteger(role.version));
+    const saved = await safeCall(
+      () =>
+        page.request.put(`${base}/admin/roles/${role.id}`, {
+          headers: { ...headers, "Idempotency-Key": randomUUID() },
+          data: {
+            name: role.name,
+            permissions: ["asset.read", "assessment.read"],
+            version: role.version,
+          },
+          maxRedirects: 0,
+        }),
+      "Concurrent synthetic role update failed",
+    );
+    assert.equal(saved.status(), 200);
+    await click("Save changes");
+    await dialog.getByText(/Someone else saved a change/).waitFor();
+    assert.equal(await button("Save changes", dialog).count(), 0);
+    assert(await dialog.getByLabel("Start assessments").isDisabled());
+    await click("Close and refresh");
+    await dialog.waitFor({ state: "hidden" });
+    await row("Retry auditors").getByText("Read assessments").waitFor();
+    assert.equal(await row("Retry auditors").getByText("Start assessments").count(), 0);
+  } finally {
+    const revoked = await safeCall(
+      () => page.request.delete(`${base}/session`, { headers, maxRedirects: 0 }),
+      "Concurrent synthetic session revocation failed",
+    );
+    assert.equal(revoked.status(), 200);
+  }
+  console.log(
+    "PASS actual concurrent role version conflict, frozen stale editor and explicit refresh",
+  );
   await click("Users");
   await click("Create user");
   const pw = randomBytes(24).toString("hex");
   await page.getByLabel("Username", { exact: true }).fill("audit-user");
-  await page.getByLabel("Initial password").fill(pw);
+  await safeCall(
+    () => page.getByLabel("Initial password").fill(pw),
+    "Synthetic initial password entry failed",
+  );
   await click("Add grant");
   await dialog.getByRole("combobox", { name: "Role" }).selectOption({ label: "Auditors" });
   await loseResponseAndReplay("user", "**/v1/admin/users", "Save changes");
@@ -257,9 +331,9 @@ try {
     assert.equal(route.request().method(), "POST");
     const key = route.request().headers()["idempotency-key"];
     requestCount++;
-    const response = await route.fetch({ maxRedirects: 0 });
+    const response = await forward(route);
     assert.equal(response.status(), 200);
-    const result = await response.json();
+    const result = await responseJson(response);
     if (requestCount === 1) {
       originalKey = key;
       acceptedId = result.id;
@@ -315,7 +389,7 @@ try {
     "**/v1/session",
     async (route) => {
       assert.equal(route.request().method(), "DELETE");
-      const response = await route.fetch({ maxRedirects: 0 });
+      const response = await forward(route);
       revocationCommitted = response.status() === 200;
       await route.abort("connectionreset");
     },
@@ -350,6 +424,7 @@ try {
       cases: editorRetry,
       duplicateCorrection: true,
       credentialNotRedisclosed: true,
+      staleVersionRefused: true,
     }) + "\n",
   );
   await finishCoverage?.(out, "access", browser.version());

@@ -55,8 +55,11 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
     body: unknown;
     key: string;
   }>();
+  const [refreshRequired, setRefreshRequired] = useState(false);
   const closeEditor = () =>
-    uncertain ? done("Check the refreshed record before repeating the change.") : close();
+    uncertain || refreshRequired
+      ? done("Check the refreshed record before repeating the change.")
+      : close();
   const roles = data.roles.filter(
     (r) =>
       !r.permissions.includes("access.manage") &&
@@ -76,7 +79,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
     setGrants(grants.map((g, index) => (index === i ? { ...g, ...item } : g)));
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || refreshRequired) return;
     const entity = team ?? account ?? role;
     const resource =
       edit.kind === "team"
@@ -141,7 +144,16 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
         expired();
         return;
       }
-      if (!(err instanceof ApiError) || err.status >= 500) setUncertain(request);
+      if (
+        err instanceof ApiError &&
+        (err.status === 403 ||
+          err.code === "VERSION_CONFLICT" ||
+          err.code === "VERSION_OR_STATE_CONFLICT" ||
+          err.code === "IDEMPOTENCY_CONFLICT")
+      ) {
+        setUncertain(undefined);
+        setRefreshRequired(true);
+      } else if (!(err instanceof ApiError) || err.status >= 500) setUncertain(request);
       else if (!uncertain) setKey(crypto.randomUUID());
       setError(failure(err));
     } finally {
@@ -216,7 +228,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
               and refresh to inspect the current record instead.
             </Alert>
           )}
-          <fieldset disabled={busy || !!uncertain}>
+          <fieldset disabled={busy || !!uncertain || refreshRequired}>
             {edit.kind === "role" ? (
               <>
                 <label>
@@ -449,22 +461,24 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
         </DialogContent>
         <DialogActions>
           <Button disabled={busy} onClick={closeEditor}>
-            {uncertain ? "Close and refresh" : "Cancel"}
+            {uncertain || refreshRequired ? "Close and refresh" : "Cancel"}
           </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            color={edit.kind === "revoke" || disabled ? "error" : "primary"}
-            disabled={busy}
-          >
-            {busy
-              ? "Saving…"
-              : uncertain
-                ? "Retry original request"
-                : credential
-                  ? title
-                  : "Save changes"}
-          </Button>
+          {!refreshRequired && (
+            <Button
+              type="submit"
+              variant="contained"
+              color={edit.kind === "revoke" || disabled ? "error" : "primary"}
+              disabled={busy}
+            >
+              {busy
+                ? "Saving…"
+                : uncertain
+                  ? "Retry original request"
+                  : credential
+                    ? title
+                    : "Save changes"}
+            </Button>
+          )}
         </DialogActions>
       </form>
     </Dialog>

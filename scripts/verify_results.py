@@ -66,9 +66,10 @@ def check_browser(folder):
         "interrupted-read-withheld-result", "retry-verified-gate-and-approval", "escape-restored-focus"
     ], "Incomplete evidence read trace")
     retry = json.loads((folder / "editor-retry.json").read_text())
-    require(set(retry) == {"scope", "cases", "duplicateCorrection", "credentialNotRedisclosed"}
+    require(set(retry) == {"scope", "cases", "duplicateCorrection", "credentialNotRedisclosed", "staleVersionRefused"}
             and retry["scope"] == "disposable-browser-admin-response-loss"
             and retry["duplicateCorrection"] is True and retry["credentialNotRedisclosed"] is True
+            and retry["staleVersionRefused"] is True
             and set(retry["cases"]) == {"role", "user", "credential"}
             and all(set(case) == {"calls", "committed", "replayed", "fieldsFrozen", "tokenWithheld"}
                     and type(case["calls"]) is int and case["calls"] == 2
