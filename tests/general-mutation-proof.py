@@ -43,16 +43,17 @@ sites = {
     paths[17]: [("operator", "!==", "===")],
     paths[18]: [("operator", "!==", "===")],
     paths[19]: [("operator", "!==", "===")],
+    paths[20]: [("operator", "!==", "===")],
 }
-unit = {"sourceFiles": 20, "files": {}}
+unit = {"sourceFiles": 21, "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 20, "total": 24, "sites": 24, "files": {}}
+             "sourceFiles": 21, "total": 25, "sites": 25, "files": {}}
 reports = {}
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
             "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
+            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -80,8 +81,8 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 24, "selected": 24, "attempted": 23,
-          "completed": 22, "detected": 20, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": 25, "selected": 25, "attempted": 24,
+          "completed": 23, "detected": 21, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)

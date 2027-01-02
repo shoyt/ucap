@@ -26,6 +26,7 @@ export async function verifyDirectory(
     const endpoint = new URL(url);
     if (
       endpoint.protocol !== "ldaps:" ||
+      !endpoint.hostname ||
       endpoint.username ||
       endpoint.password ||
       endpoint.search ||

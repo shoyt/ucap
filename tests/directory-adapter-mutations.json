@@ -1,0 +1,308 @@
+[
+  {
+    "id": "password-empty",
+    "before": "!password || ",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "password-nul",
+    "before": " || password.includes(\"\\0\")",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-protocol",
+    "before": "      endpoint.protocol !== \"ldaps:\" ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-hostname",
+    "before": "      !endpoint.hostname ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-user",
+    "before": "      endpoint.username ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-password",
+    "before": "      endpoint.password ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-query",
+    "before": "      endpoint.search ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-fragment",
+    "before": "      endpoint.hash ||\n",
+    "after": "",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-path",
+    "before": "![\"\", \"/\"].includes(endpoint.pathname)",
+    "after": "false",
+    "expectedTest": "rejects unsafe endpoint and empty or NUL password before directory work"
+  },
+  {
+    "id": "endpoint-url",
+    "before": "      url,\n      connectTimeout",
+    "after": "      url: \"ldaps://foreign:1636\",\n      connectTimeout",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "connect-timeout",
+    "before": "connectTimeout: 2000",
+    "after": "connectTimeout: 2001",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "operation-timeout",
+    "before": "      timeout: 2000",
+    "after": "      timeout: 2001",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "tls-ca-path",
+    "before": "readFileSync(\"/run/directory/ca.pem\")",
+    "after": "readFileSync(\"/other\")",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "tls-peer-verification",
+    "before": "rejectUnauthorized: true",
+    "after": "rejectUnauthorized: false",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "tls-minimum",
+    "before": "minVersion: \"TLSv1.2\"",
+    "after": "minVersion: \"TLSv1\"",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "tls-host-binding",
+    "before": "servername: endpoint.hostname",
+    "after": "servername: \"foreign\"",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "bind-dn",
+    "before": "client.bind(account.directory_dn, password)",
+    "after": "client.bind(account.directory_group, password)",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "bind-password",
+    "before": "client.bind(account.directory_dn, password)",
+    "after": "client.bind(account.directory_dn, \"foreign\")",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "identity-attribute",
+    "before": "\"entryUUID\", account.directory_subject",
+    "after": "\"uid\", account.directory_subject",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "identity-dn",
+    "before": "client.compare(account.directory_dn, \"entryUUID\", account.directory_subject)",
+    "after": "client.compare(account.directory_group, \"entryUUID\", account.directory_subject)",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "identity-value",
+    "before": "\"entryUUID\", account.directory_subject",
+    "after": "\"entryUUID\", account.id",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "membership-attribute",
+    "before": "\"member\", account.directory_dn",
+    "after": "\"uid\", account.directory_dn",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "membership-dn",
+    "before": "client.compare(account.directory_group, \"member\", account.directory_dn)",
+    "after": "client.compare(account.directory_dn, \"member\", account.directory_dn)",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "membership-value",
+    "before": "\"member\", account.directory_dn",
+    "after": "\"member\", account.directory_subject",
+    "expectedTest": "binds only the approved DN with strict TLS and verifies identity and membership"
+  },
+  {
+    "id": "initial-bound",
+    "before": "      client.isBound &&\n",
+    "after": "",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "identity-comparison",
+    "before": "      (await client.compare(account.directory_dn, \"entryUUID\", account.directory_subject)) &&\n",
+    "after": "",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "group-comparison",
+    "before": "      (await client.compare(account.directory_group, \"member\", account.directory_dn)) &&\n",
+    "after": "",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "final-bound",
+    "before": "      client.isBound\n",
+    "after": "      true\n",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "unbind",
+    "before": "    await client?.unbind().catch(() => undefined);\n",
+    "after": "",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "unbind-error-containment",
+    "before": "await client?.unbind().catch(() => undefined);",
+    "after": "await client?.unbind();",
+    "expectedTest": "does not admit an unbound or mismatched identity and always attempts cleanup"
+  },
+  {
+    "id": "credential-denial",
+    "before": "error instanceof InvalidCredentialsError || ",
+    "after": "",
+    "expectedTest": "distinguishes credential denial from redacted directory outages"
+  },
+  {
+    "id": "absent-directory-entry",
+    "before": " || error instanceof NoSuchObjectError",
+    "after": "",
+    "expectedTest": "distinguishes credential denial from redacted directory outages"
+  },
+  {
+    "id": "outage-redaction",
+    "before": "throw new IdentityError(503, \"UNAVAILABLE\");",
+    "after": "throw error;",
+    "expectedTest": "distinguishes credential denial from redacted directory outages"
+  },
+  {
+    "id": "session-mapping-lookup",
+    "before": "provider='ldap' AND username=$1 AND NOT disabled",
+    "after": "provider='ldap' AND username=$1",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-mapping-version",
+    "before": "directory_version=$2 AND NOT disabled",
+    "after": "directory_version=$2",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-directory-provider",
+    "before": "id=$1 AND provider='ldap' AND directory_version=$2",
+    "after": "id=$1 AND directory_version=$2",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-role-check",
+    "before": "g.user_id=u.id AND g.role_id=u.directory_role",
+    "after": "g.user_id=u.id",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-token-digest",
+    "before": "SELECT organization_id,id,$3,directory_version FROM users u",
+    "after": "SELECT organization_id,id,$2,directory_version FROM users u",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-audit",
+    "before": "SELECT organization_id,user_id,'login.success','ldap' FROM issued",
+    "after": "SELECT organization_id,user_id,'login.denied','ldap' FROM issued",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-bindings",
+    "before": "[actor.id, actor.directory_version, tokenDigest]",
+    "after": "[actor.id, actor.id, tokenDigest]",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-credit",
+    "before": "        await creditLogin(client, reservation);\n",
+    "after": "",
+    "expectedTest": "issues and credits only an exact current directory mapping in one transaction"
+  },
+  {
+    "id": "session-no-actor",
+    "before": "  if (actor) {",
+    "after": "  if (true) {",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-verified",
+    "before": "    if (verified) {",
+    "after": "    if (!verified) {",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-no-row",
+    "before": "        if (!session) return;\n",
+    "after": "",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-no-expiry",
+    "before": "      if (expiresAt) return expiresAt;",
+    "after": "      return expiresAt;",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-denied-audit",
+    "before": "'login.denied','ldap')",
+    "after": "'login.success','ldap')",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-denied-organization",
+    "before": "actor?.organization_id ?? null",
+    "after": "actor?.id ?? null",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-denied-user",
+    "before": "actor?.id ?? null",
+    "after": "actor?.organization_id ?? null",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-unknown-scope",
+    "before": "actor?.id ?? null",
+    "after": "actor?.id ?? 'foreign'",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-failed-code",
+    "before": "let failure = new IdentityError(401, \"UNAUTHORIZED\");",
+    "after": "let failure = new IdentityError(403, \"FORBIDDEN\");",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  },
+  {
+    "id": "session-outage-code",
+    "before": "failure = new IdentityError(503, \"UNAVAILABLE\");",
+    "after": "failure = new IdentityError(401, \"UNAUTHORIZED\");",
+    "expectedTest": "records generic directory denial without credit on unknown or stale mappings"
+  }
+]
