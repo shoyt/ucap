@@ -1585,6 +1585,7 @@ GENERAL_TARGETS = {
     "packages/core/src/ci-event.ts": ("tests/ci-event-invariants.test.ts",),
     "packages/evidence/src/envelope.ts": ("tests/evidence-envelope-invariants.test.ts",),
     "packages/evidence/src/files.ts": ("packages/evidence/src/envelope.ts", "tests/evidence-files.test.ts"),
+    "packages/core/src/jobs.ts": ("packages/identity/src/login-budget.ts", "tests/database-adapters.test.ts"),
 }
 
 

@@ -55,6 +55,10 @@ const targets = {
     dependencies: ["packages/evidence/src/envelope.ts"],
     suite: "tests/evidence-files.test.ts",
   },
+  "packages/core/src/jobs.ts": {
+    dependencies: ["packages/identity/src/login-budget.ts"],
+    suite: "tests/database-adapters.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

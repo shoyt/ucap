@@ -56,7 +56,7 @@ export async function complete(client: PoolClient, jobId: string, fence: string)
     "SELECT finish_job($1,$2,NULL) AS changed",
     [jobId, fence],
   );
-  if (!rows[0]?.changed) throw new Error("LEASE_LOST");
+  if (rows[0]?.changed !== true) throw new Error("LEASE_LOST");
 }
 
 export async function fail(pool: Pool, jobId: string, fence: string, code: string): Promise<void> {
