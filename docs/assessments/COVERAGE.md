@@ -382,3 +382,21 @@ Eight focused tests exercise the exact native provision module against a control
 
 - Independently fixed expected volume inventory and initialization/validation command sequence in pure plan tests; extra effective-configuration overrides denied before any resource creation. Added negative discovery, daemon protection, image identity, inspection-shape, and state-change probes. No real Docker is accessed by the mutation child.
 - 52 designated guard mutations now require exact source/dependency hashes, successful full baseline, one specific assertion failure per mutant, and verified result indexing. These are proposed critical cases, not successful detections until the hosted job passes. The existing live project guard volume-loss qualification remains mandatory. No credit is claimed for blanket critical/general mutation or deployment readiness.
+
+### Authentication timing and revocation proof (pending)
+
+A new actual API/PostgreSQL access scenario proves that a committed disable after verifier selection refuses session creation, preserves the failed reservation, revokes an earlier session, and does not restore it after account reenable. It probes a fresh no-grant session and logout using actual database authorization. The bounded result is included in the exact candidate artifact index. This is not an independent provider integration or a full concurrency/coverage qualification claim.
+
+### Completed exact hosted candidate bc47f09
+
+[Hosted run 53257788382](https://github.com/shoyt/ucap/actions/runs/53257788382) passed the full pipeline on commit `bc47f09d891c56c19945df4ce18e5854915e2f22`. It verified 28 actual provision outcomes with isolated-volume cleanup, actual guarded initial/repeat preparation, seven individual named volume loss probes plus all secret volumes lost, and refusal to reinitialize recreated empty volume objects. All 228 previously designated critical mutants were behavior-detected and the run signed 107 indexed results. [Artifact 18450311530](https://github.com/shoyt/ucap/actions/runs/53257788382/artifacts/18450311530), hosted SHA-256 `b14912d2c962f433236bf439443c047c83742f4c115006e136c0ab850e2ec3c0`. Independent artifact byte replay still pending.
+
+| Measure | Observed | Qualification |
+| --- | ---: | --- |
+| JS/TS executable line union | 1686/1873 (90.02%) | Below 95% |
+| Strict exact branch locations | 697/1943 (35.87%) | Below 90%; unresolved mapping not credited |
+| Python host/unit union lines | 1944/2507 (77.54%) | Below 95% |
+| Python host/unit branch arcs | 461/642 (71.81%) | Below 90% |
+| Runtime-only canonical branch diagnostic | 1526/1942 (78.58%) | Not a qualification denominator |
+
+This proves the specific synthetic installation and loss behaviors, not real host recovery authorization, complete critical/general mutation coverage, decision-edge coverage, or release readiness. Later candidates require their own evidence.

@@ -238,6 +238,12 @@ for sensitive in "$pw" "$secret" "$first" "$fresh" "$admin"; do
 done
 [[ $result != *"$foreign_role"* && $result != *"$foreign_team"* && $result != *"$foreign_asset"* ]]
 echo 'PASS service scope, one-time display, rotation, expiry, revocation, disable, audit count and credential redaction'
+# Execute the actual Authenticator, using a single controlled interposition only
+# after the real account read. The admin bearer reaches Node only via stdin.
+mkdir -p "${UCAP_RESULTS:-.local/console}"
+printf %s "$admin" | dc exec -T api node --input-type=module -e "$(cat tests/identity-race.mjs)" \
+  > "${UCAP_RESULTS:-.local/console}/identity-race.json"
+echo 'PASS committed account disable between verifier read and session issue; existing and fresh session revocation'
 source tests/rotation.sh
 rotation_cases "$admin"
 runner=node

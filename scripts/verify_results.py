@@ -1060,6 +1060,25 @@ def check_runtime_lines(folder):
             and summary["baselineCovered"] == unit["metrics"]["lines"]["covered"], "Line total drift")
 
 
+def check_identity_race(folder):
+    report = json.loads((folder / "identity-race.json").read_text())
+    expected = {
+        "scope": "disposable-authentication-race", "qualifies": False, "intercepted": 1,
+        "afterRace": {"sessions": 1, "active": 0, "failures": 1, "admissions": 2},
+        "whileDisabled": {"sessions": 1, "active": 0, "failures": 2, "admissions": 3},
+        "afterReenable": {"sessions": 2, "active": 1, "failures": 2, "admissions": 4},
+        "afterRevoke": {"sessions": 2, "active": 0, "failures": 2, "admissions": 4},
+        "initialSessionRevoked": True, "oldSessionNotRestored": True,
+        "noGrantDenied": True, "freshSessionRevoked": True,
+    }
+    require(report == expected and type(report["intercepted"]) is int
+            and report["qualifies"] is False
+            and all(type(report[key]) is bool for key in
+                    ("initialSessionRevoked", "oldSessionNotRestored", "noGrantDenied", "freshSessionRevoked"))
+            and all(type(count) is int for phase in ("afterRace", "whileDisabled", "afterReenable", "afterRevoke")
+                    for count in report[phase].values()), "Incomplete authentication race proof")
+
+
 def required_outputs(catalog):
     names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
@@ -1068,6 +1087,7 @@ def required_outputs(catalog):
     names.append("evaluator-coverage.json")
     names.append("provision-coverage.json")
     names.append("project-guard.json")
+    names.append("identity-race.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
@@ -1120,6 +1140,7 @@ def main(folder):
     check_oneoff_coverage(folder)
     check_provision_coverage(folder)
     check_project_guard(folder)
+    check_identity_race(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
