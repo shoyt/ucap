@@ -232,5 +232,29 @@
     "before": "        source.contentDigest,\n",
     "after": "",
     "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "snapshot-record-not-array",
+    "before": "    Array.isArray(fixtures) ||\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "repository-catalog-shape",
+    "before": "!record(repositories, [\"git-good\", \"git-bad\"]) || !isGitSource(repositories[fixture])",
+    "after": "!isGitSource(repositories[fixture])",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "repository-catalog-entry",
+    "before": "!record(repositories, [\"git-good\", \"git-bad\"]) || !isGitSource(repositories[fixture])",
+    "after": "!record(repositories, [\"git-good\", \"git-bad\"])",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "snapshot-approved-git-pin",
+    "before": "  if (source && sourcePin(source) !== digest) return;\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
   }
 ]

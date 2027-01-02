@@ -1582,6 +1582,9 @@ GENERAL_TARGETS = {
     "packages/identity/src/input.ts": ("packages/identity/src/credentials.ts", "tests/credential-input.test.ts"),
     "packages/core/src/profile.ts": ("contracts/fixtures.json", "contracts/repository-sources.json",
                                      "tests/profile-invariants.test.ts"),
+    "packages/core/src/ci-event.ts": ("tests/ci-event-invariants.test.ts",),
+    "packages/evidence/src/envelope.ts": ("tests/evidence-envelope-invariants.test.ts",),
+    "packages/evidence/src/files.ts": ("packages/evidence/src/envelope.ts", "tests/evidence-files.test.ts"),
 }
 
 

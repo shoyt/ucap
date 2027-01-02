@@ -43,6 +43,18 @@ const targets = {
     dependencies: ["contracts/fixtures.json", "contracts/repository-sources.json"],
     suite: "tests/profile-invariants.test.ts",
   },
+  "packages/core/src/ci-event.ts": {
+    dependencies: [],
+    suite: "tests/ci-event-invariants.test.ts",
+  },
+  "packages/evidence/src/envelope.ts": {
+    dependencies: [],
+    suite: "tests/evidence-envelope-invariants.test.ts",
+  },
+  "packages/evidence/src/files.ts": {
+    dependencies: ["packages/evidence/src/envelope.ts"],
+    suite: "tests/evidence-files.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);
@@ -218,6 +230,15 @@ console.log(
   }),
 );
 
+for (const [path, report] of Object.entries(reports)) {
+  const counts = {};
+  for (const row of report.outcomes) counts[row.result] = (counts[row.result] ?? 0) + 1;
+  console.log(
+    "General mutation target (not qualification):",
+    JSON.stringify({ path, selected: report.outcomes.length, counts }),
+  );
+}
+
 // Safe, bounded diagnostics for the next requirement-focused test increment.
 // Original/replacement values here are allowlisted public-source tokens, not
 // evaluated runtime values, request bodies, or failure messages.
@@ -240,5 +261,7 @@ const remaining = Object.entries(reports).flatMap(([path, report]) =>
 );
 console.log(
   "General mutation gap priorities (not qualification):",
-  JSON.stringify(remaining.slice(0, 100)),
+  JSON.stringify(
+    Object.keys(reports).flatMap((path) => remaining.filter((row) => row.path === path).slice(0, 24)),
+  ),
 );

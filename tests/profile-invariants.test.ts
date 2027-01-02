@@ -1,21 +1,73 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   aiProfile,
-  calculate,
+  calculate as calculatePolicy,
   type Decision,
   type Evaluation,
-  evaluate,
-  evaluateSnapshot,
+  evaluate as evaluatePolicy,
+  evaluateSnapshot as evaluateStoredSnapshot,
   profile,
-  profileFor,
+  profileFor as selectProfile,
   type Rule,
-  snapshot,
-  sourceFor,
-  sourcePin,
+  snapshot as lookupSnapshot,
+  sourceFor as lookupSource,
+  sourcePin as calculateSourcePin,
   validateResult,
-  validSourceBinding,
+  validSourceBinding as checkSourceBinding,
 } from "../packages/core/src/profile.js";
+
+// An unexpected domain exception is a failed behavioral assertion on a
+// promised successful operation, not a test-runner/infrastructure failure.
+function successful<T>(operation: () => T): T {
+  let result: { ok: true; value: T } | { ok: false };
+  try {
+    result = { ok: true, value: operation() };
+  } catch {
+    result = { ok: false };
+  }
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw Error("Expected successful synthetic operation");
+  return result.value;
+}
+const calculate = (...args: Parameters<typeof calculatePolicy>) =>
+  successful(() => calculatePolicy(...args));
+const evaluate = (...args: Parameters<typeof evaluatePolicy>) =>
+  successful(() => evaluatePolicy(...args));
+const evaluateSnapshot = (...args: Parameters<typeof evaluateStoredSnapshot>) =>
+  successful(() => evaluateStoredSnapshot(...args));
+const snapshot = (fixture: string) => successful(() => lookupSnapshot(fixture));
+const sourceFor = (fixture: string) => successful(() => lookupSource(fixture));
+const profileFor = (fixture: string) => successful(() => selectProfile(fixture));
+const sourcePin = (...args: Parameters<typeof calculateSourcePin>) =>
+  successful(() => calculateSourcePin(...args));
+const validSourceBinding = (...args: Parameters<typeof checkSourceBinding>) =>
+  successful(() => checkSourceBinding(...args));
+
+async function withCatalog(
+  fixtures: unknown,
+  sources: unknown,
+  action: (module: typeof import("../packages/core/src/profile.js")) => void,
+) {
+  vi.resetModules();
+  vi.doMock("node:fs", async () => {
+    const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+    return {
+      ...actual,
+      readFileSync(path: string, encoding: BufferEncoding) {
+        if (path === "contracts/fixtures.json") return JSON.stringify(fixtures);
+        if (path === "contracts/repository-sources.json") return JSON.stringify(sources);
+        return actual.readFileSync(path, encoding);
+      },
+    };
+  });
+  try {
+    action(await import("../packages/core/src/profile.js"));
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+}
 
 const a: Rule = {
   procedure: "container-user",
@@ -101,27 +153,32 @@ it("rejects ambiguous procedures, schemas, versions, detail and profile scope", 
     blockers: ["AI-1", "AI-2"],
     findings: [{ state: "verified" }, { state: "unsupported" }, { state: "insufficient" }],
   });
-  expect(() => evaluate(aiScope.slice(0, 2), ai, false, aiProfile)).toThrow("INVALID_PROFILE");
-  expect(() => evaluate([...scope, { ...a, controlId: "C" }], evidence, false)).toThrow(
+  const incompleteScope = aiScope.slice(0, 2);
+  expect(() => evaluatePolicy(incompleteScope, ai, false, aiProfile)).toThrow("INVALID_PROFILE");
+  expect(() => evaluatePolicy([...scope, { ...a, controlId: "C" }], evidence, false)).toThrow(
     "INVALID_PROFILE",
   );
-  expect(() => evaluate([a, { ...a, controlId: "C" }], evidence, false)).toThrow("INVALID_PROFILE");
+  expect(() => evaluatePolicy([a, { ...a, controlId: "C" }], evidence, false)).toThrow(
+    "INVALID_PROFILE",
+  );
+  const wrongScope = [a, { ...b, procedure: "agent-tools" as const }];
+  expect(() => evaluatePolicy(wrongScope, evidence, false)).toThrow("INVALID_PROFILE");
   expect(() =>
     validateResult({ ...evidence, observations: [first, { ...second, detail: "x".repeat(512) }] }),
   ).not.toThrow();
 });
 
 it("rejects duplicate controls, invalid weights and unregistered decisions", () => {
-  expect(() => calculate(scope, [yes, yes])).toThrow("DUPLICATE_CONTROL");
-  expect(() => calculate([a, a], [yes])).toThrow("DUPLICATE_CONTROL");
+  expect(() => calculatePolicy(scope, [yes, yes])).toThrow("DUPLICATE_CONTROL");
+  expect(() => calculatePolicy([a, a], [yes])).toThrow("DUPLICATE_CONTROL");
   for (const weight of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-    expect(() => calculate([{ ...a, weight }], [yes])).toThrow("INVALID_WEIGHT");
+    expect(() => calculatePolicy([{ ...a, weight }], [yes])).toThrow("INVALID_WEIGHT");
   }
-  expect(() => calculate([{ ...a, weight: Number.MAX_SAFE_INTEGER }, b], [yes, no])).toThrow(
+  expect(() => calculatePolicy([{ ...a, weight: Number.MAX_SAFE_INTEGER }, b], [yes, no])).toThrow(
     "INVALID_WEIGHT",
   );
   expect(() =>
-    calculate(
+    calculatePolicy(
       [
         { ...a, weight: Number.MAX_SAFE_INTEGER - 2 },
         { ...b, weight: 1.5 },
@@ -129,7 +186,7 @@ it("rejects duplicate controls, invalid weights and unregistered decisions", () 
       [yes, no],
     ),
   ).toThrow("INVALID_WEIGHT");
-  expect(() => calculate([a], [yes, no])).toThrow("UNKNOWN_CONTROL");
+  expect(() => calculatePolicy([a], [yes, no])).toThrow("UNKNOWN_CONTROL");
 });
 
 it("keeps scoring, evidence coverage and mandatory or critical blockers distinct", () => {
@@ -273,7 +330,7 @@ it("makes expired or drifted evidence stale without rewriting observations", () 
   expect(evidence).toEqual(captured);
 });
 
-it("binds both approved Git revisions to independent exact catalog digests", () => {
+it("binds both approved Git revisions to independent exact catalog digests", async () => {
   const pins = JSON.parse(readFileSync("contracts/fixtures.json", "utf8"));
   for (const fixture of ["constructor", "__proto__", "unknown", "good", "ai-good"]) {
     expect(sourceFor(fixture)).toBeUndefined();
@@ -323,4 +380,29 @@ it("binds both approved Git revisions to independent exact catalog digests", () 
   expect(validSourceBinding("git-good", pins["git-good"], undefined)).toBe(false);
   expect(validSourceBinding("good", pins.good, good)).toBe(false);
   expect(validSourceBinding("good", pins.good, undefined)).toBe(true);
+
+  // Independently substitute only the two synthetic catalog reads in a fresh
+  // module. The normal baseline and the real checked-in catalogs stay intact.
+  const repositories = JSON.parse(readFileSync("contracts/repository-sources.json", "utf8"));
+  for (const invalid of [null, 7, {}, { good: 7 }, { good: "G".repeat(64) }]) {
+    await withCatalog(invalid, repositories, (candidate) => {
+      expect(successful(() => candidate.snapshot("good"))).toBeUndefined();
+    });
+  }
+  await withCatalog([pins.good], repositories, (candidate) => {
+    expect(successful(() => candidate.snapshot("0"))).toBeUndefined();
+  });
+  for (const invalid of [
+    null,
+    {},
+    { ...repositories, extra: true },
+    { ...repositories, "git-good": { ...good, repositoryId: "foreign" } },
+  ]) {
+    await withCatalog(pins, invalid, (candidate) => {
+      expect(() => candidate.sourceFor("git-good")).toThrow("INVALID_SOURCE");
+    });
+  }
+  await withCatalog({ ...pins, "git-good": "f".repeat(64) }, repositories, (candidate) => {
+    expect(successful(() => candidate.snapshot("git-good"))).toBeUndefined();
+  });
 });

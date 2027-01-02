@@ -51,7 +51,13 @@ export function validSourceBinding(fixture: string, digest: string, source: unkn
     : source === undefined;
 }
 export function snapshot(fixture: string): string | undefined {
-  if (!fixtures || typeof fixtures !== "object" || !Object.hasOwn(fixtures, fixture)) return;
+  if (
+    !fixtures ||
+    typeof fixtures !== "object" ||
+    Array.isArray(fixtures) ||
+    !Object.hasOwn(fixtures, fixture)
+  )
+    return;
   const digest: unknown = Reflect.get(fixtures, fixture);
   if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) return;
   const source = sourceFor(fixture);
