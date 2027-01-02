@@ -255,11 +255,16 @@ def exercise_access(admin, assets, completed):
         require(api("GET", f"assets/{scope_asset}", owner_token)["assetId"] == scope_asset,
                 "Diagnostic team scope missing")
         started = api("POST", f"assets/{scope_asset}/assessments", owner_token, key=uuid.uuid4())["id"]
-        attempt = json.loads(compose("exec", "-T", "worker", "node", "apps/worker/dist/claim.js"))
-        require(attempt["jobId"] == started, "Diagnostic worker claimed a different job")
-        def heartbeat():
+        claimed = json.loads(compose("exec", "-T", "worker", "node", "apps/worker/dist/claim.js"))
+        require(set(claimed) == {"jobId", "fence", "fixture", "snapshotDigest"}
+                and claimed["jobId"] == started, "Diagnostic worker claimed a different job")
+        # Match the actual launcher: only the job identity crosses into heartbeat
+        # and finish input; claim metadata is not an authorized result field.
+        attempt = {key: claimed[key] for key in ("jobId", "fence")}
+        def heartbeat(message=attempt):
             return json.loads(compose("exec", "-T", "worker", "node", "apps/worker/dist/heartbeat.js",
-                                      data=json.dumps(attempt)))
+                                      data=json.dumps(message)))
+        require(heartbeat(claimed) == {"active": False}, "Diagnostic worker accepted claim metadata")
         require(heartbeat() == {"active": True}, "Diagnostic claim heartbeat missing")
         update = {**team_body, "memberIds": [], "version": team["version"]}
         require(change(f"admin/teams/{team['id']}", update, method="PUT")["version"] == 2,
