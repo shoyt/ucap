@@ -225,10 +225,9 @@ test("login rejects malformed session tokens without retry", async (t) => {
   let token;
   const stub = t.mock.method(globalThis, "fetch", async () => Response.json({ token }));
   for (token of [undefined, "", 1])
-    await assert.rejects(
-      Ucap.login({ baseUrl }, { username: "fixture", password: "not-real" }),
-      { code: "INVALID_SESSION" },
-    );
+    await assert.rejects(Ucap.login({ baseUrl }, { username: "fixture", password: "not-real" }), {
+      code: "INVALID_SESSION",
+    });
   assert.equal(stub.mock.callCount(), 3);
 });
 

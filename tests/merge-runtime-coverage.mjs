@@ -290,7 +290,10 @@ async function main(folder) {
   assert.equal(sdk.qualifies, false);
   assert.deepEqual(sdk.sourceInventory, sdkSources);
   assert.deepEqual(Object.keys(sdk.commands).sort(), ["build", "native"]);
-  for (const [command, path] of [["build", sdkPaths[0]], ["native", sdkPaths[1]]]) {
+  for (const [command, path] of [
+    ["build", sdkPaths[0]],
+    ["native", sdkPaths[1]],
+  ]) {
     assert.deepEqual(Object.keys(sdk.commands[command]), [path]);
     const record = sdk.commands[command][path];
     assert.equal(record.sha256, sdkSources[path]);
