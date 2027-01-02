@@ -94,12 +94,12 @@ function database(maxBytes = 1024) {
       yield* objects.keys();
     }),
   };
-  transaction.mockReset().mockImplementation(
-    async (db: Pool, callback: (c: PoolClient) => Promise<unknown>) => {
+  transaction
+    .mockReset()
+    .mockImplementation(async (db: Pool, callback: (c: PoolClient) => Promise<unknown>) => {
       expect(db).toBe(pool);
       return callback(client);
-    },
-  );
+    });
   const options = { directory: "/fixture-unused", keys: { get }, maxBytes, storage };
   const store = new EvidenceStore(pool, options);
   function reserve(version = 1) {
@@ -276,10 +276,15 @@ it("returns evidence only after exact scoped verified revision and audit admissi
     organizationId,
     assetId,
   ]);
-  expect(db.query).toHaveBeenLastCalledWith(
-    expect.stringContaining("INSERT INTO evidence_audit"),
-    [actorId, correlationId, organizationId, assetId, missingId, "read.denied", undefined],
-  );
+  expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining("INSERT INTO evidence_audit"), [
+    actorId,
+    correlationId,
+    organizationId,
+    assetId,
+    missingId,
+    "read.denied",
+    undefined,
+  ]);
   expect(db.get).not.toHaveBeenCalled();
   for (const rowCount of [0, 2, 1]) {
     db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rowCount });
@@ -301,10 +306,15 @@ it("distinguishes unavailable keys from corruption and quarantines exact revisio
   db.get.mockRejectedValueOnce(Error("Synthetic unavailable key"));
   db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({});
   await unavailable(db.store.read(context, row.evidenceId));
-  expect(db.query).toHaveBeenLastCalledWith(
-    expect.stringContaining("INSERT INTO evidence_audit"),
-    [actorId, correlationId, organizationId, assetId, row.evidenceId, "read.unavailable", 1],
-  );
+  expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining("INSERT INTO evidence_audit"), [
+    actorId,
+    correlationId,
+    organizationId,
+    assetId,
+    row.evidenceId,
+    "read.unavailable",
+    1,
+  ]);
   db.query.mockResolvedValueOnce({ rows: [{ ...row, size: 1025 }] }).mockResolvedValueOnce({});
   await unavailable(db.store.read(context, row.evidenceId));
   expect(db.storage.read).not.toHaveBeenCalled();
@@ -315,11 +325,12 @@ it("distinguishes unavailable keys from corruption and quarantines exact revisio
   db.query.mockResolvedValueOnce({ rows: [row] });
   db.txQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({});
   await unavailable(db.store.read(context, row.evidenceId));
-  expect(db.txQuery).toHaveBeenNthCalledWith(
-    1,
-    "SELECT quarantine_evidence($1,$2,$3,$4)",
-    [row.evidenceId, organizationId, assetId, row.revision],
-  );
+  expect(db.txQuery).toHaveBeenNthCalledWith(1, "SELECT quarantine_evidence($1,$2,$3,$4)", [
+    row.evidenceId,
+    organizationId,
+    assetId,
+    row.revision,
+  ]);
   expect(db.txQuery).toHaveBeenLastCalledWith(
     expect.stringContaining("INSERT INTO evidence_audit"),
     [actorId, correlationId, organizationId, assetId, row.evidenceId, "integrity.failed", 1],
@@ -472,11 +483,12 @@ it("reconciles pending quarantined verified and orphaned inventory within bounds
     unreferenced: [orphan],
   });
   expect(db.storage.read).toHaveBeenCalledTimes(2);
-  expect(db.txQuery).toHaveBeenNthCalledWith(
-    1,
-    "SELECT quarantine_evidence($1,$2,$3,$4)",
-    [corrupt.evidenceId, organizationId, assetId, corrupt.revision],
-  );
+  expect(db.txQuery).toHaveBeenNthCalledWith(1, "SELECT quarantine_evidence($1,$2,$3,$4)", [
+    corrupt.evidenceId,
+    organizationId,
+    assetId,
+    corrupt.revision,
+  ]);
   db.cleared();
   db.query.mockResolvedValueOnce({ rows: Array.from({ length: 1000 }, () => pending) });
   expect((await successful(db.store.reconcile(context))).pending).toHaveLength(1000);
@@ -540,11 +552,11 @@ it("authorizes scoped expiry before unlink and only audits completed deletion", 
       undefined,
     ],
   );
-  expect(db.txQuery).toHaveBeenNthCalledWith(
-    3,
-    expect.stringContaining("state='deleting'"),
-    [row.evidenceId, organizationId, assetId],
-  );
+  expect(db.txQuery).toHaveBeenNthCalledWith(3, expect.stringContaining("state='deleting'"), [
+    row.evidenceId,
+    organizationId,
+    assetId,
+  ]);
   expect(db.txQuery).toHaveBeenLastCalledWith(
     expect.stringContaining("INSERT INTO evidence_audit"),
     [actorId, correlationId, organizationId, assetId, row.evidenceId, "deleted", undefined],

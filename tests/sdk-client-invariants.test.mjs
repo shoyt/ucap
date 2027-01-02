@@ -158,7 +158,7 @@ it("uses bounded UUID paths exact intent keys and version-only request bodies", 
   const count = fetchStub.mock.calls.length;
   for (const invalid of [null, "", "../admin", 1, `${id}\n`, { toString: () => id }])
     expect(() => sdk.asset(invalid)).toThrow(TypeError);
-  await expect(sdk.register({}, { key: "invalid" })).rejects.toThrow(TypeError);
+  expect(await rejected(sdk.register({}, { key: "invalid" }))).toBeInstanceOf(TypeError);
   expect(fetchStub).toHaveBeenCalledTimes(count);
 });
 
@@ -225,7 +225,29 @@ it("retries only safe requests once and retains the identical request intent", a
 it("bounds polling and preserves caller cancellation and unrelated timer errors", async () => {
   const sdk = client();
   for (const timeoutMs of [0, 1.5, 3600001])
-    await expect(sdk.wait(id, { timeoutMs })).rejects.toThrow(TypeError);
+    expect(await rejected(sdk.wait(id, { timeoutMs }))).toBeInstanceOf(TypeError);
+  // Capture the exact native deadline request without allowing a 1 ms boundary
+  // test to depend on the hosted scheduler. Other tests use native deadlines.
+  const timeout = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockImplementation(() => new AbortController().signal);
+  try {
+    for (const requested of [1, 3600000, undefined]) {
+      timeout.mockClear();
+      fetchStub.mockResolvedValueOnce(json({ status: "completed" }));
+      expect(await successful(sdk.wait(id, { timeoutMs: requested }))).toEqual({
+        status: "completed",
+      });
+      expect(timeout).toHaveBeenNthCalledWith(1, requested ?? 120000);
+      expect(timeout).toHaveBeenNthCalledWith(2, 1000);
+    }
+    timeout.mockClear();
+    fetchStub.mockResolvedValueOnce(json({ assets: [] }));
+    expect(await successful(new Ucap({ baseUrl, token }).assets())).toEqual({ assets: [] });
+    expect(timeout).toHaveBeenCalledWith(12000);
+  } finally {
+    timeout.mockRestore();
+  }
   for (const status of ["completed", "failed", "canceled"]) {
     fetchStub.mockResolvedValueOnce(json({ status }));
     expect(await successful(sdk.wait(id))).toEqual({ status });
@@ -319,6 +341,7 @@ it("rejects mismatched CI receipts and terminal lineage or authenticated evidenc
     signedFixture({ ...event, id }, assessment, returned);
     await problem(sdk.ciGate(assetId, event), 200, "CI_EVIDENCE_MISMATCH");
   }
+  const wait = vi.spyOn(sdk, "wait");
   for (const gate of ["pass", "blocked"]) {
     signedFixture({ ...event, id }, { ...assessment, report: { ...assessment.report, gate } });
     expect(await successful(sdk.ciGate(assetId, event))).toEqual({
@@ -328,7 +351,9 @@ it("rejects mismatched CI receipts and terminal lineage or authenticated evidenc
       gate,
       evidenceId,
     });
+    expect(wait).toHaveBeenLastCalledWith(id, { timeoutMs: 120000, signal: undefined });
   }
+  wait.mockRestore();
   signedFixture({ ...event, id }, { ...assessment, status: "canceled", report: null });
   expect(await successful(sdk.ciGate(assetId, event))).toEqual({
     eventId: key,
