@@ -183,10 +183,32 @@ def check_ci_proof(data, fixture):
             and evidence["result"] == fixture["evidence"]["result"], "CI proof evidence/gate mismatch")
 
 
+def check_queue_admission(data):
+    require(isinstance(data, dict)
+            and set(data) == {"scope", "capacity", "overflowStatus", "before", "after",
+                          "priorReplay", "receiptAbsent", "retryReplay", "cleaned"}
+            and data["scope"] == "synthetic" and type(data["capacity"]) is int
+            and data["capacity"] == 32 and type(data["overflowStatus"]) is int
+            and data["overflowStatus"] == 429
+            and all(data[k] is True for k in ("priorReplay", "receiptAbsent", "retryReplay", "cleaned"))
+            and all(isinstance(data[k], list) and len(data[k]) == 4
+                    and all(type(n) is int and 0 <= n < 10000 for n in data[k])
+                    for k in ("before", "after"))
+            and data["before"] == data["after"] and data["before"][0] >= 32
+            and data["before"][1] >= 32, "Missing atomic queue admission evidence")
+
+
 def check_ci_event(folder, catalog):
     data = json.loads((folder / "ci-event.json").read_text())
     require(data["scope"] == "synthetic" and data["gate"] == "pass"
             and data["identicalDeliveryCount"] == 4, "Incomplete signed CI gate result")
+    capacity = data["queueCapacity"]
+    require(isinstance(capacity, dict)
+            and set(capacity) == {"limit", "overflowStatus", "receiptAbsent", "retryAccepted"}
+            and type(capacity["limit"]) is int and capacity["limit"] == 32
+            and type(capacity["overflowStatus"]) is int and capacity["overflowStatus"] == 429
+            and capacity["receiptAbsent"] is True and capacity["retryAccepted"] is True,
+            "Missing real signed CI queue capacity control")
     for key in ("eventId", "assessmentId", "assetId", "evidenceId"):
         require(str(uuid.UUID(data[key])) == data[key], "Invalid signed CI identity")
     fixture = json.loads((folder / "git-good.json").read_text())
@@ -1716,7 +1738,7 @@ def check_identity_race(folder):
 
 
 def required_outputs(catalog):
-    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "queue-admission.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
@@ -1763,6 +1785,7 @@ def main(folder):
     check_browser(folder)
     check_browser_coverage(folder)
     check_ci_event(folder, catalog)
+    check_queue_admission(json.loads((folder / "queue-admission.json").read_text()))
     check_runtime_coverage(folder)
     check_directory_coverage(folder)
     check_shell_coverage(folder)

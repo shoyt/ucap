@@ -7,10 +7,23 @@ import tempfile
 import unittest
 from uuid import uuid4
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_results import verify_ci_signature
+from verify_results import check_queue_admission, verify_ci_signature
 
 
 class Proof(unittest.TestCase):
+    def test_queue_admission_record_refusals(self):
+        nominal = {"scope": "synthetic", "capacity": 32, "overflowStatus": 429,
+                   "before": [33, 33, 3, 34], "after": [33, 33, 3, 34],
+                   "priorReplay": True, "receiptAbsent": True, "retryReplay": True, "cleaned": True}
+        check_queue_admission(nominal)
+        for changed in ({"capacity": 31}, {"overflowStatus": 500}, {"priorReplay": 1},
+                        {"cleaned": False}, {"after": [34, 33, 3, 34]},
+                        {"after": [False, 33, 3, 34]}, {"unexpected": True}):
+            with self.assertRaises(ValueError):
+                check_queue_admission(dict(nominal, **changed))
+        with self.assertRaises(ValueError):
+            check_queue_admission({k: v for k, v in nominal.items() if k != "receiptAbsent"})
+
     def test_public_signature_and_changed_scope(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -174,7 +174,7 @@ try {
     steps.push("admin-navigation-search-filter-and-unsaved-editor");
     await signOut();
     await signIn("assets");
-    await page.getByLabel("Search assets").fill("Orders");
+    await page.getByLabel("Search assets").fill("Fresh inventory");
     await click("No requests 1");
     await page.getByText("No assessments recorded.", { exact: true }).waitFor();
     await click("All assets 1");

@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { Ucap } from "../sdk/javascript/index.mjs";
 
 assert.match(process.env.COMPOSE_PROJECT_NAME ?? "", /^ucap-ci-[a-f0-9-]{36}$/);
-const [baseUrl, assetId, otherAsset, successorAsset] = process.argv.slice(2);
+const [baseUrl, assetId, otherAsset, successorAsset, capacityJob] = process.argv.slice(2);
+assert.match(capacityJob, /^[a-f0-9-]{36}$/);
 const admin = readFileSync(0, "utf8").trim();
 new Ucap({ baseUrl, token: admin }); // enforce the local synthetic URL boundary
 const uri = new URL(baseUrl);
@@ -192,6 +193,15 @@ assert.equal(
   "SOURCE_CHANGED",
 );
 await request(403, "POST", `assets/${otherAsset}/ci-events`, token, event, event.eventId);
+// The disposable database is genuinely full, with synthetic future-dated
+// jobs. A refused signed event must not leave a receipt or reserve its key.
+const overflow = await request(429, "POST", path, token, event, event.eventId);
+assert.equal(overflow.code, "QUEUE_FULL");
+await request(404, "GET", `${path}/${event.eventId}`, token);
+assert.deepEqual(
+  await request(200, "POST", `assessments/${capacityJob}/cancel`, admin, { version: 1 }),
+  { status: "ok" },
+);
 const ids = await Promise.all(
   Array.from({ length: 4 }, () => request(200, "POST", path, token, event, event.eventId)),
 );
@@ -398,6 +408,7 @@ console.log(
     },
     proof: priorProof,
     identicalDeliveryCount: ids.length,
+    queueCapacity: { limit: 32, overflowStatus: 429, receiptAbsent: true, retryAccepted: true },
     ciCliExits: cliExits,
     successor: {
       eventId: updatedEvent.eventId,

@@ -79,6 +79,35 @@ sql "SELECT jsonb_object_agg(fixture,jsonb_build_object('repositoryId',repositor
 [[ $(sql "SELECT has_table_privilege('ucap_api','ci_sources','INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege('ucap_api','ci_sources','INSERT,UPDATE')") == f ]]
 echo 'PASS database CI source registry agrees with exact catalog and runtime cannot mutate scope'
 source tests/http.sh
+# Bounded disposable database seeds occupy actual capacity without simulating
+# an API response, flooding the real source limiter, or launching the filler.
+# They are future-dated and canceled through the same transactional state machine.
+active_jobs() { sql "SELECT count(*) FROM jobs WHERE status IN ('queued','running','interrupted')"; }
+seed_capacity() {
+  local target=$1 count=$2
+  [[ $COMPOSE_PROJECT_NAME =~ ^ucap-ci-[a-f0-9-]{36}$ ]]
+  [[ $target =~ ^[a-f0-9-]{36}$ && $count =~ ^([1-9]|[12][0-9]|3[0-2])$ ]]
+  sql "WITH seeded AS (
+    INSERT INTO assessments(id,organization_id,asset_id,snapshot_digest,requested_by,profile,correlation_id)
+    SELECT gen_random_uuid(),organization_id,id,snapshot_digest,authorized_by,'fixture@1.0.0',gen_random_uuid()
+    FROM assets CROSS JOIN generate_series(1,$count) WHERE id='$target' AND fixture IN ('good','git-good')
+    RETURNING id,organization_id)
+    INSERT INTO jobs(id,organization_id,available_at)
+    SELECT id,organization_id,clock_timestamp()+interval '1 hour' FROM seeded RETURNING id"
+}
+cancel_capacity() {
+  local target=$1 count=$2
+  [[ $COMPOSE_PROJECT_NAME =~ ^ucap-ci-[a-f0-9-]{36}$ ]]
+  [[ $target =~ ^[a-f0-9-]{36}$ && $count =~ ^([1-9]|[12][0-9]|3[0-2])$ ]]
+  [[ $(sql "WITH seeded AS MATERIALIZED (
+    SELECT j.id,j.version FROM jobs j JOIN assessments a ON (j.id,j.organization_id)=(a.id,a.organization_id)
+    WHERE a.asset_id='$target' AND j.status='queued' AND j.available_at>clock_timestamp()+interval '30 minutes')
+    SELECT count(*) FROM seeded WHERE cancel_job(id,version)") == "$count" ]]
+}
+admission_counts() {
+  sql "SELECT (SELECT count(*) FROM assessments)||':'||(SELECT count(*) FROM jobs)||':'||
+    (SELECT count(*) FROM request_keys)||':'||(SELECT count(*) FROM job_events)"
+}
 request 200 GET ready
 request 503 GET runner-ready
 [[ $(field code) == RUNNER_NOT_READY ]]
@@ -141,6 +170,42 @@ request 200 POST "assessments/$job/cancel" '{"version":1}' "$token"
 request 200 GET "assessments/$job" '' "$token"
 [[ $(field status) == canceled ]]
 echo 'PASS approved snapshots, idempotency, queued operation, version conflict and cancellation'
+[[ $(active_jobs) == 0 ]]
+capacityKey=$(cat /proc/sys/kernel/random/uuid)
+key=$capacityKey
+request 200 POST "assets/$asset/assessments" '' "$token"
+capacityJob=$(field id)
+mapfile -t capacitySeeds < <(seed_capacity "$asset" 31)
+[[ ${#capacitySeeds[@]} == 31 && $(active_jobs) == 32 ]]
+request 200 POST "assets/$asset/assessments" '' "$token"
+[[ $(field id) == "$capacityJob" && $(active_jobs) == 32 ]]
+deniedKey=$(cat /proc/sys/kernel/random/uuid)
+key=$deniedKey
+beforeOverflow=$(admission_counts)
+request 429 POST "assets/$asset/assessments" '' "$token"
+afterOverflow=$(admission_counts)
+[[ $(field code) == QUEUE_FULL && $afterOverflow == "$beforeOverflow" ]]
+[[ $(sql "SELECT count(*) FROM request_keys WHERE key='$deniedKey'") == 0 ]]
+unset key
+request 200 POST "assessments/$capacityJob/cancel" '{"version":1}' "$token"
+[[ $(active_jobs) == 31 ]]
+key=$deniedKey
+request 200 POST "assets/$asset/assessments" '' "$token"
+retriedJob=$(field id)
+request 200 POST "assets/$asset/assessments" '' "$token"
+[[ $(field id) == "$retriedJob" && $(active_jobs) == 32 ]]
+unset key
+request 200 POST "assessments/$retriedJob/cancel" '{"version":1}' "$token"
+cancel_capacity "$asset" 31
+[[ $(active_jobs) == 0 ]]
+python3 -I -B - "$beforeOverflow" "$afterOverflow" > "$UCAP_RESULTS/queue-admission.json" <<'PY'
+import json, sys
+before, after = ([int(n) for n in raw.split(':')] for raw in sys.argv[1:])
+print(json.dumps({'scope':'synthetic','capacity':32,'overflowStatus':429,
+    'before':before,'after':after,'priorReplay':True,'receiptAbsent':True,
+    'retryReplay':True,'cleaned':True}))
+PY
+echo 'PASS real API queue bound, full-queue replay, atomic refusal and same-key recovery'
 sql "UPDATE role_grants SET asset_id='$asset'"
 key=$(cat /proc/sys/kernel/random/uuid)
 request 403 POST assets "$registration" "$token"
@@ -427,9 +492,16 @@ done
 request 200 GET runner-ready
 # A new signed service event must be claimed by the running trusted runner.
 # This suite intentionally runs against the disposable loopback project only.
+[[ $(active_jobs) == 0 ]]
+mapfile -t ciCapacitySeeds < <(seed_capacity "$gitAsset" 32)
+[[ ${#ciCapacitySeeds[@]} == 32 && $(active_jobs) == 32 ]]
 before_ci=$(sql 'SELECT count(*) FROM ci_events')
-printf '%s' "$token" | "$runner" tests/ci-event.mjs "$base" "$gitAsset" "$goodAsset" "$gitBadAsset" > "$UCAP_RESULTS/ci-event.json"
+printf '%s' "$token" | "$runner" tests/ci-event.mjs "$base" "$gitAsset" "$goodAsset" "$gitBadAsset" \
+  "${ciCapacitySeeds[0]}" > "$UCAP_RESULTS/ci-event.json"
 [[ $(sql 'SELECT count(*) FROM ci_events') == "$((before_ci + 2))" ]]
+cancel_capacity "$gitAsset" 31
+[[ $(active_jobs) == 0 ]]
+echo 'PASS signed CI event queue overflow, absent receipt, exact retry after authorized cancellation'
 echo 'PASS signed CI event, scoped binding, replay, terminal gate and revocation'
 stop_dispatcher
 request 503 GET runner-ready

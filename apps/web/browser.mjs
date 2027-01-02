@@ -351,8 +351,8 @@ try {
   await click("Sign out");
   await page.getByLabel("Workspace").selectOption("assets");
   await signIn(username, password);
-  await page.getByLabel("Search assets").fill("Orders");
-  await page.getByRole("heading", { name: "Orders" }).waitFor();
+  await page.getByLabel("Search assets").fill("Fresh inventory");
+  await page.getByRole("heading", { name: "Fresh inventory" }).waitFor();
   const assetSummary = page.getByRole("region", { name: "Latest assessment requests" });
   await assetSummary.getByRole("button", { name: "No requests 1" }).click();
   await page.getByText("No assessments recorded.", { exact: true }).waitFor();

@@ -248,6 +248,11 @@ source tests/rotation.sh
 rotation_cases "$admin"
 # A fresh production admission window for the two independent browser executions.
 sleep 61
+# Only this explicitly new fixture has never had an assessment; Orders was
+# exercised by the SDK and key-rotation suite before the browser runs.
+key=$(cat /proc/sys/kernel/random/uuid)
+request 200 POST assets '{"fixture":"good","name":"Fresh inventory","authorizeReadOnly":true}' "$admin"
+unset key
 runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
   runner='/mnt/c/Program Files/nodejs/node.exe'
