@@ -111,6 +111,7 @@ async function runTarget([source, { dependencies, suite }]) {
   const original = readFileSync(join(root, source), "utf8");
   assert.equal(digest(original), record.sha256);
   const workspace = mkdtempSync(join(tmpdir(), "ucap-general-mutants-"));
+  let phase = "workspace-materials";
   try {
     for (const path of [source, ...dependencies, suite]) {
       mkdirSync(dirname(join(workspace, path)), { recursive: true });
@@ -118,12 +119,15 @@ async function runTarget([source, { dependencies, suite }]) {
     }
     symlinkSync(join(root, "node_modules"), join(workspace, "node_modules"), "dir");
     writeFileSync(join(workspace, "package.json"), '{"private":true,"type":"module"}\n');
+    const config = join(workspace, "vitest.config.mjs");
+    writeFileSync(config, 'export default { cacheDir: "./cache" };\n');
     const home = join(workspace, "home");
     mkdirSync(home);
     async function run(code) {
       writeFileSync(join(workspace, source), code);
       const reportPath = join(workspace, "result.json");
       rmSync(reportPath, { force: true });
+      phase = "child-process";
       const result = await runBounded(
         process.execPath,
         [
@@ -131,6 +135,8 @@ async function runTarget([source, { dependencies, suite }]) {
           "run",
           "--root",
           workspace,
+          "--config",
+          config,
           suite,
           "--maxWorkers=1",
           "--reporter=json",
@@ -151,9 +157,12 @@ async function runTarget([source, { dependencies, suite }]) {
           outputLimit: 1024 * 1024,
         },
       );
+      phase = result.refused ? "child-refused" : "child-exit-status";
       assert.ok(!result.refused && !result.signal && [0, 1].includes(result.status));
+      phase = "report-file";
       const stat = lstatSync(reportPath);
       assert.ok(stat.isFile() && !stat.isSymbolicLink() && stat.size <= 2 * 1024 * 1024);
+      phase = "report-structure";
       const report = JSON.parse(readFileSync(reportPath, "utf8"));
       assert.equal(report.testResults.length, 1);
       assert.equal(report.numPendingTests, 0);
@@ -187,6 +196,7 @@ async function runTarget([source, { dependencies, suite }]) {
       };
     }
     const baseline = await run(original);
+    phase = "baseline-assertions";
     assert.ok(baseline.exitCode === 0 && baseline.titles.length > 0);
     const outcomes = [];
     for (const row of record.mutants) {
@@ -241,6 +251,10 @@ async function runTarget([source, { dependencies, suite }]) {
       outcomes,
     };
     return { source, report, attempted, completed, detected };
+  } catch {
+    // Only the fixed target and a fixed stage label cross the process boundary.
+    console.log("General target refused:", JSON.stringify({ source, phase }));
+    throw Error("General target baseline or workspace refused");
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
