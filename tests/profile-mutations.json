@@ -1,0 +1,236 @@
+[
+  {
+    "id": "schema-members",
+    "before": "    Object.keys(input).length === keys.length &&\n",
+    "after": "",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "result-version",
+    "before": "    value.version !== 1 ||\n",
+    "after": "",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "observation-cardinality",
+    "before": "    value.observations.length !== required.length",
+    "after": "    false",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "procedure-registry",
+    "before": "!remaining.delete(item.procedure)",
+    "after": "!required.includes(item.procedure as Procedure)",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "outcome-grammar",
+    "before": "      ![\"verified\", \"failed\", \"unsupported\", \"insufficient\"].includes(item.outcome) ||\n",
+    "after": "",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "detail-length",
+    "before": "{1,512}$/.test(item.detail)",
+    "after": "{1,513}$/.test(item.detail)",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "detail-boundary",
+    "before": "{1,512}$/.test(item.detail)",
+    "after": "{1,511}$/.test(item.detail)",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "detail-whitespace",
+    "before": " ||\n      !item.detail.trim()",
+    "after": "",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "evaluation-profile-size",
+    "before": "    scope.length !== required.length ||\n",
+    "after": "",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "evaluation-profile-procedures",
+    "before": "    required.some((p) => !scope.some((r) => r.procedure === p))",
+    "after": "    false",
+    "expectedTest": "rejects ambiguous procedures, schemas, versions, detail and profile scope"
+  },
+  {
+    "id": "decision-duplicate",
+    "before": "    inputs.size !== decisions.length ||\n",
+    "after": "",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "scope-duplicate",
+    "before": "    new Set(scope.map((r) => r.controlId)).size !== scope.length",
+    "after": "    false",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "weight-integral",
+    "before": "!Number.isSafeInteger(weight) || ",
+    "after": "",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "weight-positive",
+    "before": "weight < 1 || ",
+    "after": "",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "weight-overflow",
+    "before": " || !Number.isSafeInteger(total + weight)",
+    "after": "",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "unregistered-decision",
+    "before": "  if (inputs.size) throw Error(\"UNKNOWN_CONTROL\");\n",
+    "after": "",
+    "expectedTest": "rejects duplicate controls, invalid weights and unregistered decisions"
+  },
+  {
+    "id": "verified-weight",
+    "before": "if (state === \"verified\") verified += weight;",
+    "after": "if (state === \"verified\" || state === \"failed\") verified += weight;",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "conclusive-failed",
+    "before": "if (state === \"verified\" || state === \"failed\") conclusive += weight;",
+    "after": "if (state === \"verified\") conclusive += weight;",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "mandatory-blocker",
+    "before": "(rule.mandatory && state !== \"verified\") || ",
+    "after": "",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "critical-blocker",
+    "before": " || (rule.critical && state === \"failed\")",
+    "after": "",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "score-rounding",
+    "before": "Math.min(9.9, Math.round((100 * verified) / total) / 10)",
+    "after": "Math.round((100 * verified) / total) / 10",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "empty-gate",
+    "before": "gate: total && blockers.length === 0",
+    "after": "gate: blockers.length === 0",
+    "expectedTest": "keeps scoring, evidence coverage and mandatory or critical blockers distinct"
+  },
+  {
+    "id": "exclusion-state",
+    "before": "      state === \"notApplicable\" &&\n",
+    "after": "",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "exclusion-reviewer",
+    "before": "      decision?.approval?.by.trim() &&\n",
+    "after": "      decision?.approval &&\n",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "exclusion-reason",
+    "before": "      decision.approval.reason.trim() &&\n",
+    "after": "",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "exclusion-assessment",
+    "before": "      authority.assessmentId === decision.approval.assessmentId &&\n",
+    "after": "",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "exclusion-independence",
+    "before": "      authority.assessor !== decision.approval.by &&\n",
+    "after": "",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "exclusion-authority",
+    "before": "authority.approvers.has(decision.approval.by)",
+    "after": "true",
+    "expectedTest": "allows exclusions only with independent scoped and justified applicability approval"
+  },
+  {
+    "id": "expiry",
+    "before": "expired || !current || current !== manifest.snapshotDigest",
+    "after": "!current || current !== manifest.snapshotDigest",
+    "expectedTest": "makes expired or drifted evidence stale without rewriting observations"
+  },
+  {
+    "id": "snapshot-drift",
+    "before": "expired || !current || current !== manifest.snapshotDigest",
+    "after": "expired || !current",
+    "expectedTest": "makes expired or drifted evidence stale without rewriting observations"
+  },
+  {
+    "id": "stale-conclusion",
+    "before": "stale ? (\"stale\" as const) : observation.outcome",
+    "after": "observation.outcome",
+    "expectedTest": "makes expired or drifted evidence stale without rewriting observations"
+  },
+  {
+    "id": "source-candidate-digest",
+    "before": "isGitSource(source) && sourcePin(source) === digest && sourcePin(approved) === digest",
+    "after": "isGitSource(source) && sourcePin(approved) === digest",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "source-approval-digest",
+    "before": "isGitSource(source) && sourcePin(source) === digest && sourcePin(approved) === digest",
+    "after": "isGitSource(source) && sourcePin(source) === digest",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "non-git-source",
+    "before": ": source === undefined;",
+    "after": ": true;",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "pin-repositoryId",
+    "before": "        source.repositoryId,\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "pin-commit",
+    "before": "        source.commit,\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "pin-commitSha256",
+    "before": "        source.commitSha256,\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "pin-tree",
+    "before": "        source.tree,\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  },
+  {
+    "id": "pin-contentDigest",
+    "before": "        source.contentDigest,\n",
+    "after": "",
+    "expectedTest": "binds both approved Git revisions to independent exact catalog digests"
+  }
+]

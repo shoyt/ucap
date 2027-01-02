@@ -41,6 +41,7 @@ jobs:
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-envelope.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-request.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-guidance.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-profile.json
           python3 -I -B tests/evidence-file-mutation-proof.py
           UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh

@@ -41,6 +41,13 @@ const targets = {
     suite: "tests/request.test.ts",
     catalog: "tests/request-mutations.json",
   },
+  "critical-mutations-profile.json": {
+    id: "profile",
+    source: "packages/core/src/profile.ts",
+    dependencies: ["contracts/fixtures.json", "contracts/repository-sources.json"],
+    suite: "tests/profile-invariants.test.ts",
+    catalog: "tests/profile-mutations.json",
+  },
   "critical-mutations-guidance.json": {
     id: "guidance",
     source: "packages/core/src/guidance.ts",
