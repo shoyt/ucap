@@ -326,3 +326,30 @@ test("CI gate rejects mismatched assessment identity, source, result, and eviden
     reason: "ASSESSMENT_NOT_COMPLETED",
   });
 });
+
+test("polling and retry backoff preserve caller cancellation reasons", async (t) => {
+  const id = randomUUID();
+  let readStatus = 200;
+  const stub = t.mock.method(globalThis, "fetch", async () =>
+    readStatus === 200
+      ? Response.json({ status: "queued" })
+      : Response.json({ code: "UNAVAILABLE" }, { status: 503 }),
+  );
+  const client = new Ucap({ baseUrl, token: "fixture" });
+  for (const operation of ["wait", "retry"]) {
+    readStatus = operation === "wait" ? 200 : 503;
+    const controller = new AbortController();
+    const reason = Error("fixture cancellation");
+    const timer = setTimeout(() => controller.abort(reason), 50);
+    try {
+      const pending =
+        operation === "wait"
+          ? client.wait(id, { signal: controller.signal })
+          : client.assets(controller.signal);
+      await assert.rejects(pending, (error) => error === reason);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  assert.equal(stub.mock.callCount(), 2);
+});

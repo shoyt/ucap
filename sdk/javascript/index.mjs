@@ -21,6 +21,18 @@ function uuid(id) {
   return id;
 }
 
+// Node's timer promise wraps cancellation in AbortError even when the
+// signal carries a TimeoutError or a caller-provided reason. Preserve the
+// same reason that request/fetch cancellation already exposes.
+async function pause(ms, signal) {
+  try {
+    await sleep(ms, undefined, { signal });
+  } catch (error) {
+    signal.throwIfAborted();
+    throw error;
+  }
+}
+
 export class Ucap {
   #base;
   #token;
@@ -90,7 +102,7 @@ export class Ucap {
           )
         )
           throw e;
-        await sleep(200, undefined, { signal: bound });
+        await pause(200, bound);
       }
     }
   }
@@ -187,7 +199,7 @@ export class Ucap {
     while (true) {
       const status = await this.assessment(id, bound);
       if (["completed", "failed", "canceled"].includes(status.status)) return status;
-      await sleep(2000, undefined, { signal: bound });
+      await pause(2000, bound);
     }
   }
 }
