@@ -157,6 +157,10 @@ const targets = {
     dependencies: [],
     suite: "tests/runner-status-invariants.test.ts",
   },
+  "apps/worker/src/rotation.ts": {
+    dependencies: [],
+    suite: "tests/worker-rotation-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

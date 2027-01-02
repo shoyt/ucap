@@ -62,6 +62,7 @@ jobs:
           python3 -I -B tests/governance-retry-proof.py
           python3 -I -B tests/approval-retry-proof.py
           python3 -I -B tests/source-pressure-proof.py
+          node tests/evidence-file-mutations.mjs results/critical-mutations-worker-rotation.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-runner-status.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-directory-adapter.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-worker-finish.json

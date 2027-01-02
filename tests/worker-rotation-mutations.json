@@ -1,0 +1,194 @@
+[
+  {
+    "id": "queued-running-selection",
+    "before": "WHERE state IN ('queued','running') LIMIT 1",
+    "after": "WHERE state IN ('queued','failed') LIMIT 1",
+    "expectedTest": "keeps an idle rotation poll free of key access and state updates"
+  },
+  {
+    "id": "idle-no-store",
+    "before": "if (!job) return;",
+    "after": "if (job) return;",
+    "expectedTest": "keeps an idle rotation poll free of key access and state updates"
+  },
+  {
+    "id": "key-custody",
+    "before": "new MountedKeys(\"/run/keys\")",
+    "after": "new MountedKeys(\"/other\")",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "ciphertext-custody",
+    "before": "directory: \"/evidence\"",
+    "after": "directory: \"/other\"",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "key-fingerprint-target",
+    "before": "keys.fingerprint(job.target)",
+    "after": "keys.fingerprint(job.version)",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "key-fingerprint-match",
+    "before": "(await keys.fingerprint(job.target)) !== job.fingerprint",
+    "after": "(await keys.fingerprint(job.target)) === job.fingerprint",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "key-fingerprint-refusal",
+    "before": "if ((await keys.fingerprint(job.target)) !== job.fingerprint) throw Error(\"Key mount mismatch\");",
+    "after": "await keys.fingerprint(job.target);",
+    "expectedTest": "records a bounded failed transition on key or storage failure and honors a concurrent cancellation"
+  },
+  {
+    "id": "actor-binding",
+    "before": "actorId: job.actorId, correlationId: job.correlationId",
+    "after": "actorId: job.id, correlationId: job.correlationId",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "correlation-binding",
+    "before": "actorId: job.actorId, correlationId: job.correlationId",
+    "after": "actorId: job.actorId, correlationId: job.id",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "queued-state",
+    "before": "if (job.state === \"queued\")",
+    "after": "if (job.state === \"running\")",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "activation-target",
+    "before": "store.activate(actor, job.target,",
+    "after": "store.activate(actor, job.version,",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "activation-transition",
+    "before": "transition(db, job, \"running\")",
+    "after": "transition(db, job, \"completed\")",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "advance-only-once",
+    "before": "await store.activate(actor, job.target, (db) => transition(db, job, \"running\"));\n      return;",
+    "after": "await store.activate(actor, job.target, (db) => transition(db, job, \"running\"));",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "transition-fence",
+    "before": "WHERE id=$1 AND version=$2 AND state=$3",
+    "after": "WHERE id=$1 AND state=$3",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "transition-counter",
+    "before": "SET state=$4,version=version+1",
+    "after": "SET state=$4,version=version",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "transition-state",
+    "before": "activated=activated OR $4='running'",
+    "after": "activated=activated AND $4='running'",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "transition-superseded",
+    "before": "if (!result.rowCount) throw new Superseded();",
+    "after": "if (result.rowCount) throw new Superseded();",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "transition-stale-refusal",
+    "before": "if (!result.rowCount) throw new Superseded();",
+    "after": "void result;",
+    "expectedTest": "refuses superseded activation envelope writes and completion without publishing an audit event"
+  },
+  {
+    "id": "audit-version",
+    "before": "[job.id, job.version + 1, job.actorId, job.correlationId, state]",
+    "after": "[job.id, job.version, job.actorId, job.correlationId, state]",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "audit-correlation",
+    "before": "[job.id, job.version + 1, job.actorId, job.correlationId, state]",
+    "after": "[job.id, job.version + 1, job.actorId, job.id, state]",
+    "expectedTest": "binds queued activation to the exact job key fence and audit transaction"
+  },
+  {
+    "id": "batch-limit",
+    "before": "store.rewrapBatch(actor, 8,",
+    "after": "store.rewrapBatch(actor, 9,",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "batch-job-version",
+    "before": "WHERE id=$1 AND version=$2 AND state='running'",
+    "after": "WHERE id=$1 AND state='running'",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "batch-current-key",
+    "before": "AND target=(SELECT version FROM evidence_key_versions WHERE active) FOR SHARE",
+    "after": "FOR SHARE",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "batch-lock",
+    "before": "WHERE active) FOR SHARE",
+    "after": "WHERE active)",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "batch-lease-refusal",
+    "before": "if (!current.rowCount) throw new Superseded();",
+    "after": "void current;",
+    "expectedTest": "refuses superseded activation envelope writes and completion without publishing an audit event"
+  },
+  {
+    "id": "remaining-verified",
+    "before": "WHERE state='verified' AND key_version<>$1 LIMIT 1",
+    "after": "WHERE key_version<>$1 LIMIT 1",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "remaining-key-version",
+    "before": "        [job.target],",
+    "after": "        [job.version],",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "completion-remaining",
+    "before": "if (!remaining.rowCount) await transition(db, job, \"completed\");",
+    "after": "if (remaining.rowCount) await transition(db, job, \"completed\");",
+    "expectedTest": "fences every running envelope write and completes only after no verified old-key objects remain"
+  },
+  {
+    "id": "failure-transition",
+    "before": "transition(db, job, \"failed\")",
+    "after": "transition(db, job, \"completed\")",
+    "expectedTest": "records a bounded failed transition on key or storage failure and honors a concurrent cancellation"
+  },
+  {
+    "id": "superseded-no-failure",
+    "before": "if (error instanceof Superseded) return;",
+    "after": "if (!(error instanceof Superseded)) return;",
+    "expectedTest": "refuses superseded activation envelope writes and completion without publishing an audit event"
+  },
+  {
+    "id": "failure-superseded-no-throw",
+    "before": "if (!(e instanceof Superseded)) throw e;",
+    "after": "if (e instanceof Superseded) throw e;",
+    "expectedTest": "records a bounded failed transition on key or storage failure and honors a concurrent cancellation"
+  },
+  {
+    "id": "failure-error-propagation",
+    "before": "if (!(e instanceof Superseded)) throw e;",
+    "after": "void e;",
+    "expectedTest": "propagates actual database failure to the resident worker instead of reporting completion"
+  }
+]
