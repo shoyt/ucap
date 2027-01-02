@@ -7,10 +7,34 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_results import check_runtime_lines
+from verify_results import check_runtime_lines, coverage_priorities
 
 
 class LineEvidence(unittest.TestCase):
+    def test_gap_priorities_are_bounded_and_use_union_not_sum(self):
+        lines = {"files": {
+            "apps/a.ts": {"total": 30, "covered": 0, "union": {str(n): 0 for n in range(1, 31)}},
+            "apps/b.ts": {"total": 2, "covered": 1, "union": {"1": 1, "2": 0}},
+            "apps/c.ts": {"total": 1, "covered": 1, "union": {"1": 1}},
+        }}
+        python = {"files": {"scripts/example.py": {"lines": {"total": 5, "covered": 3}}}}
+        raw = [{"files": {"scripts/example.py": {"missing_lines": [2, 3, 4, 5]}}},
+               {"files": {"scripts/example.py": {"executed_lines": [2, 4]}}},
+               {"files": {"scripts/example.py": {"executed_lines": [2]}}}]
+        canonical = {"files": {"apps/b.ts": {
+            "metrics": {"branches": {"total": 4, "covered": 2}},
+            "incompleteLocations": {"branchParents": 3, "branchPaths": {"total": 1}}}}}
+        report = coverage_priorities(lines, canonical, python, raw)
+        self.assertIs(report["qualifies"], False)
+        self.assertEqual([row["path"] for row in report["javascriptLines"]], ["apps/a.ts", "apps/b.ts"])
+        self.assertEqual(report["javascriptLines"][0]["firstMissingLines"], list(range(1, 25)))
+        self.assertEqual(report["javascriptLines"][0]["missing"], 30)
+        self.assertEqual(report["pythonLines"][0]["firstMissingLines"], [3, 5])
+        self.assertEqual(report["runtimeOnlyBranches"][0]["incompleteParents"], 3)
+        lines["files"]["apps/b.ts"]["covered"] = 2
+        with self.assertRaises(ValueError):
+            coverage_priorities(lines, canonical, python, raw)
+
     def test_union_and_reject_tampering(self):
         path = "packages/core/src/ci-event.ts"
         source = Path(path).read_bytes()

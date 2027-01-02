@@ -1060,6 +1060,40 @@ def check_runtime_lines(folder):
             and summary["baselineCovered"] == unit["metrics"]["lines"]["covered"], "Line total drift")
 
 
+def coverage_priorities(lines, canonical, python, raw_python):
+    """Report bounded verified source gaps without source text or runtime values."""
+    def top(rows):
+        return sorted((row for row in rows if row["missing"]),
+                      key=lambda row: (-row["missing"], row["path"]))[:12]
+
+    javascript = []
+    for path, record in lines["files"].items():
+        missing = sorted(int(line) for line, count in record["union"].items() if count == 0)
+        require(len(missing) == record["total"] - record["covered"], "JS gap count mismatch")
+        javascript.append({"path": path, "missing": len(missing), "total": record["total"],
+                           "firstMissingLines": missing[:24]})
+    python_lines = []
+    for path, record in python["files"].items():
+        absent = set(raw_python[0]["files"][path]["missing_lines"])
+        for report in raw_python[1:]:
+            absent.difference_update(report["files"][path]["executed_lines"])
+        metrics = record["lines"]
+        require(len(absent) == metrics["total"] - metrics["covered"], "Python gap count mismatch")
+        python_lines.append({"path": path, "missing": len(absent), "total": metrics["total"],
+                             "firstMissingLines": sorted(absent)[:24]})
+    branches = []
+    for path, record in canonical["files"].items():
+        metrics = record["metrics"]["branches"]
+        incomplete = record["incompleteLocations"]
+        branches.append({"path": path, "missing": metrics["total"] - metrics["covered"],
+                         "total": metrics["total"],
+                         "incompleteParents": incomplete["branchParents"],
+                         "incompletePaths": incomplete["branchPaths"]["total"]})
+    return {"scope": "verified-source-gap-diagnostic", "qualifies": False,
+            "javascriptLines": top(javascript), "pythonLines": top(python_lines),
+            "runtimeOnlyBranches": top(branches)}
+
+
 def check_identity_race(folder):
     report = json.loads((folder / "identity-race.json").read_text())
     expected = {
@@ -1159,12 +1193,19 @@ def main(folder):
         "filesInventoried": len(shell_observed),
         "distinctExecutedLines": sum(len(lines) for lines in shell_observed.values())
     }, sort_keys=True))
+    canonical = json.loads((folder / "coverage-runtime-canonical.json").read_text())
+    python = json.loads((folder / "python-coverage-combined.json").read_text())
     print("Coverage measurement (not qualification):", json.dumps({
         "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"],
-        "runtimeCanonicalOnly": json.loads((folder / "coverage-runtime-canonical.json").read_text())["summary"],
+        "runtimeCanonicalOnly": canonical["summary"],
         "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"],
-        "pythonHostUnion": json.loads((folder / "python-coverage-combined.json").read_text())["metrics"]
+        "pythonHostUnion": python["metrics"]
     }, sort_keys=True))
+    raw_python = [json.loads((folder / name).read_text()) for name in
+                  ("python-coverage-raw.json", "python-host-coverage-system-raw.json",
+                   "python-host-coverage-access-raw.json")]
+    print("Coverage priorities (not qualification):",
+          json.dumps(coverage_priorities(lines, canonical, python, raw_python), sort_keys=True))
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name

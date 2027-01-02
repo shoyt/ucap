@@ -402,3 +402,10 @@ A new actual API/PostgreSQL access scenario proves that a committed disable afte
 This proves the specific synthetic installation and loss behaviors, not real host recovery authorization, complete critical/general mutation coverage, decision-edge coverage, or release readiness. Later candidates require their own evidence.
 
 First authentication-race candidate `3612aff78b4624844d73dc6167b430514b96cd79` [run 53259702402](https://github.com/shoyt/ucap/actions/runs/53259702402) stopped at one Biome formatting difference; no behavior test ran. [Artifact 18450505620](https://github.com/shoyt/ucap/actions/runs/53259702402/artifacts/18450505620), SHA-256 `e0408bf7644a98d2cc8c1dff0451f69fd65efd085d610e1c072a075f572cb635`. Corrected solely the reported formatting; actual hosted behavior remains pending.
+
+### Completed exact hosted candidate b62d51f
+
+[Hosted run 53258200803](https://github.com/shoyt/ucap/actions/runs/53258200803) passed the full pipeline on commit `b62d51f2bf4e8d027afd796c2c6a777093ed9d7d`. All 253 designated partial-critical mutations were behavior-detected, including 25/25 provisioning mutants; actual 28 provision scenarios and actual named-volume loss probes passed. The rehearsal signed 108 indexed results. [Artifact 18450327466](https://github.com/shoyt/ucap/actions/runs/53258200803/artifacts/18450327466), hosted SHA-256 `df53c2caeafe564eda4bf770828773e4fbab108dd6d1ef7d4c28544e3f9e8898`. Independent artifact replay remains pending.
+
+- JS/TS line union: 1686/1873 (90.02%); strict exact branches: 727/1943 (37.41%); Python host/unit lines: 1946/2511 (77.50%); Python host/unit branch arcs: 461/642 (71.81%); runtime-only canonical branches: 1526/1942 (78.58%, not a qualification denominator).
+- The bounded source-gap diagnostics added subsequently expose only validated tracked paths, counts, and at most 24 missing line numbers for up to 12 highest-deficit files per category. This helps review and prioritize tests without exposing runtime data or credential values, changing a denominator, or converting the runtime-only branch diagnostic into qualification evidence.
