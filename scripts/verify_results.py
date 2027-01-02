@@ -201,7 +201,9 @@ def check_shell_coverage(folder):
             require(path.is_file() and not path.is_symlink(), "Unexpected shell source")
             code = path.read_bytes()
             expected[path.relative_to(root).as_posix()] = {
-                "sha256": hashlib.sha256(code).hexdigest(), "maxLine": code.count(b"\n") + 1}
+                "sha256": hashlib.sha256(code).hexdigest(),
+                "maxLine": code.count(b"\n") + (not code.endswith(b"\n")),
+                "eofBoundary": code.count(b"\n") + 2}
     for suite in ("system", "access"):
         result = json.loads((folder / f"shell-coverage-{suite}.json").read_text())
         require(set(result) == {"scope", "qualifies", "suite", "traceEvents", "files"}
@@ -209,15 +211,19 @@ def check_shell_coverage(folder):
                 and result["qualifies"] is False and result["suite"] == suite
                 and set(result["files"]) == set(expected), "Shell source coverage scope mismatch")
         unique = 0
+        terminal = 0
         for path, record in result["files"].items():
-            require(set(record) == {"sha256", "maxLine", "executedLines"}
+            require(set(record) == {"sha256", "maxLine", "eofBoundary", "executedLines", "terminalEvents"}
                     and all(record[key] == value for key, value in expected[path].items()),
                     "Shell source bytes mismatch")
             lines = record["executedLines"]
             require(isinstance(lines, list) and all(type(line) is int and 1 <= line <= record["maxLine"] for line in lines)
                     and lines == sorted(set(lines)), "Shell executed line mismatch")
+            require(type(record["terminalEvents"]) is int and record["terminalEvents"] >= 0,
+                    "Invalid shell terminal events")
+            terminal += record["terminalEvents"]
             unique += len(lines)
-        require(type(result["traceEvents"]) is int and 0 < unique <= result["traceEvents"] <= 1_000_000,
+        require(type(result["traceEvents"]) is int and 0 < unique <= unique + terminal <= result["traceEvents"] <= 1_000_000,
                 "Missing or excessive shell execution")
         required = ({"scripts/start.sh", "scripts/assess.sh", "scripts/runner.sh"} if suite == "system"
                     else {"scripts/diagnose.sh"})
