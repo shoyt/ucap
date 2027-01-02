@@ -7,6 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { CanonicalRuntime, zeroFunctions } from "./canonical-runtime-coverage.mjs";
 import {
   buildMaps,
   lineEvidence,
@@ -42,6 +43,23 @@ try {
   for (const key of Object.keys(zero.s)) zero.s[key] = 0;
   for (const key of Object.keys(zero.f)) zero.f[key] = 0;
   for (const key of Object.keys(zero.b)) zero.b[key] = zero.b[key].map(() => 0);
+  const staticMap = await remap(path, builds.get(path), zeroFunctions(code.toString("utf8")));
+  const original = "packages/core/src/ci-event.ts";
+  const canonical = new CanonicalRuntime({ [original]: { sha256: builds.get(path).sourceSha256 } });
+  canonical.register(original, staticMap, { kind: "backend", name: path, sha256: inventory[path] });
+  assert.equal(canonical.report().summary.branches.covered, 0);
+  canonical.observe(original, mapped, "first");
+  const initial = canonical.report().summary;
+  assert.ok(initial.statements.covered > 0 && initial.branches.covered > 0);
+  canonical.observe(original, mapped, "second");
+  assert.deepEqual(canonical.report().summary, initial);
+  assert.throws(() => canonical.observe(original, mapped, "first"));
+  const drifted = structuredClone(mapped);
+  Object.values(drifted.statementMap)[0].start.line += 1;
+  assert.throws(
+    () => canonical.observe(original, drifted, "drift"),
+    /Runtime executable map changed/,
+  );
   const first = mergeExact(zero, mapped);
   assert.ok(first.statements.credited > 0);
   assert.equal(mergeExact(zero, mapped).statements.credited, 0);

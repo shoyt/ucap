@@ -396,6 +396,127 @@ def check_runtime_overlay(folder):
 
 
 
+def check_runtime_canonical(folder):
+    report = json.loads((folder / "coverage-runtime-canonical.json").read_text())
+    overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())["files"]
+    require(set(report) == {"scope", "qualifies", "summary", "byKind", "files", "unitOnly"}
+            and report["scope"] == "exact-build-runtime-map-diagnostic"
+            and report["qualifies"] is False, "Invalid canonical runtime coverage scope")
+    expected = {}
+
+    def register(path, kind, name, sha256, observations):
+        require(path in unit and path not in expected, "Unexpected canonical source")
+        expected[path] = ({"kind": kind, "name": name, "sha256": sha256}, sorted(observations))
+
+    stages = ("before-rotation", "before-restore", "final")
+    snapshots = [(suite, phase, json.loads((folder / f"runtime-coverage-{suite}-{phase}.json").read_text()))
+                 for suite in ("system", "access") for phase in stages]
+    for name, data in overlay["maps"].items():
+        register(data["original"], "backend", name, data["compiledSha256"],
+                 [f"{suite}:{phase}:{service}" for suite, phase, snapshot in snapshots
+                  for service, value in snapshot["services"].items() if name in value["scripts"]])
+    for name, data in overlay["browserMaps"].items():
+        for path in data["firstPartySources"]:
+            register(path, "browser", name, data["compiledSha256"],
+                     [f"{suite}:final:browser" for suite in ("system", "access")])
+    native = overlay["sdkSources"]
+    ci = overlay["sdkCiSources"]
+    for path in set(native) | set(ci):
+        observations = [f"sdk-native:{command}" for command, source in SDK_NATIVE.items() if source == path]
+        if path in ci:
+            observations.extend(f"sdk-ci:{label}" for label in SDK_CI)
+        register(path, "sdk", path, unit[path]["sha256"], observations)
+    require(set(report["files"]) == set(expected) and expected
+            and report["unitOnly"] == {path: data["sha256"] for path, data in unit.items() if path not in expected},
+            "Canonical runtime inventory drift")
+    metrics = ("lines", "statements", "functions", "branches")
+
+    def empty():
+        return {name: {"total": 0, "covered": 0} for name in metrics}
+
+    def count(values):
+        require(all(type(value) is int and value >= 0 for value in values), "Invalid canonical counter")
+        return {"total": len(values), "covered": sum(value > 0 for value in values)}
+
+    totals = empty()
+    kinds = {}
+    root = Path(__file__).resolve().parents[1]
+    for path, record in report["files"].items():
+        source = (root / path).read_bytes()
+        artifact, observations = expected[path]
+        require(set(record) == {"sha256", "artifact", "observations", "coverage", "metrics", "incompleteLocations"}
+                and record["sha256"] == unit[path]["sha256"] == hashlib.sha256(source).hexdigest()
+                and record["artifact"] == artifact and record["observations"] == observations,
+                "Canonical source or observation drift")
+        data = record["coverage"]
+        require(set(data) == {"statementMap", "fnMap", "branchMap", "s", "f", "b"},
+                "Unexpected canonical map data")
+        max_line = source.count(b"\n") + 1
+
+        def location(loc):
+            require(set(loc) == {"start", "end"}, "Invalid runtime location")
+            complete = True
+            for point in loc.values():
+                # The pinned converter can report empty or null-column locations.
+                # Retain these explicitly as incomplete, never as exact source credit.
+                if point == {}:
+                    complete = False
+                    continue
+                require(set(point) == {"line", "column"} and type(point["line"]) is int
+                        and 1 <= point["line"] <= max_line
+                        and (point["column"] is None or type(point["column"]) is int and point["column"] >= 0),
+                        "Canonical location outside exact source")
+                complete = complete and point["column"] is not None
+            if complete:
+                require((loc["start"]["line"], loc["start"]["column"]) <= (loc["end"]["line"], loc["end"]["column"]),
+                        "Reversed canonical location")
+            return complete
+
+        incomplete = {name: {"total": 0, "covered": 0} for name in ("statements", "functions", "branchPaths")}
+        incomplete["branchParents"] = 0
+
+        def unlocated(name, counter):
+            incomplete[name]["total"] += 1
+            incomplete[name]["covered"] += counter > 0
+
+        for mapping, counters in (("statementMap", "s"), ("fnMap", "f"), ("branchMap", "b")):
+            require(set(data[mapping]) == set(data[counters]) and all(key.isascii() and key.isdecimal()
+                    for key in data[mapping]), "Canonical counter inventory drift")
+        lines = {}
+        for key, loc in data["statementMap"].items():
+            if not location(loc):
+                unlocated("statements", data["s"][key])
+            require("line" in loc["start"], "Missing canonical statement source line")
+            line = loc["start"]["line"]
+            lines[line] = max(lines.get(line, 0), data["s"][key])
+        for key, fn in data["fnMap"].items():
+            loc = location(fn["loc"])
+            decl = location(fn["decl"])
+            if not loc or not decl:
+                unlocated("functions", data["f"][key])
+        branches = []
+        for key, branch in data["branchMap"].items():
+            if not location(branch["loc"]):
+                incomplete["branchParents"] += 1
+            require(len(branch["locations"]) == len(data["b"][key]), "Canonical branch path inventory drift")
+            for loc, counter in zip(branch["locations"], data["b"][key]):
+                if not location(loc):
+                    unlocated("branchPaths", counter)
+            branches.extend(data["b"][key])
+        require(record["incompleteLocations"] == incomplete, "Canonical incomplete source location drift")
+        result = {"lines": count(list(lines.values())), "statements": count(list(data["s"].values())),
+                  "functions": count(list(data["f"].values())), "branches": count(branches)}
+        require(record["metrics"] == result and (observations or not any(c["covered"] for c in result.values())),
+                "Canonical counts or unobserved source credit drift")
+        kind = kinds.setdefault(artifact["kind"], empty())
+        for name in metrics:
+            for field, n in result[name].items():
+                totals[name][field] += n
+                kind[name][field] += n
+    require(report["summary"] == totals and report["byKind"] == kinds, "Canonical runtime aggregate drift")
+
+
 def check_runtime_lines(folder):
     report = json.loads((folder / "coverage-runtime-lines.json").read_text())
     unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
@@ -446,7 +567,7 @@ def required_outputs(catalog):
     names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
-                  "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
+                  "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
@@ -474,6 +595,7 @@ def main(folder):
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
+    check_runtime_canonical(folder)
     # Public, bounded numeric diagnostics only; the artifacts retain the full evidence.
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     lines = json.loads((folder / "coverage-runtime-lines.json").read_text())
@@ -490,6 +612,7 @@ def main(folder):
     }, sort_keys=True))
     print("Coverage measurement (not qualification):", json.dumps({
         "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"],
+        "runtimeCanonicalOnly": json.loads((folder / "coverage-runtime-canonical.json").read_text())["summary"],
         "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"],
         "pythonHostUnion": json.loads((folder / "python-coverage-combined.json").read_text())["metrics"]
     }, sort_keys=True))

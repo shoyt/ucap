@@ -46,6 +46,7 @@ python3 -I -B tests/evidence-file-mutation-proof.py
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs
 python3 -I -B tests/coverage-lines.py
+python3 -I -B tests/canonical-coverage-proof.py
 python3 -I -B tests/sdk-coverage-proof.py
 node tests/merge-runtime-coverage.mjs "$UCAP_RESULTS"
 # The provenance verifier permits only exact top-level artifact names.

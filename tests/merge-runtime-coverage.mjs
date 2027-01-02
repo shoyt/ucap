@@ -10,6 +10,7 @@ import { createCoverageMap, createFileCoverage } from "@vitest/istanbul-lib-cove
 import convert from "ast-v8-to-istanbul";
 import { parseAstAsync } from "vite";
 import { browserMapEvidence, buildBrowserMaps, remapBrowser } from "./browser-source-coverage.mjs";
+import { CanonicalRuntime, zeroFunctions } from "./canonical-runtime-coverage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -192,6 +193,7 @@ async function main(folder) {
     assert.equal(sourcePath(data.path), path);
   }
   const baseline = createCoverageMap(unit).getCoverageSummary().data;
+  const canonical = new CanonicalRuntime(unitInventory);
   const lines = new Map(
     [...report].map(([path, data]) => {
       const maxLine = readFileSync(join(root, path), "utf8").split("\n").length;
@@ -219,6 +221,14 @@ async function main(folder) {
   );
   const inventory = snapshots[0].compiledInventory;
   const builds = buildMaps(inventory);
+  for (const [path, build] of builds) {
+    const zero = await remap(path, build, zeroFunctions(build.code));
+    canonical.register(sourcePath(build.source), zero, {
+      kind: "backend",
+      name: path,
+      sha256: inventory[path],
+    });
+  }
   const reconciliations = [];
   for (const snapshot of snapshots) {
     assert.deepEqual(snapshot.compiledInventory, inventory);
@@ -229,6 +239,7 @@ async function main(folder) {
         assert.equal(record.sha256, inventory[path]);
         const mapped = await remap(path, build, record.functions);
         const original = sourcePath(mapped.path);
+        canonical.observe(original, mapped, `${snapshot.suite}:${snapshot.phase}:${service}`);
         assert.equal(unitInventory[original].sha256, build.sourceSha256, "Source hash drift");
         const unitFile = report.get(original);
         assert.ok(unitFile);
@@ -254,6 +265,15 @@ async function main(folder) {
   });
   const browserInventory = browserSnapshots[0].bundleInventory;
   const browserBuilds = buildBrowserMaps(browserInventory, unitInventory);
+  for (const [name, build] of browserBuilds) {
+    const zero = await remapBrowser(name, build, zeroFunctions(build.code));
+    assert.deepEqual(
+      [...zero.keys()].sort(),
+      [...build.originals.values()].map((entry) => entry.relativePath).sort(),
+    );
+    for (const [path, data] of zero)
+      canonical.register(path, data, { kind: "browser", name, sha256: browserInventory[name] });
+  }
   for (const snapshot of browserSnapshots) {
     assert.deepEqual(snapshot.bundleInventory, browserInventory);
     assert.deepEqual(Object.keys(snapshot.scripts).sort(), [...browserBuilds.keys()].sort());
@@ -262,7 +282,12 @@ async function main(folder) {
       assert.equal(record.sha256, build.compiledSha256);
       assert.equal(record.length, build.code.length);
       const mapped = await remapBrowser(name, build, record.functions);
+      assert.deepEqual(
+        [...mapped.keys()].sort(),
+        [...build.originals.values()].map((entry) => entry.relativePath).sort(),
+      );
       for (const [original, data] of mapped) {
+        canonical.observe(original, data, `${snapshot.suite}:final:browser`);
         const unitFile = report.get(original);
         assert.ok(unitFile);
         const lineFile = lines.get(original);
@@ -276,6 +301,32 @@ async function main(folder) {
         });
       }
     }
+  }
+  async function directMap(path, functions) {
+    const full = join(root, path);
+    const code = readFileSync(full, "utf8");
+    const mapped = Object.values(
+      await convert({
+        code,
+        ast: await parseAstAsync(code),
+        coverage: { url: pathToFileURL(full).href, functions },
+      }),
+    );
+    assert.equal(mapped.length, 1);
+    assert.equal(resolve(mapped[0].path), full);
+    return mapped[0];
+  }
+  for (const path of [
+    "sdk/javascript/build.mjs",
+    "sdk/javascript/index.mjs",
+    "sdk/javascript/ci-gate.mjs",
+  ]) {
+    const code = readFileSync(join(root, path), "utf8");
+    canonical.register(path, await directMap(path, zeroFunctions(code)), {
+      kind: "sdk",
+      name: path,
+      sha256: hash(code),
+    });
   }
   const sdkPaths = ["sdk/javascript/build.mjs", "sdk/javascript/index.mjs"];
   const sdkSources = Object.fromEntries(
@@ -324,18 +375,8 @@ async function main(folder) {
 
   async function mergeSdk(command, path, record, sources, service) {
     assert.equal(record.sha256, sources[path]);
-    const full = join(root, path);
-    const code = readFileSync(full, "utf8");
-    const converted = Object.values(
-      await convert({
-        code,
-        ast: await parseAstAsync(code),
-        coverage: { url: pathToFileURL(full).href, functions: record.functions },
-      }),
-    );
-    assert.equal(converted.length, 1);
-    const data = converted[0];
-    assert.equal(resolve(data.path), full);
+    const data = await directMap(path, record.functions);
+    canonical.observe(path, data, `${service}:${command}`);
     const unitFile = report.get(path);
     assert.ok(unitFile);
     const lineFile = lines.get(path);
@@ -348,6 +389,10 @@ async function main(folder) {
       ...mergeExact(unitFile, data),
     });
   }
+  writeFileSync(
+    join(folder, "coverage-runtime-canonical.json"),
+    JSON.stringify(canonical.report()) + "\n",
+  );
   const merged = Object.fromEntries([...report.values()].map((data) => [data.path, data]));
   const summary = createCoverageMap(merged).getCoverageSummary().data;
   for (const metric of ["lines", "statements", "functions", "branches"]) {
