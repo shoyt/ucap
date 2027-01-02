@@ -98,11 +98,10 @@ const raw = readFileSync(inventoryPath);
 const inventory = JSON.parse(raw);
 assert.equal(inventory.scope, "partial-js-ts-general-mutation-operator-inventory");
 assert.equal(inventory.qualifies, false);
-const reports = {};
-let attempted = 0;
-let completed = 0;
-let detected = 0;
-for (const [source, { dependencies, suite }] of Object.entries(targets)) {
+async function runTarget([source, { dependencies, suite }]) {
+  let attempted = 0;
+  let completed = 0;
+  let detected = 0;
   const record = inventory.files[source];
   assert.ok(record?.mutants.length > 0 && record.mutants.length <= 160);
   const original = readFileSync(join(root, source), "utf8");
@@ -129,6 +128,7 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
           "--root",
           workspace,
           suite,
+          "--maxWorkers=1",
           "--reporter=json",
           "--outputFile.json",
           reportPath,
@@ -226,7 +226,7 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
       }
       outcomes.push(outcome);
     }
-    reports[source] = {
+    const report = {
       materials: Object.fromEntries(
         [source, ...dependencies, suite].map((path) => [
           path,
@@ -236,8 +236,28 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
       baseline: { exitCode: 0, tests: baseline.titles },
       outcomes,
     };
+    return { source, report, attempted, completed, detected };
   } finally {
     rmSync(workspace, { recursive: true, force: true });
+  }
+}
+// Two independently writable disposable targets at most, never concurrent
+// mutants of the same file. Wait for both results before reusing the slots;
+// an invalid baseline rejects the entire run rather than publishing partial data.
+const entries = Object.entries(targets);
+const reports = {};
+let attempted = 0;
+let completed = 0;
+let detected = 0;
+for (let offset = 0; offset < entries.length; offset += 2) {
+  const settled = await Promise.allSettled(entries.slice(offset, offset + 2).map(runTarget));
+  for (const item of settled) {
+    assert.equal(item.status, "fulfilled", "General target baseline or workspace refused");
+    const value = item.value;
+    reports[value.source] = value.report;
+    attempted += value.attempted;
+    completed += value.completed;
+    detected += value.detected;
   }
 }
 const selected = Object.values(reports).reduce((sum, report) => sum + report.outcomes.length, 0);

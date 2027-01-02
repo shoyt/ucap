@@ -3,6 +3,28 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 
+// Cancellation is shared across the small, isolated target-worker pool. Every
+// registered process group is refused before the coordinator exits.
+const active = new Set();
+function cancelAll() {
+  for (const refuse of active) refuse();
+  process.exit(1);
+}
+function register(refuse) {
+  if (active.size === 0) {
+    process.on("SIGINT", cancelAll);
+    process.on("SIGTERM", cancelAll);
+  }
+  active.add(refuse);
+}
+function unregister(refuse) {
+  active.delete(refuse);
+  if (active.size === 0) {
+    process.removeListener("SIGINT", cancelAll);
+    process.removeListener("SIGTERM", cancelAll);
+  }
+}
+
 export function runBounded(command, args, { cwd, env, timeout, outputLimit }) {
   assert.equal(process.platform, "linux", "Disposable Linux mutation host required");
   assert.ok(Number.isSafeInteger(timeout) && timeout > 0 && timeout <= 30000);
@@ -29,13 +51,8 @@ export function runBounded(command, args, { cwd, env, timeout, outputLimit }) {
       refused = true;
       killGroup();
     };
-    const cancel = () => {
-      refuse();
-      process.exit(1);
-    };
     const timer = setTimeout(refuse, timeout);
-    process.once("SIGINT", cancel);
-    process.once("SIGTERM", cancel);
+    register(refuse);
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("data", (chunk) => {
         bytes += chunk.length;
@@ -46,10 +63,18 @@ export function runBounded(command, args, { cwd, env, timeout, outputLimit }) {
     child.on("error", refuse);
     child.once("close", (status, signal) => {
       clearTimeout(timer);
-      process.removeListener("SIGINT", cancel);
-      process.removeListener("SIGTERM", cancel);
-      // After normal exit, no inherited pipes remain. Refused runs have
-      // already killed the group and never count as behavioral detections.
+      unregister(refuse);
+      // A descendant could close its inherited pipes while continuing to run.
+      // A surviving group after the direct child exits is never a valid result.
+      if (!refused && child.pid) {
+        try {
+          process.kill(-child.pid, 0);
+          refuse();
+        } catch (error) {
+          if (error?.code !== "ESRCH") refuse();
+        }
+      }
+      // Refused runs never count as behavioral detections.
       resolve({ status, signal, refused });
     });
   });
