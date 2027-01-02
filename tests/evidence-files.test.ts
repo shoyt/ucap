@@ -28,6 +28,11 @@ async function successful<T>(pending: Promise<T>): Promise<T> {
   return result.value;
 }
 
+async function refused(pending: Promise<unknown>, message: string) {
+  const [result] = await Promise.allSettled([pending]);
+  expect(result).toMatchObject({ status: "rejected", reason: { message } });
+}
+
 let root: string;
 let dir: string;
 let storage: LocalStorage;
@@ -96,9 +101,9 @@ describe("local ciphertext custody", () => {
     await successful(storage.publish(id, Buffer.alloc(0)));
     expect(await successful(storage.read(id, 0))).toEqual(Buffer.alloc(0));
     for (const size of [-1, 0.5, NaN, MAX_BYTES + 1]) {
-      await expect(storage.read(id, size)).rejects.toThrow("Invalid object size");
+      await refused(storage.read(id, size), "Invalid object size");
     }
-    await expect(storage.read(id, 1)).rejects.toThrow("Invalid private file");
+    await refused(storage.read(id, 1), "Invalid private file");
   });
 
   it("refuses symlink, hardlink, public mode, wrong length and non-regular object", async () => {
@@ -111,16 +116,16 @@ describe("local ciphertext custody", () => {
     await successful(storage.remove(id));
     expect(await readFile(target)).toEqual(bytes);
     await link(target, path);
-    await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
+    await refused(storage.read(id, bytes.length), "Invalid private file");
     await successful(storage.remove(id));
     await writeFile(path, bytes, { mode: 0o644 });
     await chmod(path, 0o644);
-    await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
+    await refused(storage.read(id, bytes.length), "Invalid private file");
     await chmod(path, 0o600);
     await expect(storage.read(id, bytes.length - 1)).rejects.toThrow("Invalid private file");
     await successful(storage.remove(id));
     await mkdir(path, { mode: 0o700 });
-    await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
+    await refused(storage.read(id, bytes.length), "Invalid private file");
     await expect(storage.remove(id)).rejects.toMatchObject({ code: "EISDIR" });
   });
 
@@ -135,6 +140,24 @@ describe("local ciphertext custody", () => {
       createHash("sha256").update(value).digest(),
     );
     await successful(storage.remove(id));
+  });
+
+  it("checks both evidence root and individual file ownership", async () => {
+    const id = randomUUID();
+    const uid = process.getuid?.();
+    expect(typeof uid).toBe("number");
+    if (uid === undefined) throw Error("Expected Linux UID");
+    await successful(storage.publish(id, bytes));
+    const owner = vi.spyOn(process, "getuid");
+    try {
+      owner.mockReturnValueOnce(uid + 1);
+      await refused(storage.read(id, bytes.length), "Insecure evidence directory");
+      owner.mockReturnValueOnce(uid).mockReturnValueOnce(uid + 1);
+      await refused(storage.read(id, bytes.length), "Invalid private file");
+    } finally {
+      owner.mockRestore();
+    }
+    expect(await successful(storage.read(id, bytes.length))).toEqual(bytes);
   });
 
   it("reads partial chunks and detects truncation or append after stat", async () => {
@@ -194,9 +217,9 @@ describe("local ciphertext custody", () => {
   it("refuses unsafe root modes, aliases and non-directory roots", async () => {
     const id = randomUUID();
     await chmod(dir, 0o755);
-    await expect(storage.publish(id, bytes)).rejects.toThrow("Insecure evidence directory");
-    await expect(storage.read(id, bytes.length)).rejects.toThrow("Insecure evidence directory");
-    await expect(storage.remove(id)).rejects.toThrow("Insecure evidence directory");
+    await refused(storage.publish(id, bytes), "Insecure evidence directory");
+    await refused(storage.read(id, bytes.length), "Insecure evidence directory");
+    await refused(storage.remove(id), "Insecure evidence directory");
     await expect(Array.fromAsync(storage.inventory())).rejects.toThrow(
       "Insecure evidence directory",
     );
@@ -208,9 +231,7 @@ describe("local ciphertext custody", () => {
     );
     const file = join(root, "file");
     await writeFile(file, bytes, { mode: 0o700 });
-    await expect(new LocalStorage(file).read(id, bytes.length)).rejects.toThrow(
-      "Insecure evidence directory",
-    );
+    await refused(new LocalStorage(file).read(id, bytes.length), "Insecure evidence directory");
     expect(await successful(Array.fromAsync(storage.inventory()))).toEqual([]);
   });
 });

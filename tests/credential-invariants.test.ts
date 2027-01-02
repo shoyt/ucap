@@ -172,6 +172,9 @@ it("denies wrong passwords unsupported profiles and absent accounts", async () =
     ]);
     expect(vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1]).toEqual(Buffer.alloc(32));
   }
+  const dummyNonce = vi.mocked(argon2).mock.calls.at(-1)?.[1].nonce;
+  expect(Buffer.isBuffer(dummyNonce)).toBe(true);
+  expect(dummyNonce).toHaveLength(16);
   // A controlled comparison outcome proves that even a dummy equality
   // cannot authenticate an absent account. Other checks use real crypto.
   vi.mocked(timingSafeEqual).mockReturnValueOnce(true);
@@ -179,6 +182,7 @@ it("denies wrong passwords unsupported profiles and absent accounts", async () =
     { status: "fulfilled", value: false },
   ]);
   expect(vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1]).toEqual(Buffer.alloc(32));
+  expect(vi.mocked(argon2).mock.calls.at(-1)?.[1].nonce).toEqual(dummyNonce);
   const malformed = await Promise.allSettled([
     matches(input.password, { ...saved, password_hash: Buffer.alloc(31) }),
   ]);

@@ -94,5 +94,35 @@
     "before": "if (data.length > MAX_BYTES) throw Error(\"Object too large\");",
     "after": "if (data.length >= MAX_BYTES) throw Error(\"Object too large\");",
     "expectedTest": "accepts the independently specified inclusive ciphertext size boundary"
+  },
+  {
+    "id": "object-root-owner",
+    "before": "      info.uid !== process.getuid?.() ||\n",
+    "after": "",
+    "expectedTest": "checks both evidence root and individual file ownership"
+  },
+  {
+    "id": "object-file-owner",
+    "before": "      info.uid !== process.getuid?.()\n",
+    "after": "      false\n",
+    "expectedTest": "checks both evidence root and individual file ownership"
+  },
+  {
+    "id": "object-integer-size",
+    "before": "!Number.isInteger(size) || size < 0 || size > MAX_BYTES",
+    "after": "size < 0 || size > MAX_BYTES",
+    "expectedTest": "rejects unsafe names and size bounds without creating any object"
+  },
+  {
+    "id": "object-negative-size",
+    "before": "!Number.isInteger(size) || size < 0 || size > MAX_BYTES",
+    "after": "!Number.isInteger(size) || size > MAX_BYTES",
+    "expectedTest": "rejects unsafe names and size bounds without creating any object"
+  },
+  {
+    "id": "object-read-size-cap",
+    "before": "!Number.isInteger(size) || size < 0 || size > MAX_BYTES",
+    "after": "!Number.isInteger(size) || size < 0",
+    "expectedTest": "rejects unsafe names and size bounds without creating any object"
   }
 ]

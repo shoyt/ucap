@@ -40,6 +40,7 @@ it.each([
   ["FROM scratch\nUSER 1:0", "verified"],
   ["FROM scratch\nUSER 1\nUSER 0", "failed"],
   ["FROM scratch\nUSER 2147483648", "unsupported"],
+  ["FROM scratch\nUSER 2147483648:0", "unsupported"],
   ["FROM scratch\nUSER 1:2147483648", "unsupported"],
   ["FROM scratch\nUSER 00", "unsupported"],
   ["FROM scratch\nUSER nobody", "unsupported"],
@@ -53,6 +54,7 @@ it.each([
   ["FROM scratch\nRUN echo <<EOF\nUSER 1", "unsupported"],
   ["FROM scratch\nRUN echo \\\nUSER 1", "unsupported"],
   ["FROM scratch\n# café\nUSER 1", "unsupported"],
+  [`FROM scratch\n${"#\n".repeat(4095)}USER 1`, "unsupported"],
   [`FROM scratch\n${"#\n".repeat(4096)}USER 1`, "unsupported"],
   [`FROM scratch\nRUN ${"x".repeat(4093)}\nUSER 1`, "unsupported"],
 ])("does not overclaim explicit final-stage identity (case %#)", (source, outcome) => {
