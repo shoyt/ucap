@@ -150,6 +150,14 @@ try {
     await page.getByLabel("Filter by status").selectOption("all");
     await click("Roles & permissions");
     await page.getByRole("heading", { name: "Roles & permissions", exact: true }).waitFor();
+    await page.route("**/v1/admin/access", (route) => route.abort("connectionreset"), { times: 1 });
+    const refresh = button("Refresh", page.locator("main > header"));
+    await refresh.click();
+    await page.getByText(/Connection interrupted/).waitFor();
+    assert(await button("Create role").isDisabled());
+    await refresh.click();
+    await page.getByText("Up to date", { exact: true }).waitFor();
+    assert(!(await button("Create role").isDisabled()));
     await click("Teams");
     await click("Create team");
     await page.getByRole("dialog").getByLabel("Team name").waitFor();
@@ -166,6 +174,10 @@ try {
     steps.push("admin-navigation-search-filter-and-unsaved-editor");
     await signOut();
     await signIn("assets");
+    await page.getByLabel("Search assets").fill("Orders");
+    await click("No requests 1");
+    await page.getByText("No assessments recorded.", { exact: true }).waitFor();
+    await click("All assets 1");
     await page.getByLabel("Search assets").fill("Invoices");
     await page.getByRole("heading", { name: "Invoices", exact: true }).waitFor();
     await click("Start assessment");
@@ -193,6 +205,13 @@ try {
       .getByText(/Behavior unassessed/)
       .waitFor();
     await choose("ucap");
+    await page.getByText("Gate pass").waitFor();
+    await page.route("**/v1/reviews", (route) => route.abort("connectionreset"), { times: 1 });
+    await click("Refresh reviews");
+    await page.getByText(/Connection interrupted/).waitFor();
+    assert.equal(await list.count(), 0);
+    await click("Refresh reviews");
+    await list.getByRole("button", { name: /^ucap.*Signed off/ }).waitFor();
     await page.getByText("Gate pass").waitFor();
     await page.getByText(/Signed off · QA-456/).waitFor();
     await page.getByText("Evidence source", { exact: true }).click();

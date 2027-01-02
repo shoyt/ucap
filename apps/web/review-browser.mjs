@@ -21,10 +21,17 @@ try {
   page.on("pageerror", (e) => errors.push(e.name));
   const button = (name) => page.getByRole("button", { name });
   const sign = button("Approve assessment");
+  const enterPassword = async () => {
+    try {
+      await page.getByLabel("Password").fill(password);
+    } catch {
+      throw Error("Synthetic review password entry failed");
+    }
+  };
   await page.goto(new URL(base).origin);
   await page.getByLabel("Workspace").selectOption("review");
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(password);
+  await enterPassword();
   await button("Sign in").click();
   await page.getByRole("heading", { name: "Assessment review", exact: true }).waitFor();
   const list = page.getByRole("group", { name: "Completed assessments" });
@@ -47,6 +54,10 @@ try {
     await decisions.getByRole("button", { name: "Confirm decision" }).click();
     await decisions.getByText(`Recorded · ${action}`).waitFor();
   };
+  await decisions.getByRole("button", { name: "Accept risk", exact: true }).click();
+  await decisions.getByLabel("Ticket", { exact: true }).fill("RISK-80");
+  await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await decisions.getByLabel("Ticket", { exact: true }).count(), 0);
   await decide("Accept risk", "RISK-81", "Isolated fixture with restricted synthetic inputs.");
   await decisions.getByText("Risk · active", { exact: true }).waitFor();
   await decide(
@@ -100,6 +111,11 @@ try {
   await page.getByLabel("Review ticket").fill("QA-456");
   await sign.click();
   await page.getByText(/Signed off · QA-456/).waitFor();
+  await page.route("**/v1/reviews", (route) => route.abort("connectionreset"), { times: 1 });
+  await button("Refresh reviews").click();
+  await page.getByText(/Connection interrupted/).waitFor();
+  assert.equal(await list.count(), 0);
+  assert.equal(await sign.count(), 0);
   await button("Refresh reviews").click();
   await list.getByRole("button", { name: /^ucap.*Signed off/ }).waitFor();
   await page.getByText(/Signed off · QA-456/).waitFor();
@@ -112,7 +128,7 @@ try {
   await page.getByLabel("Workspace").waitFor();
   await page.getByLabel("Workspace").selectOption("assets");
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(password);
+  await enterPassword();
   await button("Sign in").click();
   await page.getByLabel("Search assets").fill("ucap");
   // Keep a bounded trace of asserted steps. No DOM, request bodies or session headers.

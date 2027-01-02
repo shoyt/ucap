@@ -99,11 +99,7 @@ it("rejects ambiguous procedures, schemas, versions, detail and profile scope", 
     coverage: 1 / 3,
     gate: "blocked",
     blockers: ["AI-1", "AI-2"],
-    findings: [
-      { state: "verified" },
-      { state: "unsupported" },
-      { state: "insufficient" },
-    ],
+    findings: [{ state: "verified" }, { state: "unsupported" }, { state: "insufficient" }],
   });
   expect(() => evaluate(aiScope.slice(0, 2), ai, false, aiProfile)).toThrow("INVALID_PROFILE");
   expect(() => evaluate([...scope, { ...a, controlId: "C" }], evidence, false)).toThrow(

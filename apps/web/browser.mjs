@@ -137,6 +137,18 @@ try {
   await page.getByText("No matches", { exact: true }).waitFor();
   await page.getByLabel("Search", { exact: true }).fill("");
   await row("Retry auditors").waitFor();
+  // A real registry read is interrupted; old controls cannot be used to mutate
+  // until a fresh authenticated response has been obtained.
+  await page.route("**/v1/admin/access", (route) => route.abort("connectionreset"), { times: 1 });
+  const refresh = button("Refresh", page.locator("main > header"));
+  await refresh.click();
+  await page.getByText(/Connection interrupted/).waitFor();
+  assert(await button("Create role").isDisabled());
+  assert(await button("Edit", row("Retry auditors")).isDisabled());
+  await refresh.click();
+  await page.getByText("Up to date", { exact: true }).waitFor();
+  assert(!(await button("Create role").isDisabled()));
+  console.log("PASS interrupted administration refresh disables changes until recovery");
   console.log("PASS duplicate correction, committed role response loss, exact replay and search");
   // A separate authorized session writes while this editor retains its earlier version.
   await button("Edit", row("Retry auditors")).click();
@@ -226,6 +238,20 @@ try {
   await dialog.getByLabel("audit-user").uncheck();
   await save();
   await row("Audit group").getByText("No members").waitFor();
+  await click("Users");
+  await button("Edit", row("audit-user")).click();
+  await dialog.getByLabel("Enabled", { exact: true }).uncheck();
+  await save();
+  await page.getByLabel("Filter by status").selectOption("disabled");
+  await row("audit-user").getByText("Disabled", { exact: true }).waitFor();
+  await button("Edit", row("audit-user")).click();
+  await dialog.getByLabel("Enabled", { exact: true }).check();
+  await save();
+  await row("audit-user").waitFor({ state: "hidden" });
+  await page.getByLabel("Filter by status").selectOption("enabled");
+  await row("audit-user").getByText("Enabled", { exact: true }).waitFor();
+  await page.getByLabel("Filter by status").selectOption("all");
+  console.log("PASS actual account disable, filtered state, re-enable and refreshed visibility");
   await click("Service accounts");
   await click("Create service account");
   await page.getByLabel("Account name").fill("deploy-check");
@@ -289,8 +315,24 @@ try {
     await page.evaluate(() => [localStorage.length, sessionStorage.length].every((x) => x === 0)),
   );
   await click("Sign out");
-  await signIn("audit-user", pw);
-  await page.getByText(/Only an authorized local administrator/).waitFor();
+  let deniedSessionRevoked = false;
+  const lostDeniedRevocation = async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    const response = await forward(route);
+    deniedSessionRevoked = response.status() === 200;
+    await route.abort("connectionreset");
+  };
+  await page.route("**/v1/session", lostDeniedRevocation);
+  try {
+    await signIn("audit-user", pw);
+    await page.getByText(/Only an authorized local administrator/).waitFor();
+    await page.getByText(/Server revocation could not be confirmed/).waitFor();
+    assert.ok(deniedSessionRevoked);
+    assert.equal(await button("Sign out").count(), 0);
+  } finally {
+    await page.unroute("**/v1/session", lostDeniedRevocation);
+  }
+  console.log("PASS denied administrator session, actual revocation and lost-response warning");
   await page.getByLabel("Workspace").selectOption("review");
   await signIn("audit-user", pw);
   await page.getByText("No completed assessments in your review scope.").waitFor();
@@ -309,8 +351,18 @@ try {
   await click("Sign out");
   await page.getByLabel("Workspace").selectOption("assets");
   await signIn(username, password);
+  await page.getByLabel("Search assets").fill("Orders");
+  await page.getByRole("heading", { name: "Orders" }).waitFor();
+  const assetSummary = page.getByRole("region", { name: "Latest assessment requests" });
+  await assetSummary.getByRole("button", { name: "No requests 1" }).click();
+  await page.getByText("No assessments recorded.", { exact: true }).waitFor();
+  await assetSummary.getByRole("button", { name: "All assets 1" }).click();
   await page.getByLabel("Search assets").fill("Invoices");
+  await assetSummary.getByRole("button", { name: "Failed or interrupted 1" }).click();
+  await page.getByText("failed", { exact: true }).waitFor();
+  await assetSummary.getByRole("button", { name: "All assets 1" }).click();
   await page.getByRole("heading", { name: "Invoices" }).waitFor();
+  console.log("PASS actual empty and failed request history filters");
   const history = page.locator("article .rotation-event");
   const priorRequests = await history.count();
   await click("Start assessment");
@@ -320,7 +372,11 @@ try {
   await page.getByLabel("Search assets").fill("Orders");
   await page.getByText(/Another asset has a pending confirmation/).waitFor();
   assert(await button("Start assessment").isDisabled());
+  const pendingNotice = page.getByRole("alert").filter({ hasText: "Another asset" });
+  await button("Close", pendingNotice).click();
+  assert(!(await button("Start assessment").isDisabled()));
   await page.getByLabel("Search assets").fill("Invoices");
+  await click("Start assessment");
   // Commit once, drop the reply, and replay the pending confirmation.
   let originalKey;
   let acceptedId;
