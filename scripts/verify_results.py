@@ -1350,6 +1350,8 @@ GENERAL_TARGETS = {
     "apps/api/src/source-admission.ts": ("tests/source-admission.test.ts",),
     "packages/core/src/guidance.ts": ("packages/core/src/profile.ts", "contracts/fixtures.json",
                                       "contracts/repository-sources.json", "tests/guidance-invariants.test.ts"),
+    "apps/api/src/request.ts": ("apps/api/src/problem.ts", "tests/request.test.ts"),
+    "packages/identity/src/input.ts": ("packages/identity/src/credentials.ts", "tests/credential-input.test.ts"),
 }
 
 

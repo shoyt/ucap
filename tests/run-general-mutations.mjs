@@ -1,9 +1,9 @@
-// Actual partial general mutation execution on two fixed, pure, synthetic unit suites.
+// Actual partial general mutation execution on fixed, pure, synthetic unit suites.
 // The full source inventory stays in the denominator; unexecuted entries earn no credit.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { digest, parseSource, replaceSite } from "./general-mutation-inventory.mjs";
+import { runBounded } from "./general-mutation-process.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const targets = {
@@ -29,6 +30,14 @@ const targets = {
       "contracts/repository-sources.json",
     ],
     suite: "tests/guidance-invariants.test.ts",
+  },
+  "apps/api/src/request.ts": {
+    dependencies: ["apps/api/src/problem.ts"],
+    suite: "tests/request.test.ts",
+  },
+  "packages/identity/src/input.ts": {
+    dependencies: ["packages/identity/src/credentials.ts"],
+    suite: "tests/credential-input.test.ts",
   },
 };
 const [, , inventoryPath, output] = process.argv;
@@ -56,11 +65,11 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
     writeFileSync(join(workspace, "package.json"), '{"private":true,"type":"module"}\n');
     const home = join(workspace, "home");
     mkdirSync(home);
-    function run(code) {
+    async function run(code) {
       writeFileSync(join(workspace, source), code);
       const reportPath = join(workspace, "result.json");
       rmSync(reportPath, { force: true });
-      const result = spawnSync(
+      const result = await runBounded(
         process.execPath,
         [
           join(root, "node_modules/vitest/vitest.mjs"),
@@ -83,11 +92,12 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
             CI: "1",
           },
           timeout: 30000,
-          encoding: "utf8",
-          maxBuffer: 1024 * 1024,
+          outputLimit: 1024 * 1024,
         },
       );
-      assert.ok(!result.error && !result.signal && [0, 1].includes(result.status));
+      assert.ok(!result.refused && !result.signal && [0, 1].includes(result.status));
+      const stat = lstatSync(reportPath);
+      assert.ok(stat.isFile() && !stat.isSymbolicLink() && stat.size <= 2 * 1024 * 1024);
       const report = JSON.parse(readFileSync(reportPath, "utf8"));
       assert.equal(report.testResults.length, 1);
       assert.equal(report.numPendingTests, 0);
@@ -120,7 +130,7 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
         exitCode: result.status,
       };
     }
-    const baseline = run(original);
+    const baseline = await run(original);
     assert.ok(baseline.exitCode === 0 && baseline.titles.length > 0);
     const outcomes = [];
     for (const row of record.mutants) {
@@ -141,7 +151,7 @@ for (const [source, { dependencies, suite }] of Object.entries(targets)) {
       }
       attempted++;
       try {
-        const result = run(changed);
+        const result = await run(changed);
         assert.deepEqual(result.titles, baseline.titles);
         completed++;
         const { failedTests, assertionFailedTests, exitCode } = result;
