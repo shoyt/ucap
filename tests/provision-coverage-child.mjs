@@ -276,7 +276,7 @@ try {
     } finally {
       chmodSync(key, 0o400);
     }
-    deniedUnchanged("final-repeat", [], "preserved", "");
+    run("final-repeat", [], 0, "preserved", "");
     unchanged(stable);
   } finally {
     clear(stable);
