@@ -33,9 +33,26 @@ echo "PASS documented single-host installer on a fresh project"
 base="http://$(dc port api 3000)/v1"
 secret=$(openssl rand -hex 24)
 credentials=$(printf '{"username":"fixture-admin","password":"%s"}' "$secret")
-bootstrap() { printf %s "$credentials" | dc run --no-deps --rm -T bootstrap; }
-bootstrap
-if bootstrap; then echo "Repeated bootstrap succeeded" >&2; exit 1; fi
+bootstrap() {
+  if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+    printf %s "$credentials" | python3 -I -B tests/oneoff-coverage.py \
+      "$UCAP_RESULTS/oneoff-coverage-bootstrap-$1.json" "bootstrap-$1"
+  else
+    printf %s "$credentials" | dc run --no-deps --rm -T bootstrap
+  fi
+}
+bootstrap created
+if bootstrap repeat; then
+  echo "Repeated bootstrap succeeded" >&2; exit 1
+else
+  [[ $? == 1 ]]
+fi
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  for variant in valid invalid-json invalid-utf8 oversized; do
+    python3 -I -B tests/oneoff-coverage.py "$UCAP_RESULTS/oneoff-coverage-recovery-$variant.json" "recovery-$variant"
+  done
+  echo 'PASS actual isolated bootstrap and recovery-verifier coverage, no verifier values retained'
+fi
 before=$(sql 'SELECT id FROM users')
 [[ -n "$before" ]]
 dc exec -T db bash /migrations/migrate.sh

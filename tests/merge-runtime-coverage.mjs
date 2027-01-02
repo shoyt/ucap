@@ -598,6 +598,34 @@ async function main(folder) {
         `guidance:${outcome}:process`,
       );
   }
+  for (const [outcome, service, code] of [
+    ["bootstrap-created", "bootstrap", 0],
+    ["bootstrap-repeat", "bootstrap", 1],
+    ["recovery-valid", "recovery-verifier", 0],
+    ["recovery-invalid-json", "recovery-verifier", 1],
+    ["recovery-invalid-utf8", "recovery-verifier", 1],
+    ["recovery-oversized", "recovery-verifier", 1],
+  ]) {
+    const raw = json(join(folder, `oneoff-coverage-${outcome}.json`));
+    assert.equal(raw.scope, "disposable-real-oneoff-raw-v8");
+    assert.equal(raw.qualifies, false);
+    assert.equal(raw.entrypoint, `packages/identity/dist/${service}.js`);
+    assert.equal(raw.scenario, outcome);
+    assert.equal(raw.exitCode, code);
+    assert.deepEqual(raw.compiledInventory, inventory);
+    assert.deepEqual(
+      raw.compiledLengths,
+      Object.fromEntries([...builds].map(([path, build]) => [path, build.code.length])),
+    );
+    for (const [path, record] of Object.entries(raw.scripts))
+      await mergeBackend(
+        { suite: "oneoff", phase: outcome },
+        service,
+        path,
+        record,
+        `oneoff:${outcome}`,
+      );
+  }
   writeFileSync(
     join(folder, "coverage-runtime-canonical.json"),
     JSON.stringify(canonical.report()) + "\n",
@@ -647,7 +675,7 @@ async function main(folder) {
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",
           "evaluator isolation failures and unobserved evaluator behavior",
-          "unmeasured one-off services (bootstrap, provisioning, recovery verifier)",
+          "unmeasured provisioning and one-off failure paths",
           "Python and shell",
           "decision edges",
           "mutation qualification",

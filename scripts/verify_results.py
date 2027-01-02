@@ -638,6 +638,36 @@ def check_evidence_db_coverage(folder):
             "Missing actual evidence store source execution")
 
 
+ONEOFF_SCENARIOS = {
+    "bootstrap-created": ("bootstrap", 0, {"event": "identity.bootstrapped"}),
+    "bootstrap-repeat": ("bootstrap", 1, {"event": "identity.bootstrap.failed", "code": "ALREADY_BOOTSTRAPPED"}),
+    "recovery-valid": ("recovery-verifier", 0, {"event": "recovery-verifier.valid"}),
+    "recovery-invalid-json": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
+    "recovery-invalid-utf8": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
+    "recovery-oversized": ("recovery-verifier", 1, {"event": "recovery-verifier.denied"}),
+}
+
+
+def check_oneoff_coverage(folder):
+    baseline = json.loads((folder / "runtime-coverage-system-final.json").read_text())
+    materials = {path: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+                 for path in ("tests/oneoff-coverage.py", "tests/oneoff-coverage-child.mjs")}
+    for label, (service, exit_code, observation) in ONEOFF_SCENARIOS.items():
+        entry = f"packages/identity/dist/{service}.js"
+        report = json.loads((folder / f"oneoff-coverage-{label}.json").read_text())
+        require(set(report) == {"scope", "qualifies", "scenario", "entrypoint", "exitCode", "observation",
+                                "materials", "compiledInventory", "compiledLengths", "scripts"}
+                and report["scope"] == "disposable-real-oneoff-raw-v8" and report["qualifies"] is False
+                and report["scenario"] == label and report["entrypoint"] == entry
+                and type(report["exitCode"]) is int and report["exitCode"] == exit_code
+                and report["observation"] == observation and report["materials"] == materials
+                and report["compiledInventory"] == baseline["compiledInventory"]
+                and report["compiledLengths"] == baseline["compiledLengths"], "One-off coverage identity drift")
+        check_runtime_scripts(report["scripts"], report["compiledInventory"], report["compiledLengths"], entry)
+        require(any(r["count"] > 0 for fn in report["scripts"][entry]["functions"] for r in fn["ranges"]),
+                "Missing actual one-off entrypoint execution")
+
+
 def check_runtime_overlay(folder):
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
@@ -724,6 +754,8 @@ def check_runtime_canonical(folder):
     directory_snapshots = [(phase, json.loads((folder / f"directory-coverage-{phase}.json").read_text()))
                            for phase in DIRECTORY_PHASES]
     guidance = json.loads((folder / "guidance-coverage.json").read_text())
+    oneoff = [(label, json.loads((folder / f"oneoff-coverage-{label}.json").read_text()))
+              for label in ONEOFF_SCENARIOS]
     for name, data in overlay["maps"].items():
         register(data["original"], "backend", name, data["compiledSha256"],
                  [f"{suite}:{phase}:{service}" for suite, phase, snapshot in snapshots
@@ -733,7 +765,8 @@ def check_runtime_canonical(folder):
                  + [f"directory:{phase}:api" for phase, snapshot in directory_snapshots
                     if name in snapshot["service"]["scripts"]]
                  + [f"guidance:{label}:process" for label, record in guidance["scenarios"].items()
-                    if name in record["backend"]])
+                    if name in record["backend"]]
+                 + [f"oneoff:{label}" for label, record in oneoff if name in record["scripts"]])
     for name, data in overlay["browserMaps"].items():
         for path in data["firstPartySources"]:
             register(path, "browser", name, data["compiledSha256"],
@@ -909,6 +942,7 @@ def required_outputs(catalog):
     names.append("evaluator-coverage.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
+    names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
     names.extend(f"directory-coverage-{phase}.json" for phase in DIRECTORY_PHASES)
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
@@ -948,6 +982,7 @@ def main(folder):
     check_evaluator_coverage(folder, catalog)
     check_evidence_db_coverage(folder)
     check_guidance_coverage(folder)
+    check_oneoff_coverage(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
