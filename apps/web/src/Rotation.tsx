@@ -106,9 +106,7 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
     } catch (e) {
       const definitive =
         e instanceof ApiError &&
-        (e.status === 401 ||
-          e.status === 403 ||
-          conflicts.includes(e.code));
+        (e.status === 401 || e.status === 403 || conflicts.includes(e.code));
       if (!accepted && !definitive && (pending || !(e instanceof ApiError) || e.status >= 500))
         setPending(request);
       else {
