@@ -267,3 +267,11 @@ The PostgreSQL source-measurement candidate `fa532bff8fa50ca806523485380f2c89fba
 ## Actual offline guidance CLI coverage
 
 Measure the existing real synthetic AI report-to-guidance invocation and three fixed invalid-input cases (invalid JSON, incomplete report, and 65,537 bytes). The collector refuses non-disposable contexts, preserves the original assessment and output, verifies bounded negative outcomes without leaking input, and retains exact first-party process ranges and compiled/source identity. Merge mapped core and direct CLI source only; keep the mock rejection proof distinct from measured runtime evidence. No external model/provider, repository or credentials are authorized.
+
+
+## AI guidance invariant catalog
+
+Guidance now refuses fixture names outside the approved pinned catalog rather than defaulting to the ordinary fixture profile for unknown input. This is defense in depth for the offline, advice-only boundary; no live repository or provider is enabled. Added six behavior-focused tests and 28 designated one-change critical mutants covering report/fixture/identity and state guards, provider location and metadata, nonfailed inputs, exact two-choice output, deterministic fallbacks, frozen closed-set labels, human review, no tool authority, advisory-only semantics, and generic failures. Each must fail its predeclared behavioral assertion in a clean temporary workspace after a passing baseline; exact source, dependent profile and both fixture catalogs are hashed. Equivalent or unobservable cases are not claimed as detections, and the existing catalogs remain mandatory. This partial catalog requires exact hosted results before any credit.
+
+
+The SDK quickstart candidate `4811dec08665a0067d0d5d34383294b2e29abac0` [run 53244641346](https://github.com/shoyt/ucap/actions/runs/53244641346) also reached reconciliation and failed the same database source-location verifier. Failed artifact 18444966368 ZIP SHA-256 `6226abac755acaca2fb214a38837decab6ff424e1beb57f2e5ada6e20d3200ef`. It is not passing evidence. The successor `aff98cd1454611457d794e7b4fb0729982c9c88c` [run 53246503881](https://github.com/shoyt/ucap/actions/runs/53246503881) passed the control-plane stage and is undergoing integrated verification of the source-location correction plus actual offline guidance measurement.

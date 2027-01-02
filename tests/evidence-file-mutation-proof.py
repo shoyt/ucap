@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations
 
 
 class MutationEvidence(unittest.TestCase):
@@ -32,6 +32,12 @@ class MutationEvidence(unittest.TestCase):
         self.rejection_cases("request", "apps/api/src/request.ts",
                              "tests/request-mutations.json", "tests/request.test.ts",
                              ["apps/api/src/problem.ts"], check_critical_request_mutations)
+
+    def test_guidance(self):
+        self.rejection_cases("guidance", "packages/core/src/guidance.ts",
+                             "tests/guidance-mutations.json", "tests/guidance-invariants.test.ts",
+                             ["packages/core/src/profile.ts", "contracts/fixtures.json",
+                              "contracts/repository-sources.json"], check_critical_guidance_mutations)
 
     def rejection_cases(self, label, source, catalog, suite, dependencies, verify):
         entries = json.loads((ROOT / catalog).read_text())

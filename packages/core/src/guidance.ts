@@ -1,6 +1,6 @@
 // Optional advice operates on a copy of two closed-set labels. It never receives evidence.
 import { Buffer } from "node:buffer";
-import { aiProfile, profile, profileFor } from "./profile.js";
+import { aiProfile, profile, profileFor, snapshot } from "./profile.js";
 
 const actions = {
   "AI-01": ["Restrict the summarizer to read.", "Review each agent tool against the summary task."],
@@ -107,6 +107,7 @@ export async function guidance(report: Report, provider?: GuidanceProvider) {
   const expected = controls[selected];
   if (
     !expected ||
+    !snapshot(report.manifest.fixture) ||
     typeof report.evidenceId !== "string" ||
     report.manifest.profile !== selected ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(report.evidenceId) ||

@@ -1,0 +1,170 @@
+[
+  {
+    "id": "fixture-pin",
+    "before": "    !snapshot(report.manifest.fixture) ||\n",
+    "after": "",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "profile-binding",
+    "before": "    report.manifest.profile !== selected ||\n",
+    "after": "",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "uuid-grammar",
+    "before": "    !/^[\\da-f]{8}-(?:[\\da-f]{4}-){3}[\\da-f]{12}$/i.test(report.evidenceId) ||\n",
+    "after": "",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "uuid-string",
+    "before": "    typeof report.evidenceId !== \"string\" ||\n",
+    "after": "",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "control-count",
+    "before": "    report.findings.length !== expected.length",
+    "after": "    false",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "closed-state",
+    "before": "!finding || !states.has(finding.state)",
+    "after": "!finding",
+    "expectedTest": "refuses unknown fixtures and malformed report identity before an adapter runs"
+  },
+  {
+    "id": "provider-location",
+    "before": "  if (provider.location !== \"local\") return base(\"denied\");\n",
+    "after": "",
+    "expectedTest": "denies external providers and invalid labels before invocation"
+  },
+  {
+    "id": "metadata-type",
+    "before": "typeof label === \"string\" && ",
+    "after": "",
+    "expectedTest": "denies external providers and invalid labels before invocation"
+  },
+  {
+    "id": "metadata-length",
+    "before": "{1,64}$/.test(label)",
+    "after": "{1,65}$/.test(label)",
+    "expectedTest": "denies external providers and invalid labels before invocation"
+  },
+  {
+    "id": "metadata-grammar",
+    "before": "[A-Za-z0-9._-]",
+    "after": "[A-Za-z0-9._/-]",
+    "expectedTest": "denies external providers and invalid labels before invocation"
+  },
+  {
+    "id": "metadata-empty",
+    "before": "{1,64}$/.test(label)",
+    "after": "{0,64}$/.test(label)",
+    "expectedTest": "denies external providers and invalid labels before invocation"
+  },
+  {
+    "id": "nonfailed-advice",
+    "before": "  if (state !== \"failed\") return base(\"inapplicable\");\n",
+    "after": "",
+    "expectedTest": "keeps nonfailed controls local with deterministic advice"
+  },
+  {
+    "id": "stale-action",
+    "before": "  if (state === \"stale\") return \"Request a fresh authorized assessment.\";\n",
+    "after": "",
+    "expectedTest": "keeps nonfailed controls local with deterministic advice"
+  },
+  {
+    "id": "verified-action",
+    "before": "  if (state === \"verified\")\n    return \"Review the scope and limitations before relying on this observation.\";\n",
+    "after": "",
+    "expectedTest": "keeps nonfailed controls local with deterministic advice"
+  },
+  {
+    "id": "disabled-decision",
+    "before": "if (!provider) return base(\"disabled\");",
+    "after": "if (!provider) return base(\"denied\");",
+    "expectedTest": "keeps nonfailed controls local with deterministic advice"
+  },
+  {
+    "id": "output-type",
+    "before": "      typeof raw !== \"string\" ||\n",
+    "after": "",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "output-exact",
+    "before": "(raw !== '{\"choice\":0}' && raw !== '{\"choice\":1}')",
+    "after": "false",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "choice-zero",
+    "before": "(raw !== '{\"choice\":0}' && raw !== '{\"choice\":1}')",
+    "after": "raw !== '{\"choice\":1}'",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "choice-one",
+    "before": "(raw !== '{\"choice\":0}' && raw !== '{\"choice\":1}')",
+    "after": "raw !== '{\"choice\":0}'",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "choice-binding",
+    "before": "raw === '{\"choice\":1}' ? 1 : 0",
+    "after": "raw === '{\"choice\":1}' ? 0 : 1",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "label-boundary",
+    "before": "{1,64}$/.test(label)",
+    "after": "{1,63}$/.test(label)",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "human-review",
+    "before": "Unverified recommendation. Human review required.",
+    "after": "Verified recommendation.",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "source-label",
+    "before": "source: \"local-adapter\",",
+    "after": "source: \"deterministic\",",
+    "expectedTest": "accepts only the exact two output choices and bounded labels"
+  },
+  {
+    "id": "provider-input-immutable",
+    "before": "Object.freeze({ template, control, state })",
+    "after": "{ template, control, state }",
+    "expectedTest": "passes frozen closed-set labels only and never exposes tool authority"
+  },
+  {
+    "id": "advisory-only",
+    "before": "advisoryOnly: true,",
+    "after": "advisoryOnly: false,",
+    "expectedTest": "passes frozen closed-set labels only and never exposes tool authority"
+  },
+  {
+    "id": "no-tools",
+    "before": "tools: [],",
+    "after": "tools: [\"exec\"],",
+    "expectedTest": "passes frozen closed-set labels only and never exposes tool authority"
+  },
+  {
+    "id": "provider-error",
+    "before": "return { ...base(\"unavailable\"), provenance };",
+    "after": "return { ...base(\"invalid\"), provenance };",
+    "expectedTest": "keeps provider failures unavailable and deterministic without disclosing details"
+  },
+  {
+    "id": "fallback-failure",
+    "before": "if (state === \"failed\") return actions[control][0];",
+    "after": "if (state === \"failed\") return actions[control][1];",
+    "expectedTest": "keeps provider failures unavailable and deterministic without disclosing details"
+  }
+]
