@@ -484,7 +484,9 @@ cliCanceled=$(field assessmentId)
 if cliError=$(cli cancel "$cliCanceled" 9 2>&1); then
   echo 'FAIL CLI accepted stale version' >&2; exit 1
 fi
-[[ $cliError == *VERSION_CONFLICT* ]]
+if [[ $cliError != "HTTP 409 VERSION_OR_STATE_CONFLICT ("* || $cliError == *"Session revocation unconfirmed"* ]]; then
+  echo 'FAIL CLI did not report the defined cancellation conflict and confirmed cleanup' >&2; exit 1
+fi
 cli cancel "$cliCanceled" 1 | python3 -I -B -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok"}'
 cli show "$cliCanceled" | python3 -I -B -c 'import json,sys; r=json.load(sys.stdin); assert r["assessment"]["status"]=="canceled" and "evidence" not in r'
 echo 'PASS CLI registration, exact replay, evidence retrieval, stale version denial and cancellation'

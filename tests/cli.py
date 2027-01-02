@@ -153,10 +153,10 @@ class CLIProof(unittest.TestCase):
     def test_failed_and_unconfirmed_revocation_are_not_silent(self):
         with Peer() as peer:
             port = peer.server.server_port
-            conflict = {"code": "VERSION_CONFLICT", "correlationId": IDENT}
+            conflict = {"code": "VERSION_OR_STATE_CONFLICT", "correlationId": IDENT}
             peer.replies.extend([(200, LOGIN), (409, conflict), (503, {"private": "not-for-output"})])
             code, out, err = self.invoke(["cancel", RUN, "8"], port)
-            self.assertIn("VERSION_CONFLICT", str(code))
+            self.assertIn("VERSION_OR_STATE_CONFLICT", str(code))
             self.assertIn(IDENT, str(code))
             self.assertEqual(out, "")
             self.assertIn("Session revocation unconfirmed", err)
