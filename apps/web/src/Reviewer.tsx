@@ -2,7 +2,7 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import { ClipboardCheck, Moon, RefreshCw, Sun } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { type Approval, ApiError, api, approvalReceipt, failure } from "./client";
+import { ApiError, type Approval, api, approvalReceipt, failure } from "./client";
 import { Governance } from "./Governance";
 import "./review.css";
 

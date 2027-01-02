@@ -94,7 +94,12 @@ const messages: Record<string, string> = {
 const generic = "The request could not be completed. Refresh and verify the current state.";
 const correlation = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
-export type Approval = { ticket: string; approvedAt: string; reviewerId: string; jobVersion: number };
+export type Approval = {
+  ticket: string;
+  approvedAt: string;
+  reviewerId: string;
+  jobVersion: number;
+};
 
 export function approvalReceipt(
   value: unknown,
