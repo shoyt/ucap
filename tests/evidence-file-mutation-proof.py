@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations
 
 
 class MutationEvidence(unittest.TestCase):
@@ -22,6 +22,11 @@ class MutationEvidence(unittest.TestCase):
         self.rejection_cases("ci-event", "packages/core/src/ci-event.ts",
                              "tests/ci-event-mutations.json", "tests/ci-event-invariants.test.ts",
                              [], check_critical_ci_mutations)
+
+    def test_evidence_envelope(self):
+        self.rejection_cases("evidence-envelope", "packages/evidence/src/envelope.ts",
+                             "tests/evidence-envelope-mutations.json", "tests/evidence-envelope-invariants.test.ts",
+                             [], check_critical_envelope_mutations)
 
     def rejection_cases(self, label, source, catalog, suite, dependencies, verify):
         entries = json.loads((ROOT / catalog).read_text())

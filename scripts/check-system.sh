@@ -47,6 +47,9 @@ fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-ci-event.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-ci-event.json"
 fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-evidence-envelope.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-evidence-envelope.json"
+fi
 python3 -I -B tests/evidence-file-mutation-proof.py
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs

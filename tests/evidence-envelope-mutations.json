@@ -1,0 +1,242 @@
+[
+  {
+    "id": "content-bind-organizationId",
+    "before": "    b.organizationId,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-assetId",
+    "before": "    b.assetId,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-assessmentId",
+    "before": "    b.assessmentId,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-snapshotDigest",
+    "before": "    b.snapshotDigest,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-purpose",
+    "before": "    b.purpose,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-evidenceId",
+    "before": "    b.evidenceId,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-objectId",
+    "before": "    b.objectId,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-size",
+    "before": "    b.size,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-contentDigest",
+    "before": "    b.contentDigest,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-dek",
+    "before": "    dekId,\n    b.size,",
+    "after": "    b.size,",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-domain",
+    "before": "    \"ucap.evidence\",\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-format",
+    "before": "    \"ucap.evidence\",\n    1,",
+    "after": "    \"ucap.evidence\",",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "content-bind-algorithm",
+    "before": "    \"ucap.evidence\",\n    1,\n    algorithm,",
+    "after": "    \"ucap.evidence\",\n    1,",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-domain",
+    "before": "    \"ucap.wrap\",\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-format",
+    "before": "    \"ucap.wrap\",\n    1,",
+    "after": "    \"ucap.wrap\",",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-algorithm",
+    "before": "    \"ucap.wrap\",\n    1,\n    algorithm,",
+    "after": "    \"ucap.wrap\",\n    1,",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-kek",
+    "before": "    \"local\",\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-version",
+    "before": "    version,\n    contentContext(b, dekId),",
+    "after": "    contentContext(b, dekId),",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-content",
+    "before": "    contentContext(b, dekId),\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-ciphertext",
+    "before": "    encryptedDigest,\n    box.nonce,",
+    "after": "    box.nonce,",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-nonce",
+    "before": "    box.nonce,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "wrap-bind-tag",
+    "before": "    box.tag,\n",
+    "after": "",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "seal-aad",
+    "before": "  cipher.setAAD(Buffer.from(JSON.stringify(aad)));\n  const data",
+    "after": "  const data",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "open-aad",
+    "before": "  cipher.setAAD(Buffer.from(JSON.stringify(aad)));\n  cipher.setAuthTag",
+    "after": "  cipher.setAuthTag",
+    "expectedTest": "matches the independent authenticated format for content and wrapped keys"
+  },
+  {
+    "id": "ciphertext-digest-check",
+    "before": "row.size !== data.length || digest(data) !== row.ciphertextDigest",
+    "after": "row.size !== data.length",
+    "expectedTest": "refuses even authentically encrypted data with inconsistent identity or digests"
+  },
+  {
+    "id": "ciphertext-size-check",
+    "before": "row.size !== data.length || digest(data) !== row.ciphertextDigest",
+    "after": "digest(data) !== row.ciphertextDigest",
+    "expectedTest": "refuses even authentically encrypted data with inconsistent identity or digests"
+  },
+  {
+    "id": "plaintext-digest-check",
+    "before": "    if (digest(bytes) !== row.contentDigest) {\n      bytes.fill(0);\n      throw Error(\"Invalid content\");\n    }\n",
+    "after": "",
+    "expectedTest": "refuses even authentically encrypted data with inconsistent identity or digests"
+  },
+  {
+    "id": "dek-id-validation",
+    "before": "  requireId(e.dekId);\n",
+    "after": "",
+    "expectedTest": "refuses even authentically encrypted data with inconsistent identity or digests"
+  },
+  {
+    "id": "metadata-format",
+    "before": "    e.format !== 1 ||\n",
+    "after": "",
+    "expectedTest": "rejects unsupported metadata even when the original authentication tags are valid"
+  },
+  {
+    "id": "metadata-content-algorithm",
+    "before": "    e.algorithm !== algorithm ||\n",
+    "after": "",
+    "expectedTest": "rejects unsupported metadata even when the original authentication tags are valid"
+  },
+  {
+    "id": "metadata-wrap-algorithm",
+    "before": "    e.wrapAlgorithm !== algorithm ||\n",
+    "after": "",
+    "expectedTest": "rejects unsupported metadata even when the original authentication tags are valid"
+  },
+  {
+    "id": "metadata-kek-id",
+    "before": "    e.kekId !== \"local\" ||\n",
+    "after": "",
+    "expectedTest": "rejects unsupported metadata even when the original authentication tags are valid"
+  },
+  {
+    "id": "metadata-version",
+    "before": "    e.kekVersion !== row.keyVersion",
+    "after": "    false",
+    "expectedTest": "rejects unsupported metadata even when the original authentication tags are valid"
+  },
+  {
+    "id": "open-authenticate-before-return",
+    "before": "    return Buffer.concat([first, cipher.final()]);",
+    "after": "    return Buffer.from(first);",
+    "expectedTest": "does not accept altered wrapping tags or noncanonical base64 encodings"
+  },
+  {
+    "id": "canonical-base64",
+    "before": "bytes.length !== size || bytes.toString(\"base64\") !== value",
+    "after": "bytes.length !== size",
+    "expectedTest": "does not accept altered wrapping tags or noncanonical base64 encodings"
+  },
+  {
+    "id": "nonce-length",
+    "before": "  if (nonce.length !== 12) throw Error(\"Invalid nonce\");\n",
+    "after": "",
+    "expectedTest": "rejects unsupported nonce lengths at encryption time"
+  },
+  {
+    "id": "identifier-syntax",
+    "before": "  if (typeof id !== \"string\" || !uuid.test(id))",
+    "after": "  if (typeof id !== \"string\")",
+    "expectedTest": "rejects malformed identifiers and unbounded or ambiguous evidence context"
+  },
+  {
+    "id": "context-id-validation",
+    "before": "  for (const id of [c.organizationId, c.assetId, c.assessmentId, c.actorId, c.correlationId])\n    requireId(id);\n",
+    "after": "",
+    "expectedTest": "rejects malformed identifiers and unbounded or ambiguous evidence context"
+  },
+  {
+    "id": "context-snapshot",
+    "before": "!/^[a-f0-9]{64}$/.test(c.snapshotDigest) || ",
+    "after": "",
+    "expectedTest": "rejects malformed identifiers and unbounded or ambiguous evidence context"
+  },
+  {
+    "id": "context-purpose",
+    "before": " || !/^[A-Za-z0-9._:-]{1,80}$/.test(c.purpose)",
+    "after": "",
+    "expectedTest": "rejects malformed identifiers and unbounded or ambiguous evidence context"
+  }
+]
