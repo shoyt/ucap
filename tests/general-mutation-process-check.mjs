@@ -90,7 +90,10 @@ try {
     assert.equal(supervisor.kill("SIGTERM"), true);
     assert.deepEqual(await closed, [1, null]);
     await new Promise((resolve) => setTimeout(resolve, 4100));
-    assert.ok(markers.every((path) => !existsSync(path)), "Signal left a running worker");
+    assert.ok(
+      markers.every((path) => !existsSync(path)),
+      "Signal left a running worker",
+    );
     assert.equal(existsSync(detachedMarker), false, "Closed pipes left a running worker");
   } finally {
     if (supervisor.exitCode === null && supervisor.signalCode === null) {
@@ -99,7 +102,9 @@ try {
     }
   }
   console.log("PASS bounded mutant process status, output limit, timeout and descendant cleanup");
-  console.log("PASS concurrent group independence, closed-pipe refusal and coordinator cancellation");
+  console.log(
+    "PASS concurrent group independence, closed-pipe refusal and coordinator cancellation",
+  );
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

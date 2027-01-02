@@ -175,7 +175,8 @@ describe("local ciphertext custody", () => {
       ]);
       reads.length = 0;
       mode = "truncate";
-      await expect(storage.read(id, bytes.length)).rejects.toThrow("Incomplete object");
+      const [short] = await Promise.allSettled([storage.read(id, bytes.length)]);
+      expect(short).toMatchObject({ status: "rejected", reason: { message: "Incomplete object" } });
       expect(reads).toHaveLength(1);
       await writeFile(path, bytes);
       reads.length = 0;
