@@ -83,7 +83,15 @@ try {
       await click(firstAction);
       await dialog.getByText(/The outcome is unknown/).waitFor();
       assert.ok(committed && originalKey && originalBody);
-      assert(await dialog.locator("fieldset").isDisabled());
+      assert(
+        await dialog.locator("fieldset").evaluate(
+          (el) =>
+            el.disabled &&
+            [...el.querySelectorAll("input, select, textarea, button")].every((control) =>
+              control.matches(":disabled"),
+            ),
+        ),
+      );
       await click("Retry original request");
       await dialog.waitFor({ state: "hidden" });
       await page.locator("article[aria-busy=false]").waitFor();
