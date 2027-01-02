@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+// Test-only parser already pinned by package-lock.json.
+import { parse } from "@babel/parser";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (data) => createHash("sha256").update(data).digest("hex");
@@ -13,23 +14,23 @@ const nullish = ["nullish", "present"];
 const defaults = ["undefined", "provided"];
 const iterator = ["next", "done"];
 const logical = new Map([
-  [ts.SyntaxKind.AmpersandAmpersandToken, ["and", "boolean", bool]],
-  [ts.SyntaxKind.BarBarToken, ["or", "boolean", bool]],
-  [ts.SyntaxKind.QuestionQuestionToken, ["nullish", "nullish", nullish]],
-  [ts.SyntaxKind.AmpersandAmpersandEqualsToken, ["and-assignment", null, bool]],
-  [ts.SyntaxKind.BarBarEqualsToken, ["or-assignment", null, bool]],
-  [ts.SyntaxKind.QuestionQuestionEqualsToken, ["nullish-assignment", null, nullish]],
+  ["&&", ["and", "boolean", bool]],
+  ["||", ["or", "boolean", bool]],
+  ["??", ["nullish", "nullish", nullish]],
+  ["&&=", ["and-assignment", null, bool]],
+  ["||=", ["or-assignment", null, bool]],
+  ["??=", ["nullish-assignment", null, nullish]],
 ]);
 
 export function inventorySource(path, source) {
-  const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  assert.equal(tree.parseDiagnostics.length, 0, "Source parse failed");
+  const plugins = ["decorators-legacy"];
+  if (/\.tsx?$/.test(path)) plugins.push("typescript");
+  if (path.endsWith(".tsx")) plugins.push("jsx");
+  const tree = parse(source, { sourceType: "module", plugins, sourceFilename: path });
   const decisions = [];
   function add(kind, node, anchor, mode, edges) {
-    const start = node.getStart(tree);
-    const end = node.getEnd();
-    const anchorStart = anchor.getStart(tree);
-    const anchorEnd = anchor.getEnd();
+    const { start, end } = node;
+    const { start: anchorStart, end: anchorEnd } = anchor;
     assert.ok(start <= anchorStart && anchorStart < anchorEnd && anchorEnd <= end);
     decisions.push({
       id: `${kind}:${start}:${end}`,
@@ -42,42 +43,50 @@ export function inventorySource(path, source) {
       edges: [...edges],
     });
   }
+  const visited = new WeakSet();
+  function isNode(value) {
+    return (
+      value &&
+      typeof value === "object" &&
+      typeof value.type === "string" &&
+      Number.isSafeInteger(value.start) &&
+      Number.isSafeInteger(value.end)
+    );
+  }
   function visit(node) {
-    if (ts.isIfStatement(node)) add("if", node, node.expression, "boolean", bool);
-    else if (ts.isConditionalExpression(node))
-      add("conditional", node, node.condition, "boolean", bool);
-    else if (ts.isWhileStatement(node)) add("while", node, node.expression, "boolean", bool);
-    else if (ts.isDoStatement(node)) add("do", node, node.expression, "boolean", bool);
-    else if (ts.isForStatement(node) && node.condition)
-      add("for", node, node.condition, "boolean", bool);
-    else if (ts.isForOfStatement(node))
-      add(node.awaitModifier ? "for-await-of" : "for-of", node, node.expression, null, iterator);
-    else if (ts.isForInStatement(node)) add("for-in", node, node.expression, null, iterator);
-    else if (ts.isSwitchStatement(node)) {
-      const clauses = node.caseBlock.clauses;
-      const edges = clauses.map((clause) =>
-        ts.isCaseClause(clause)
-          ? `case@${clause.getStart(tree)}`
-          : `default@${clause.getStart(tree)}`,
+    if (visited.has(node)) return;
+    visited.add(node);
+    if (node.type === "IfStatement") add("if", node, node.test, "boolean", bool);
+    else if (node.type === "ConditionalExpression")
+      add("conditional", node, node.test, "boolean", bool);
+    else if (node.type === "WhileStatement") add("while", node, node.test, "boolean", bool);
+    else if (node.type === "DoWhileStatement") add("do", node, node.test, "boolean", bool);
+    else if (node.type === "ForStatement" && node.test)
+      add("for", node, node.test, "boolean", bool);
+    else if (node.type === "ForOfStatement")
+      add(node.await ? "for-await-of" : "for-of", node, node.right, null, iterator);
+    else if (node.type === "ForInStatement") add("for-in", node, node.right, null, iterator);
+    else if (node.type === "SwitchStatement") {
+      const edges = node.cases.map((clause) =>
+        clause.test ? `case@${clause.start}` : `default@${clause.start}`,
       );
-      if (!clauses.some(ts.isDefaultClause)) edges.push("no-match");
-      add("switch", node, node.expression, null, edges);
-    } else if (ts.isBinaryExpression(node)) {
-      const info = logical.get(node.operatorToken.kind);
+      if (!node.cases.some((clause) => !clause.test)) edges.push("no-match");
+      add("switch", node, node.discriminant, null, edges);
+    } else if (node.type === "LogicalExpression" || node.type === "AssignmentExpression") {
+      const info = logical.get(node.operator);
       if (info) add(info[0], node, node.left, info[1], info[2]);
-    } else if (
-      (ts.isPropertyAccessExpression(node) ||
-        ts.isElementAccessExpression(node) ||
-        ts.isCallExpression(node)) &&
-      node.questionDotToken
-    ) {
-      add("optional", node, node.expression, null, nullish);
-    } else if ((ts.isParameter(node) || ts.isBindingElement(node)) && node.initializer) {
-      add("default", node, node.initializer, null, defaults);
-    } else if (ts.isShorthandPropertyAssignment(node) && node.objectAssignmentInitializer) {
-      add("default", node, node.objectAssignmentInitializer, null, defaults);
+    } else if (node.type === "OptionalMemberExpression" && node.optional) {
+      add("optional", node, node.object, null, nullish);
+    } else if (node.type === "OptionalCallExpression" && node.optional) {
+      add("optional", node, node.callee, null, nullish);
+    } else if (node.type === "AssignmentPattern") {
+      add("default", node, node.right, null, defaults);
     }
-    ts.forEachChild(node, visit);
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        for (const child of value) if (isNode(child)) visit(child);
+      } else if (isNode(value)) visit(value);
+    }
   }
   visit(tree);
   decisions.sort((a, b) => a.start - b.start || a.end - b.end || a.kind.localeCompare(b.kind));
