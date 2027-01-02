@@ -197,7 +197,20 @@ try {
   };
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
   console.log(`Critical catalog ${id}: ${detected}/${cases.length} behavior-detected`);
-  if (detected !== cases.length) process.exitCode = 1;
+  if (detected !== cases.length) {
+    // Fixed catalog IDs and assertion titles only; never raw failure content.
+    const missing = outcomes
+      .filter((outcome) => outcome.result !== "behavior-detected")
+      .map(({ id, result, exitCode, failedTests, assertionFailedTests }) => ({
+        id,
+        result,
+        exitCode,
+        failedTests,
+        assertionFailedTests,
+      }));
+    console.log("Undetected critical mutants", JSON.stringify(missing));
+    process.exitCode = 1;
+  }
 } finally {
   rmSync(workspace, { recursive: true, force: true });
 }
