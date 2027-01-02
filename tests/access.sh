@@ -246,6 +246,8 @@ printf %s "$admin" | dc exec -T api node --input-type=module -e "$(cat tests/ide
 echo 'PASS committed account disable between verifier read and session issue; existing and fresh session revocation'
 source tests/rotation.sh
 rotation_cases "$admin"
+# A fresh production admission window for the two independent browser executions.
+sleep 61
 runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
   runner='/mnt/c/Program Files/nodejs/node.exe'

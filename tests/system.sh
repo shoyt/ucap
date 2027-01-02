@@ -310,6 +310,10 @@ unset key
 request 200 GET "$approval" '' "$reviewToken"
 [[ $result == "$record" ]]
 echo 'PASS historical approval retained without overriding stale gate'
+# The synthetic suite concentrates many independent clients behind the same
+# real loopback peer. Give the governance/browser phase a fresh window without
+# retrying rate-limit failures or changing the production admission budget.
+sleep 61
 source tests/governance.sh
 governance_cases
 # Extend the reviewer's scope for a second, independent browser approval.
