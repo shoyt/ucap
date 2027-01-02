@@ -132,6 +132,14 @@ const targets = {
     dependencies: ["packages/evidence/src/envelope.ts", "packages/evidence/src/files.ts"],
     suite: "tests/evidence-store-invariants.test.ts",
   },
+  "apps/worker/src/dispatch.ts": {
+    dependencies: [
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/worker-dispatch-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

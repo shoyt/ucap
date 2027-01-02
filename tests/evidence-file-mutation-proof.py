@@ -9,10 +9,17 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_worker_dispatch(self):
+        self.rejection_cases("worker-dispatch", "apps/worker/src/dispatch.ts",
+                             "tests/worker-dispatch-mutations.json", "tests/worker-dispatch-invariants.test.ts",
+                             ["packages/core/src/profile.ts",
+                              "contracts/fixtures.json",
+                              "contracts/repository-sources.json"], check_critical_worker_dispatch_mutations)
+
     def test_evidence_store(self):
         self.rejection_cases("evidence-store", "packages/evidence/src/index.ts",
                              "tests/evidence-store-mutations.json", "tests/evidence-store-invariants.test.ts",

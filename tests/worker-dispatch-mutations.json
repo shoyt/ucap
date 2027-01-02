@@ -1,0 +1,176 @@
+[
+  {
+    "id": "target-single",
+    "before": "    result.rows.length !== 1 ||\n",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-exists",
+    "before": "    !scope ||\n",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-profile",
+    "before": "    scope.profile !== profileFor(scope.fixture) ||\n",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-pin-exists",
+    "before": "    !scope.snapshotDigest ||\n",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-pin-equality",
+    "before": "snapshot(scope.fixture) !== scope.snapshotDigest",
+    "after": "snapshot(scope.fixture) === scope.snapshotDigest",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-asset-org",
+    "before": " AND s.organization_id=a.organization_id",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-job-org",
+    "before": " AND j.organization_id=a.organization_id",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-actor-org",
+    "before": " AND u.organization_id=a.organization_id",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-fence",
+    "before": " AND j.fence=$2",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-running",
+    "before": " AND j.status='running'",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-lease",
+    "before": " AND j.lease_until>clock_timestamp()",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-enabled",
+    "before": " AND NOT u.disabled",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-grant-actor",
+    "before": "g.user_id=u.id",
+    "after": "true",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-directory-role",
+    "before": "u.directory_role IS NULL OR u.directory_role=g.role_id",
+    "after": "true",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-grant-org",
+    "before": "g.organization_id=a.organization_id AND ",
+    "after": "",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-grant-asset",
+    "before": "g.asset_id IS NULL OR g.asset_id=s.id",
+    "after": "true",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-start-permission",
+    "before": "p.permission='assessment.start'",
+    "after": "true",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "target-intent-binding",
+    "before": "[job.jobId, job.fence]",
+    "after": "[job.fence, job.jobId]",
+    "expectedTest": "binds the target to one live lease authorized actor and approved snapshot"
+  },
+  {
+    "id": "attempt-field-allowlist",
+    "before": "\n    Object.keys(message).some((key) => ![\"jobId\", \"fence\", \"imageId\", \"result\", \"error\"].includes(key))",
+    "after": "\n    false",
+    "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
+  },
+  {
+    "id": "attempt-job-string",
+    "before": "    typeof attempt.jobId !== \"string\" ||\n",
+    "after": "",
+    "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
+  },
+  {
+    "id": "attempt-fence-string",
+    "before": "    typeof attempt.fence !== \"string\" ||\n",
+    "after": "",
+    "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
+  },
+  {
+    "id": "attempt-job-uuid",
+    "before": "    !uuid.test(attempt.jobId) ||\n",
+    "after": "",
+    "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
+  },
+  {
+    "id": "attempt-fence-uuid",
+    "before": "!uuid.test(attempt.fence)",
+    "after": "false",
+    "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
+  },
+  {
+    "id": "attempt-buffer",
+    "before": "    if (!Buffer.isBuffer(chunk)) throw Error(\"INVALID_RESULT\");\n",
+    "after": "",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "attempt-inclusive-size",
+    "before": "size > 70000",
+    "after": "size >= 70000",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "attempt-oversize",
+    "before": "size > 70000",
+    "after": "size > 70001",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "attempt-size-aggregate",
+    "before": "size += chunk.length;",
+    "after": "size = chunk.length;",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "attempt-fatal-encoding",
+    "before": "fatal: true",
+    "after": "fatal: false",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "attempt-invalid-result",
+    "before": "  } catch {\n    throw Error(\"INVALID_RESULT\");\n  }",
+    "after": "  } catch {\n    throw Error(\"other\");\n  }",
+    "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  }
+]
