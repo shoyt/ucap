@@ -1,0 +1,74 @@
+[
+  {
+    "id": "object-no-follow",
+    "before": "flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK",
+    "after": "flags.O_RDONLY | flags.O_NONBLOCK",
+    "expectedTest": "refuses symlink, hardlink, public mode, wrong length and non-regular object"
+  },
+  {
+    "id": "object-single-link",
+    "before": "      info.nlink !== 1 ||\n",
+    "after": "",
+    "expectedTest": "refuses symlink, hardlink, public mode, wrong length and non-regular object"
+  },
+  {
+    "id": "object-private-mode",
+    "before": "      (info.mode & 0o077) !== 0 ||\n",
+    "after": "",
+    "expectedTest": "refuses symlink, hardlink, public mode, wrong length and non-regular object"
+  },
+  {
+    "id": "object-id-boundary",
+    "before": "    requireId(id);\n",
+    "after": "",
+    "expectedTest": "rejects unsafe names and size bounds without creating any object"
+  },
+  {
+    "id": "object-output-limit",
+    "before": "    if (data.length > MAX_BYTES) throw Error(\"Object too large\");\n",
+    "after": "",
+    "expectedTest": "rejects unsafe names and size bounds without creating any object"
+  },
+  {
+    "id": "object-exclusive-stage",
+    "before": "open(stage, \"wx\", 0o600)",
+    "after": "open(stage, \"w\", 0o600)",
+    "expectedTest": "refuses a pending-path link without touching its target"
+  },
+  {
+    "id": "object-no-overwrite",
+    "before": "    await link(stage, path);",
+    "after": "    await unlink(path).catch(() => {});\n    await link(stage, path);",
+    "expectedTest": "publishes a private, durable, non-overwriting object and supports idempotent removal"
+  },
+  {
+    "id": "object-private-root",
+    "before": "      (info.mode & 0o777) !== 0o700",
+    "after": "      false",
+    "expectedTest": "refuses unsafe root modes, aliases and non-directory roots"
+  },
+  {
+    "id": "object-root-alias",
+    "before": "      dir !== resolve(this.directory) ||\n",
+    "after": "",
+    "expectedTest": "refuses unsafe root modes, aliases and non-directory roots"
+  },
+  {
+    "id": "key-valid-version",
+    "before": "    if (!Number.isSafeInteger(version) || version <= 0) throw Error(\"Invalid key version\");\n",
+    "after": "",
+    "expectedTest": "rejects invalid versions, missing keys, unsafe path, mode, length and links"
+  },
+  {
+    "id": "key-no-path-alias",
+    "before": "    if ((await realpath(path)) !== resolve(path)) throw Error(\"Invalid key path\");\n",
+    "after": "",
+    "expectedTest": "rejects invalid versions, missing keys, unsafe path, mode, length and links"
+  },
+  {
+    "id": "key-clear-fingerprint",
+    "before": "      bytes.fill(0);\n",
+    "after": "",
+    "expectedTest": "returns fresh key buffers and clears the fingerprint working buffer"
+  }
+]

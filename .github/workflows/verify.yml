@@ -30,6 +30,8 @@ jobs:
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
           python3 -I -B tests/shell-coverage-proof.py
+          node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-files.json
+          python3 -I -B tests/evidence-file-mutation-proof.py
           UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh
       - name: Configure rootless Docker on this disposable Linux runner

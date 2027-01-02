@@ -16,7 +16,8 @@ export COVERAGE_RCFILE="$PWD/tests/python.coveragerc"
 # spawned interpreters, the real deployment, or shell/evaluator execution.
 for suite in coverage_inventory host isolation git-source git-pack git-https \
   recovery-inventory review-manifest reassess release_review proof ci-proof \
-  coverage-lines browser-coverage-proof sdk-coverage-proof python-coverage-inventory; do
+  coverage-lines browser-coverage-proof sdk-coverage-proof python-coverage-inventory \
+  shell-coverage-proof evidence-file-mutation-proof; do
   "$py" -I -B -m coverage run --parallel-mode "tests/$suite.py"
 done
 "$py" -I -B -m coverage combine

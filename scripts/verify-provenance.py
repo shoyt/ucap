@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from alpine_review import vendor_summary
 from image_review import release_summary, require_current
 from readiness import check_self, check_load, check_restore
-from verify_results import required_outputs, compare_reports, check_browser, check_browser_coverage, check_ci_event, check_runtime_coverage, check_shell_coverage, check_sdk_coverage, check_sdk_ci_coverage, check_python_coverage, check_runtime_overlay, check_runtime_lines
+from verify_results import required_outputs, compare_reports, check_browser, check_browser_coverage, check_ci_event, check_runtime_coverage, check_shell_coverage, check_critical_file_mutations, check_sdk_coverage, check_sdk_ci_coverage, check_python_coverage, check_runtime_overlay, check_runtime_lines
 
 
 def require(valid, message):
@@ -74,6 +74,7 @@ def check(folder, current=False, review_key=None, review_signature=None):
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_shell_coverage(folder)
+    check_critical_file_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_python_coverage(folder)

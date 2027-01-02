@@ -1,0 +1,150 @@
+// A deliberately small critical catalog. Never mutate the actual checkout.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const source = "packages/evidence/src/files.ts";
+const dependency = "packages/evidence/src/envelope.ts";
+const suite = "tests/evidence-files.test.ts";
+const catalog = "tests/evidence-file-mutations.json";
+const runner = "tests/evidence-file-mutations.mjs";
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const text = (path) => readFileSync(join(root, path), "utf8");
+
+function run(workspace, code) {
+  writeFileSync(join(workspace, source), code);
+  const reportPath = join(workspace, "result.json");
+  rmSync(reportPath, { force: true });
+  const result = spawnSync(
+    process.execPath,
+    [
+      join(root, "node_modules/vitest/vitest.mjs"),
+      "run",
+      "--root",
+      workspace,
+      suite,
+      "--reporter=json",
+      "--outputFile.json",
+      reportPath,
+    ],
+    { cwd: workspace, timeout: 30000, encoding: "utf8", maxBuffer: 1024 * 1024 },
+  );
+  if (result.error || result.signal || ![0, 1].includes(result.status)) {
+    throw Error("Mutation test process did not finish");
+  }
+  const report = JSON.parse(readFileSync(reportPath, "utf8"));
+  assert.equal(report.testResults.length, 1);
+  assert.equal(report.numPendingTests, 0);
+  assert.equal(report.numTodoTests, 0);
+  const tests = report.testResults[0].assertionResults;
+  assert.equal(tests.length, report.numTotalTests);
+  assert.equal(new Set(tests.map((test) => test.title)).size, tests.length);
+  assert.ok(tests.every((test) => ["passed", "failed"].includes(test.status)));
+  const failed = tests.filter((test) => test.status === "failed");
+  assert.equal(failed.length, report.numFailedTests);
+  assert.equal(tests.length - failed.length, report.numPassedTests);
+  assert.equal(result.status, failed.length ? 1 : 0);
+  assert.equal(report.success, failed.length === 0);
+  return {
+    status: result.status,
+    tests: tests.map((test) => test.title).sort(),
+    failed: failed.map((test) => ({
+      title: test.title,
+      assertion: test.failureMessages.some(
+        (message) =>
+          message.includes(join(workspace, suite)) &&
+          (message.startsWith("AssertionError:") ||
+            (message.startsWith("Error: promise resolved ") &&
+              message.includes("instead of rejecting") &&
+              message.includes("Assertion.__VITEST_REJECTS__"))),
+      ),
+    })),
+  };
+}
+
+const output = resolve(process.argv[2] ?? ".");
+assert.equal(process.argv.length, 3);
+assert.equal(basename(output), "critical-mutations-evidence-files.json");
+const workspace = mkdtempSync(join(tmpdir(), "ucap-evidence-mutants-"));
+try {
+  for (const name of [source, dependency, suite]) {
+    mkdirSync(dirname(join(workspace, name)), { recursive: true });
+    copyFileSync(join(root, name), join(workspace, name));
+  }
+  symlinkSync(join(root, "node_modules"), join(workspace, "node_modules"), "dir");
+  writeFileSync(join(workspace, "package.json"), '{"private":true,"type":"module"}\n');
+  const original = text(source);
+  const cases = JSON.parse(text(catalog));
+  assert.ok(cases.length > 0 && new Set(cases.map((entry) => entry.id)).size === cases.length);
+  const baseline = run(workspace, original);
+  assert.equal(baseline.status, 0);
+  assert.ok(baseline.tests.length > 0);
+  const outcomes = [];
+  for (const entry of cases) {
+    assert.equal(original.split(entry.before).length, 2, "Mutation location is not unique");
+    assert.notEqual(entry.before, entry.after);
+    assert.ok(baseline.tests.includes(entry.expectedTest));
+    const changed = original.replace(entry.before, () => entry.after);
+    assert.notEqual(changed, original);
+    let result;
+    try {
+      const observed = run(workspace, changed);
+      assert.deepEqual(observed.tests, baseline.tests);
+      const failed = observed.failed.map((test) => test.title).sort();
+      result = {
+        result: observed.failed.some((test) => test.title === entry.expectedTest && test.assertion)
+          ? "behavior-detected"
+          : "not-detected",
+        exitCode: observed.status,
+        failedTests: failed,
+        assertionFailedTests: observed.failed
+          .filter((test) => test.assertion)
+          .map((test) => test.title)
+          .sort(),
+      };
+    } catch {
+      result = {
+        result: "infrastructure-error",
+        exitCode: null,
+        failedTests: [],
+        assertionFailedTests: [],
+      };
+    }
+    outcomes.push({
+      id: entry.id,
+      expectedTest: entry.expectedTest,
+      mutatedSha256: sha(changed),
+      ...result,
+    });
+  }
+  const detected = outcomes.filter((item) => item.result === "behavior-detected").length;
+  const report = {
+    scope: "partial-critical-catalog-evidence-files",
+    qualifies: false,
+    materials: Object.fromEntries(
+      [source, dependency, suite, catalog, runner].map((path) => [path, sha(text(path))]),
+    ),
+    baseline: { exitCode: baseline.status, tests: baseline.tests },
+    outcomes,
+    detected,
+    total: cases.length,
+  };
+  writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(`Evidence file critical catalog: ${detected}/${cases.length} behavior-detected`);
+  if (detected !== cases.length) process.exitCode = 1;
+} finally {
+  rmSync(workspace, { recursive: true, force: true });
+}

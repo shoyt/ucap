@@ -193,6 +193,43 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_file_mutations(folder):
+    root = Path(__file__).resolve().parents[1]
+    source = "packages/evidence/src/files.ts"
+    catalog = "tests/evidence-file-mutations.json"
+    paths = {source, "packages/evidence/src/envelope.ts", "tests/evidence-files.test.ts",
+             catalog, "tests/evidence-file-mutations.mjs"}
+    record = json.loads((folder / "critical-mutations-evidence-files.json").read_text())
+    require(set(record) == {"scope", "qualifies", "materials", "baseline", "outcomes", "detected", "total"}
+            and record["scope"] == "partial-critical-catalog-evidence-files"
+            and record["qualifies"] is False, "Invalid critical mutation scope")
+    require(record["materials"] == {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
+                                    for path in paths}, "Critical mutation source drift")
+    entries = json.loads((root / catalog).read_text())
+    tests = sorted({entry["expectedTest"] for entry in entries})
+    require(record["baseline"] == {"exitCode": 0, "tests": tests}, "Critical mutation baseline drift")
+    require(len(entries) > 0 and len({entry["id"] for entry in entries}) == len(entries)
+            and type(record["total"]) is int and type(record["detected"]) is int
+            and len(record["outcomes"]) == record["total"] == record["detected"] == len(entries),
+            "Incomplete evidence-file critical mutation catalog")
+    original = (root / source).read_text()
+    for entry, result in zip(entries, record["outcomes"]):
+        require(set(result) == {"id", "expectedTest", "mutatedSha256", "result", "exitCode",
+                                "failedTests", "assertionFailedTests"}
+                and result["id"] == entry["id"] and result["expectedTest"] == entry["expectedTest"]
+                and original.count(entry["before"]) == 1 and entry["before"] != entry["after"],
+                "Unexpected critical mutation")
+        changed = original.replace(entry["before"], entry["after"], 1)
+        require(result["mutatedSha256"] == hashlib.sha256(changed.encode()).hexdigest()
+                and result["result"] == "behavior-detected" and type(result["exitCode"]) is int
+                and result["exitCode"] == 1, "Critical mutation behavior not verified")
+        failed = result["failedTests"]
+        assertions = result["assertionFailedTests"]
+        require(failed == sorted(set(failed)) and assertions == sorted(set(assertions))
+                and set(assertions) <= set(failed) <= set(tests)
+                and entry["expectedTest"] in assertions, "Critical mutation expected assertion not observed")
+
+
 def check_shell_coverage(folder):
     root = Path(__file__).resolve().parents[1]
     expected = {}
@@ -411,7 +448,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
-    names.append("python-coverage-combined.json")
+    names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -431,6 +468,7 @@ def main(folder):
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_shell_coverage(folder)
+    check_critical_file_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_python_coverage(folder)
