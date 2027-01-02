@@ -20,7 +20,7 @@ jobs:
           python3 -I -B tests/review-manifest.py
           python3 -I -B scripts/review-manifest.py "$GITHUB_SHA" > results/review-manifest.json
           npm ci --ignore-scripts
-          npm run check
+          npm run check -- --max-diagnostics=100
           npm audit
           npm run build
           UCAP_QUEUE_METRICS=1 UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=results/vitest.json
