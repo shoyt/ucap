@@ -1,0 +1,314 @@
+[
+  {
+    "id": "project-id",
+    "before": "re.fullmatch(r\"[a-z0-9][a-z0-9_-]{0,127}\", project)",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "directory-scope",
+    "before": "os.getenv(\"UCAP_PORT\") == \"0\"",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "volume-topology",
+    "before": "set(volumes) == expected",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "volume-name",
+    "before": "volume[\"name\"] == f\"{project}_{key}\" and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "volume-external",
+    "before": " and not volume.get(\"external\")",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "volume-driver",
+    "before": "volume.get(\"driver\") in (None, \"local\") and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "volume-options",
+    "before": "not volume.get(\"driver_opts\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-command",
+    "before": "provision[\"command\"] == [\"node\", \"deploy/provision.mjs\"]",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-image",
+    "before": "provision[\"image\"] == \"ucap-local:1a\" and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "pull-policy",
+    "before": "provision[\"pull_policy\"] == \"never\"",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "network-mode",
+    "before": "provision[\"network_mode\"] == \"none\" and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "read-only",
+    "before": "provision[\"read_only\"] is True",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "cap-drop",
+    "before": "\"ALL\" in provision[\"cap_drop\"] and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "privilege",
+    "before": "not provision.get(\"privileged\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "no-new-privileges",
+    "before": "provision.get(\"security_opt\") == [\"no-new-privileges:true\"]",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-cap-add",
+    "before": "not provision.get(\"cap_add\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-user",
+    "before": "not provision.get(\"user\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-entrypoint",
+    "before": "not provision.get(\"entrypoint\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-environment",
+    "before": "not provision.get(\"environment\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-env-file",
+    "before": "not provision.get(\"env_file\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-volumes-from",
+    "before": "not provision.get(\"volumes_from\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-pid",
+    "before": "not provision.get(\"pid\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-ipc",
+    "before": "not provision.get(\"ipc\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-userns-mode",
+    "before": "not provision.get(\"userns_mode\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-devices",
+    "before": "not provision.get(\"devices\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-device-cgroup-rules",
+    "before": "not provision.get(\"device_cgroup_rules\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "provision-ports",
+    "before": "not provision.get(\"ports\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "mount-count",
+    "before": "len(mounts) == len(MOUNTS)",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "mount-type",
+    "before": "record[\"type\"] == \"volume\" and ",
+    "after": "",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "mount-mode",
+    "before": "not record.get(\"read_only\")",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "mount-identity",
+    "before": "{record[\"source\"]: record[\"target\"] for record in mounts} == MOUNTS",
+    "after": "True",
+    "expectedTest": "test_effective_config_rejects_external_and_changed_provision_boundary"
+  },
+  {
+    "id": "name-discovery",
+    "before": "return by_name | by_label",
+    "after": "return by_label",
+    "expectedTest": "test_name_and_label_discovery_both_required"
+  },
+  {
+    "id": "label-discovery",
+    "before": "return by_name | by_label",
+    "after": "return by_name",
+    "expectedTest": "test_name_and_label_discovery_both_required"
+  },
+  {
+    "id": "incomplete-inventory",
+    "before": "require(names == set(expected), \"Incomplete project volumes. Restore original volumes.\")\n        for name, key in sorted(expected.items()):",
+    "after": "for name, key in sorted((name, key) for name, key in expected.items() if name in names):",
+    "expectedTest": "test_each_volume_loss_and_all_secret_loss_refuse_before_mutation"
+  },
+  {
+    "id": "inspect-count",
+    "before": "len(rows) == 1",
+    "after": "len(rows) >= 1",
+    "expectedTest": "test_invalid_inspection_or_unexpected_image_never_mutates"
+  },
+  {
+    "id": "inspect-name",
+    "before": "volume[\"Name\"] == name and ",
+    "after": "",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "inspect-driver",
+    "before": "volume[\"Driver\"] == \"local\" and ",
+    "after": "",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "inspect-scope",
+    "before": "volume[\"Scope\"] == \"local\"",
+    "after": "True",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "inspect-options",
+    "before": "not volume.get(\"Options\") and ",
+    "after": "",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "inspect-project",
+    "before": "labels.get(\"com.docker.compose.project\") == project",
+    "after": "True",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "inspect-volume",
+    "before": "labels.get(\"com.docker.compose.volume\") == key",
+    "after": "True",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "residual-containers",
+    "before": "not invoke(\"ps\", \"-aq\", \"--filter\", label).strip()",
+    "after": "True",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "residual-networks",
+    "before": "not invoke(\"network\", \"ls\", \"-q\", \"--filter\", label).strip()",
+    "after": "True",
+    "expectedTest": "test_foreign_volume_and_residual_project_refuse"
+  },
+  {
+    "id": "check-only",
+    "before": "if check_only:\n        return plan",
+    "after": "if False:\n        return plan",
+    "expectedTest": "test_fresh_check_is_read_only_and_prepare_initializes_once"
+  },
+  {
+    "id": "image-user",
+    "before": "invoke(\"image\", \"inspect\", \"--format\", \"{{.Config.User}}\", \"ucap-local:1a\").strip() == b\"1000\"",
+    "after": "True",
+    "expectedTest": "test_invalid_inspection_or_unexpected_image_never_mutates"
+  },
+  {
+    "id": "after-create",
+    "before": "        require(project_plan(invoke) == (project, expected, \"existing\"), \"Project identity changed\")\n        invoke(*INIT, timeout=60)",
+    "after": "        invoke(*INIT, timeout=60)",
+    "expectedTest": "test_rechecks_after_create_and_before_validate"
+  },
+  {
+    "id": "before-validate",
+    "before": "    require(project_plan(invoke) == (project, expected, \"existing\"), \"Project identity changed\")\n    invoke(*VALIDATE, timeout=60)",
+    "after": "    invoke(*VALIDATE, timeout=60)",
+    "expectedTest": "test_rechecks_after_create_and_before_validate"
+  },
+  {
+    "id": "existing-initialize",
+    "before": "    if plan == \"fresh\":",
+    "after": "    if plan == \"existing\":\n        invoke(*INIT, timeout=60)\n    if plan == \"fresh\":",
+    "expectedTest": "test_even_complete_volume_objects_never_authorize_reinitialization"
+  },
+  {
+    "id": "initialize-once",
+    "before": "        invoke(*INIT, timeout=60)",
+    "after": "        invoke(*INIT, timeout=60)\n        invoke(*INIT, timeout=60)",
+    "expectedTest": "test_fresh_check_is_read_only_and_prepare_initializes_once"
+  },
+  {
+    "id": "validate-existing",
+    "before": "    invoke(*VALIDATE, timeout=60)",
+    "after": "    if plan == \"fresh\":\n        invoke(*VALIDATE, timeout=60)",
+    "expectedTest": "test_even_complete_volume_objects_never_authorize_reinitialization"
+  },
+  {
+    "id": "rootless-seccomp",
+    "before": "{\"name=rootless\", \"name=seccomp,profile=builtin\"} <= set(options)",
+    "after": "{\"name=rootless\"} <= set(options)",
+    "expectedTest": "test_local_daemon_requires_rootless_seccomp"
+  },
+  {
+    "id": "require-rootless",
+    "before": "{\"name=rootless\", \"name=seccomp,profile=builtin\"} <= set(options)",
+    "after": "{\"name=seccomp,profile=builtin\"} <= set(options)",
+    "expectedTest": "test_local_daemon_requires_rootless_seccomp"
+  }
+]

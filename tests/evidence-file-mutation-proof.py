@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations
 
 
 class MutationEvidence(unittest.TestCase):
@@ -59,6 +59,13 @@ class MutationEvidence(unittest.TestCase):
         self.rejection_cases("provision", "deploy/provision.mjs",
                              "tests/provision-mutations.json", "tests/provision-invariants.test.mjs",
                              [], check_critical_provision_mutations)
+
+    def test_project_guard(self):
+        self.rejection_cases("project-guard", "scripts/prepare-project.py",
+                             "tests/prepare-project-mutations.json", "tests/prepare-project.py",
+                             ["scripts/launcher.py", "scripts/git_source.py", "scripts/git_pack.py"],
+                             check_critical_project_guard_mutations,
+                             runner="tests/prepare-project-mutations.py")
 
     def test_recover_host(self):
         self.rejection_cases("recover-host", "scripts/recover.py",

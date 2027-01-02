@@ -44,7 +44,13 @@ def configured_project(config):
             and provision["image"] == "ucap-local:1a" and provision["pull_policy"] == "never"
             and provision["network_mode"] == "none" and provision["read_only"] is True
             and "ALL" in provision["cap_drop"] and not provision.get("privileged")
-            and not provision.get("devices") and not provision.get("ports"),
+            and provision.get("security_opt") == ["no-new-privileges:true"]
+            and not provision.get("cap_add") and not provision.get("user")
+            and not provision.get("entrypoint") and not provision.get("environment")
+            and not provision.get("env_file") and not provision.get("volumes_from")
+            and not provision.get("pid") and not provision.get("ipc")
+            and not provision.get("userns_mode") and not provision.get("devices")
+            and not provision.get("device_cgroup_rules") and not provision.get("ports"),
             "Provision execution boundary changed")
     mounts = provision["volumes"]
     require(len(mounts) == len(MOUNTS)

@@ -51,6 +51,7 @@ jobs:
           node tests/evidence-file-mutations.mjs results/critical-mutations-credential-input.json
           python3 -I -B tests/recovery-host-mutations.py results/critical-mutations-recover-host.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-provision.json
+          python3 -I -B tests/prepare-project-mutations.py results/critical-mutations-project-guard.json
           python3 -I -B tests/evidence-file-mutation-proof.py
           UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh
