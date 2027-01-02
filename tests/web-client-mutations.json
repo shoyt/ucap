@@ -46,5 +46,155 @@
     "before": "if (typeof result !== \"object\" || result === null || Array.isArray(result))\n      throw new ApiError(r.status, \"UNKNOWN\");",
     "after": "if (typeof result !== \"object\" || result === null || Array.isArray(result))\n      throw new ApiError(500, \"UNKNOWN\");",
     "expectedTest": "preserves a real unauthorized status even when the intermediary body cannot be parsed"
+  },
+  {
+    "id": "approval-receipt-array",
+    "before": "Array.isArray(value))\n    throw Error(\"Invalid approval receipt\");",
+    "after": "false)\n    throw Error(\"Invalid approval receipt\");",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-receipt-shape",
+    "before": "Object.keys(row).length !== 6 ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-receipt-assessment",
+    "before": "row.assessmentId !== assessmentId ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-receipt-evidence",
+    "before": "row.evidenceId !== evidenceId ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-ticket-type",
+    "before": "typeof row.ticket !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-ticket-format",
+    "before": "!/^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/.test(row.ticket) ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-reviewer-type",
+    "before": "typeof row.reviewerId !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-reviewer-format",
+    "before": "!correlation.test(row.reviewerId) ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-time-type",
+    "before": "typeof row.approvedAt !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-time-format",
+    "before": "!Number.isFinite(Date.parse(row.approvedAt)) ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-version-integer",
+    "before": "!Number.isSafeInteger(row.jobVersion) ||",
+    "after": "false ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-version-minimum",
+    "before": "row.jobVersion < 1 ||",
+    "after": "row.jobVersion < 0 ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-version-maximum",
+    "before": "row.jobVersion > 2147483647 ||",
+    "after": "row.jobVersion > 2147483648 ||",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-intent-ticket",
+    "before": "row.ticket !== intent.ticket || row.jobVersion !== intent.version",
+    "after": "row.jobVersion !== intent.version",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "approval-intent-version",
+    "before": "row.ticket !== intent.ticket || row.jobVersion !== intent.version",
+    "after": "row.ticket !== intent.ticket",
+    "expectedTest": "binds approval receipts to the actual assessment evidence and confirmed intent"
+  },
+  {
+    "id": "mutation-receipt-array",
+    "before": "Array.isArray(value))\n    throw Error(\"Invalid mutation receipt\");",
+    "after": "false)\n    throw Error(\"Invalid mutation receipt\");",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-previous-integer",
+    "before": "!Number.isInteger(previous) ||",
+    "after": "false ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-previous-minimum",
+    "before": "previous < 0 ||",
+    "after": "previous < -1 ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-previous-maximum",
+    "before": "previous >= 2147483647 ||",
+    "after": "previous > 2147483647 ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-shape",
+    "before": "Object.keys(row).length !== 3 ||",
+    "after": "false ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-id-type",
+    "before": "typeof row.id !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-id-format",
+    "before": "!correlation.test(row.id) ||",
+    "after": "false ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-bound-id",
+    "before": "(expectedId !== undefined && row.id !== expectedId) ||",
+    "after": "false ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-version",
+    "before": "row.version !== previous + 1 ||",
+    "after": "row.version !== previous ||",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "mutation-receipt-replay",
+    "before": "typeof row.replayed !== \"boolean\"",
+    "after": "false",
+    "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
   }
 ]

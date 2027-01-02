@@ -25,6 +25,7 @@ export async function rotationStatusProbe(page) {
           scenario === "start"
             ? null
             : {
+                id: "00000000-0000-4000-8000-000000000001",
                 state: scenario === "cancel" ? "running" : "failed",
                 target: 3,
                 version: scenario === "cancel" ? 7 : 8,

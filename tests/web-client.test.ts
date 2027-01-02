@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, api, failure } from "../apps/web/src/client.js";
+import { ApiError, api, approvalReceipt, failure, versionReceipt } from "../apps/web/src/client.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -155,4 +155,110 @@ it("preserves a real unauthorized status even when the intermediary body cannot 
   expect(invalid?.status).toBe("rejected");
   if (invalid?.status !== "rejected") throw Error("Expected malformed success refusal");
   expect(failure(invalid.reason)).toBe(interrupted);
+});
+
+it("binds approval receipts to the actual assessment evidence and confirmed intent", () => {
+  const evidenceId = "23456789-1234-1234-1234-123456789abc";
+  const reviewerId = "3456789a-1234-1234-1234-123456789abc";
+  const intent = { ticket: "QA-123", version: 3 };
+  const receipt = {
+    assessmentId: reference,
+    evidenceId,
+    reviewerId,
+    approvedAt: "2026-12-31T00:00:00.000Z",
+    jobVersion: 3,
+    ticket: intent.ticket,
+  };
+  const display = {
+    ticket: receipt.ticket,
+    reviewerId,
+    approvedAt: receipt.approvedAt,
+    jobVersion: receipt.jobVersion,
+  };
+  expect(approvalReceipt(receipt, reference, evidenceId, intent)).toEqual(display);
+  for (const jobVersion of [1, 2147483647]) {
+    expect(approvalReceipt({ ...receipt, jobVersion }, reference, evidenceId)).toEqual({
+      ...display,
+      jobVersion,
+    });
+  }
+  for (const value of [
+    null,
+    undefined,
+    1,
+    "invalid",
+    [],
+    Object.assign([], receipt),
+    { ...receipt, unexpected: true },
+    { ...receipt, assessmentId: reviewerId },
+    { ...receipt, evidenceId: reviewerId },
+    { ...receipt, ticket: [intent.ticket] },
+    { ...receipt, ticket: "bad ticket" },
+    { ...receipt, reviewerId: [reviewerId] },
+    { ...receipt, reviewerId: "foreign" },
+    { ...receipt, approvedAt: [receipt.approvedAt] },
+    { ...receipt, approvedAt: "invalid" },
+    { ...receipt, jobVersion: "3" },
+    { ...receipt, jobVersion: 1.5 },
+    { ...receipt, jobVersion: NaN },
+    { ...receipt, jobVersion: 0 },
+    { ...receipt, jobVersion: 2147483648 },
+  ]) {
+    expect(() => approvalReceipt(value, reference, evidenceId)).toThrow("Invalid approval receipt");
+  }
+  for (const field of Object.keys(receipt)) {
+    const missing: Record<string, unknown> = { ...receipt };
+    delete missing[field];
+    expect(() => approvalReceipt(missing, reference, evidenceId)).toThrow(
+      "Invalid approval receipt",
+    );
+  }
+  expect(() =>
+    approvalReceipt({ ...receipt, ticket: "QA-999" }, reference, evidenceId, intent),
+  ).toThrow("Invalid approval receipt");
+  expect(() =>
+    approvalReceipt({ ...receipt, jobVersion: 4 }, reference, evidenceId, intent),
+  ).toThrow("Invalid approval receipt");
+});
+
+it("requires an exact next-version mutation receipt and optional known resource identity", () => {
+  for (const previous of [0, 1, 2147483646]) {
+    for (const replayed of [true, false]) {
+      const receipt = { id: reference, version: previous + 1, replayed };
+      expect(versionReceipt(receipt, previous)).toEqual(receipt);
+      expect(versionReceipt(receipt, previous, reference)).toEqual(receipt);
+    }
+  }
+  const receipt = { id: reference, version: 8, replayed: false };
+  for (const value of [
+    null,
+    undefined,
+    1,
+    "invalid",
+    [],
+    Object.assign([], receipt),
+    { ...receipt, unexpected: true },
+    { ...receipt, id: [reference] },
+    { ...receipt, id: "foreign" },
+    { ...receipt, version: "8" },
+    { ...receipt, version: 7 },
+    { ...receipt, version: 9 },
+    { ...receipt, replayed: 1 },
+    { ...receipt, replayed: null },
+  ]) {
+    expect(() => versionReceipt(value, 7)).toThrow("Invalid mutation receipt");
+  }
+  for (const field of Object.keys(receipt)) {
+    const missing: Record<string, unknown> = { ...receipt };
+    delete missing[field];
+    expect(() => versionReceipt(missing, 7)).toThrow("Invalid mutation receipt");
+  }
+  for (const previous of [-1, 1.5, 2147483647, NaN, Infinity]) {
+    expect(() => versionReceipt({ ...receipt, version: previous + 1 }, previous)).toThrow(
+      "Invalid mutation receipt",
+    );
+  }
+  expect(() => versionReceipt(receipt, 7, "23456789-1234-1234-1234-123456789abc")).toThrow(
+    "Invalid mutation receipt",
+  );
 });

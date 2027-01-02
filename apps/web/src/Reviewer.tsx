@@ -2,7 +2,7 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import { ClipboardCheck, Moon, RefreshCw, Sun } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { ApiError, api, failure } from "./client";
+import { type Approval, ApiError, api, approvalReceipt, failure } from "./client";
 import { Governance } from "./Governance";
 import "./review.css";
 
@@ -15,7 +15,6 @@ type Item = {
   canGovern: boolean;
   approved: boolean;
 };
-type Approval = { ticket: string; approvedAt: string; reviewerId: string; jobVersion: number };
 type ApprovalIntent = { key: string; body: { ticket: string; version: number } };
 type Assessment = {
   version: number;
@@ -56,37 +55,6 @@ function message(error: unknown) {
   if (error instanceof ApiError && error.status === 403)
     return "Access denied. Refresh your review list to check current permissions.";
   return failure(error);
-}
-function approvalReceipt(
-  value: unknown,
-  assessmentId: string,
-  evidenceId: string,
-  intent?: ApprovalIntent["body"],
-): Approval {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw Error("Invalid approval receipt");
-  const row = value as Record<string, unknown>;
-  if (
-    row.assessmentId !== assessmentId ||
-    row.evidenceId !== evidenceId ||
-    typeof row.ticket !== "string" ||
-    !/^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/.test(row.ticket) ||
-    typeof row.reviewerId !== "string" ||
-    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(row.reviewerId) ||
-    typeof row.approvedAt !== "string" ||
-    !Number.isFinite(Date.parse(row.approvedAt)) ||
-    typeof row.jobVersion !== "number" ||
-    !Number.isSafeInteger(row.jobVersion) ||
-    row.jobVersion < 1 ||
-    (intent && (row.ticket !== intent.ticket || row.jobVersion !== intent.version))
-  )
-    throw Error("Invalid approval receipt");
-  return {
-    ticket: row.ticket,
-    reviewerId: row.reviewerId,
-    approvedAt: row.approvedAt,
-    jobVersion: row.jobVersion,
-  };
 }
 export function Report({
   item,
@@ -263,7 +231,8 @@ export function Report({
           </details>
           {item.canGovern && (f.state === "failed" || f.state === "stale") && (
             <Governance
-              path={path}
+              assessmentId={item.assessmentId}
+              evidenceId={report.evidenceId}
               token={token}
               control={f.controlId}
               critical={f.critical}

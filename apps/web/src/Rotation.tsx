@@ -6,13 +6,14 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
-import { ApiError, api, failure } from "./client";
+import { ApiError, api, failure, versionReceipt } from "./client";
 
 type Status = {
   activeVersion: number;
   remaining: number;
   retained: number;
   latest: null | {
+    id: string;
     state: "queued" | "running" | "completed" | "failed" | "canceled";
     target: number;
     version: number;
@@ -29,6 +30,7 @@ type Status = {
 };
 type RotationIntent = {
   key: string;
+  rotationId?: string;
   body: { action: "start" | "cancel" | "resume"; target: number; ticket: string; version: number };
 };
 const path = "admin/key-rotations";
@@ -90,13 +92,19 @@ export function Rotation({ token, expired }: { token: string; expired: () => voi
       const version = action === "start" ? 0 : job?.version;
       if (!confirmed || !validTicket.test(ticket) || target === undefined || version === undefined)
         return;
-      request = { body: { action, target, ticket, version }, key: crypto.randomUUID() };
+      const rotationId = action === "start" ? undefined : job?.id;
+      if (action !== "start" && !rotationId) return;
+      request = { body: { action, target, ticket, version }, key: crypto.randomUUID(), rotationId };
     }
     setBusy(true);
     setError("");
     let accepted = false;
     try {
-      await api(path, token, "POST", request.body, request.key);
+      versionReceipt(
+        await api(path, token, "POST", request.body, request.key),
+        request.body.version,
+        request.rotationId,
+      );
       accepted = true;
       setPending(undefined);
       setConfirmed(false);

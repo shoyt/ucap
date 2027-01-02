@@ -94,6 +94,63 @@ const messages: Record<string, string> = {
 const generic = "The request could not be completed. Refresh and verify the current state.";
 const correlation = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
+export type Approval = { ticket: string; approvedAt: string; reviewerId: string; jobVersion: number };
+
+export function approvalReceipt(
+  value: unknown,
+  assessmentId: string,
+  evidenceId: string,
+  intent?: { ticket: string; version: number },
+): Approval {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid approval receipt");
+  const row = value as Record<string, unknown>;
+  if (
+    Object.keys(row).length !== 6 ||
+    row.assessmentId !== assessmentId ||
+    row.evidenceId !== evidenceId ||
+    typeof row.ticket !== "string" ||
+    !/^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/.test(row.ticket) ||
+    typeof row.reviewerId !== "string" ||
+    !correlation.test(row.reviewerId) ||
+    typeof row.approvedAt !== "string" ||
+    !Number.isFinite(Date.parse(row.approvedAt)) ||
+    typeof row.jobVersion !== "number" ||
+    !Number.isSafeInteger(row.jobVersion) ||
+    row.jobVersion < 1 ||
+    row.jobVersion > 2147483647 ||
+    (intent && (row.ticket !== intent.ticket || row.jobVersion !== intent.version))
+  )
+    throw Error("Invalid approval receipt");
+  return {
+    ticket: row.ticket,
+    reviewerId: row.reviewerId,
+    approvedAt: row.approvedAt,
+    jobVersion: row.jobVersion,
+  };
+}
+
+// These receipts have the same exact contract in governance and rotation.
+// A success response that cannot establish the confirmed version is uncertain.
+export function versionReceipt(value: unknown, previous: number, expectedId?: string) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid mutation receipt");
+  const row = value as Record<string, unknown>;
+  if (
+    !Number.isInteger(previous) ||
+    previous < 0 ||
+    previous >= 2147483647 ||
+    Object.keys(row).length !== 3 ||
+    typeof row.id !== "string" ||
+    !correlation.test(row.id) ||
+    (expectedId !== undefined && row.id !== expectedId) ||
+    row.version !== previous + 1 ||
+    typeof row.replayed !== "boolean"
+  )
+    throw Error("Invalid mutation receipt");
+  return { id: row.id, version: row.version as number, replayed: row.replayed };
+}
+
 function errorCode(value: unknown) {
   return typeof value === "string" && Object.hasOwn(messages, value) ? value : "UNKNOWN";
 }

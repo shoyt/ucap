@@ -1,7 +1,7 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError, api, failure } from "./client";
+import { ApiError, api, failure, versionReceipt } from "./client";
 
 const names = {
   open: "Open remediation",
@@ -19,6 +19,7 @@ type Intent = {
 };
 type Entry = {
   id: string;
+  version: number;
   ticket: string;
   justification: string;
   actorId: string;
@@ -28,6 +29,9 @@ type Entry = {
   correlationId: string;
 };
 type RecordState = {
+  assessmentId: string;
+  evidenceId: string;
+  controlId: string;
   version: number;
   riskStatus: "none" | "active" | "revoked" | "expired";
   expiresAt: string | null;
@@ -38,7 +42,8 @@ type RecordState = {
   actions: Action[];
 };
 type Props = {
-  path: string;
+  assessmentId: string;
+  evidenceId: string;
   token: string;
   control: string;
   critical: boolean;
@@ -52,8 +57,30 @@ function problem(e: unknown) {
   return failure(e);
 }
 
-export function Governance({ path, token, control, critical, expired }: Props) {
-  const url = `${path}/findings/${encodeURIComponent(control)}/governance`;
+function boundRecord(
+  value: RecordState,
+  assessmentId: string,
+  evidenceId: string,
+  control: string,
+) {
+  if (
+    !value ||
+    value.assessmentId !== assessmentId ||
+    value.evidenceId !== evidenceId ||
+    value.controlId !== control ||
+    !Number.isSafeInteger(value.version) ||
+    value.version < 0 ||
+    value.version > 2147483646 ||
+    !Array.isArray(value.actions) ||
+    !Array.isArray(value.events) ||
+    value.events.length !== value.version
+  )
+    throw Error("Invalid governance record");
+  return value;
+}
+
+export function Governance({ assessmentId, evidenceId, token, control, critical, expired }: Props) {
+  const url = `assessments/${assessmentId}/findings/${encodeURIComponent(control)}/governance`;
   const [record, setRecord] = useState<RecordState>();
   const [action, choose] = useState<Action>();
   const [error, setError] = useState("");
@@ -65,7 +92,7 @@ export function Governance({ path, token, control, critical, expired }: Props) {
     let active = true;
     api<RecordState>(url, token)
       .then((value) => {
-        if (active) setRecord(value);
+        if (active) setRecord(boundRecord(value, assessmentId, evidenceId, control));
       })
       .catch((e) => {
         if (!active) return;
@@ -75,7 +102,7 @@ export function Governance({ path, token, control, critical, expired }: Props) {
     return () => {
       active = false;
     };
-  }, [url, token, expired]);
+  }, [url, token, expired, assessmentId, evidenceId, control]);
   useEffect(() => {
     if (!record) return;
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -100,19 +127,43 @@ export function Governance({ path, token, control, critical, expired }: Props) {
         },
       };
     }
+    const body = request.body;
     setSaving(true);
     setSaved("");
     setError("");
     let accepted = false;
     try {
-      await api(url, token, "POST", request.body, request.key);
+      const receipt = versionReceipt(
+        await api(url, token, "POST", body, request.key),
+        body.version,
+      );
       accepted = true;
       setPending(undefined);
-      const next = await api<RecordState>(url, token);
+      const next = boundRecord(
+        await api<RecordState>(url, token),
+        assessmentId,
+        evidenceId,
+        control,
+      );
+      if (
+        next.version < receipt.version ||
+        !next.events.some(
+          (event) =>
+            event.id === receipt.id &&
+            event.version === receipt.version &&
+            event.action === body.action &&
+            event.ticket === body.ticket &&
+            event.justification === body.justification,
+        )
+      ) {
+        setRecord(undefined);
+        setError("Decision receipt could not be verified.");
+        return;
+      }
       setRecord(next);
       choose(undefined);
       setNow(Date.now());
-      setSaved(`Recorded · ${names[request.body.action]}`);
+      setSaved(`Recorded · ${names[body.action]}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired();
       else if (!accepted && (!(e instanceof ApiError) || e.status >= 500)) {
