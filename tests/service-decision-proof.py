@@ -78,12 +78,14 @@ def process(role, path, kind):
 
 trace = {"scope": "separate-disposable-instrumented-service-execution", "qualifies": False,
          "manifestSha256": "", "overrideSha256": "",
+         "ciProbeSha256": sha((root / "tests/service-decision-ci.mjs").read_bytes()),
          "images": {"application": "sha256:" + "b" * 64, "evaluator": "sha256:" + "c" * 64},
          "onlyProbeEnvironmentChanged": True, "fixtureGates": {name: "pass" for name in catalog},
          "replay": True, "versionCancellation": True, "revoked": True,
          "operationChecks": {name: True for name in ("scopedDiscovery", "independentApproval",
                             "governanceGatePreserved", "teamLeaseRevoked",
-                            "credentialReplayAndRotation", "accountRevocation")},
+                            "credentialReplayAndRotation", "accountRevocation",
+                            "signedCiLineage", "signedCiReplay", "signedCiRevocation")},
          "services": {"api": [process("api", paths[0], "snapshot")],
                       "worker": [process("worker", paths[1], "snapshot")] +
                       [process("worker", path, "exit") for path in paths[2:] for _ in catalog]}}
@@ -175,6 +177,12 @@ with tempfile.TemporaryDirectory() as directory:
             run["operationChecks"]["independentApproval"] = False
         if fault == "numeric-operation":
             run["operationChecks"]["credentialReplayAndRotation"] = 1
+        if fault == "wrong-ci-probe":
+            run["ciProbeSha256"] = "0" * 64
+        if fault == "missing-ci-probe":
+            del run["ciProbeSha256"]
+        if fault == "false-ci-lineage":
+            run["operationChecks"]["signedCiLineage"] = False
         if fault == "qualification":
             run["qualifies"] = True
         (folder / "decision-service-manifest.json").write_bytes(build_raw)
@@ -191,11 +199,12 @@ with tempfile.TemporaryDirectory() as directory:
               "unknown-edge", "boolean-count", "duplicate-row", "unknown-loaded", "wrong-process-digest",
               "no-snapshot", "no-worker-child", "duplicate-process", "wrong-image", "wrong-gate",
               "no-revocation", "qualification", "wrong-compiler", "nonreproducible", "part-count",
-              "missing-operation", "failed-operation", "numeric-operation")
+              "missing-operation", "failed-operation", "numeric-operation",
+              "wrong-ci-probe", "missing-ci-probe", "false-ci-lineage")
     for fault in faults:
         try:
             validate(fault)
         except ValueError:
             continue
         raise AssertionError(f"Diagnostic service proof accepted: {fault}")
-print("PASS twenty-eight independent service decision proof refusal controls")
+print("PASS thirty-one independent service decision proof refusal controls")

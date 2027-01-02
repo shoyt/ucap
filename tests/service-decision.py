@@ -412,6 +412,19 @@ def main(folder):
             actual, assets, completed = exercise(token, images["evaluator"])
             print("Diagnostic service probe: exercise scoped access, governance, credentials and lease revocation", flush=True)
             checks = exercise_access(token, assets, completed)
+            # Pace additional real requests through the ordinary source window.
+            # No bypass, alternate source or rate-limit configuration is used.
+            print("Diagnostic service probe: wait for ordinary source admission window", flush=True)
+            time.sleep(61)
+            print("Diagnostic service probe: signed CI event and commit lineage", flush=True)
+            ci_checks = json.loads(run("node", "tests/service-decision-ci.mjs",
+                                       f"http://{address}/v1", assets["git-good"], assets["git-bad"],
+                                       data=token, timeout=210))
+            require(ci_checks == {"signedCiLineage": True, "signedCiReplay": True,
+                                  "signedCiRevocation": True}
+                    and all(value is True for value in ci_checks.values()),
+                    "Signed diagnostic CI result refused")
+            checks.update(ci_checks)
         finally:
             require(api("DELETE", "session", token) == {"status": "ok"}, "Diagnostic session revocation refused")
         expect_error(401, lambda: api("GET", "session", token))
@@ -424,6 +437,7 @@ def main(folder):
             "images": images, "onlyProbeEnvironmentChanged": True,
             "fixtureGates": actual, "replay": True, "versionCancellation": True, "revoked": True,
             "operationChecks": checks, "services": services,
+            "ciProbeSha256": hashlib.sha256((ROOT / "tests/service-decision-ci.mjs").read_bytes()).hexdigest(),
         }
     finally:
         os.environ["UCAP_PORT"] = "0"

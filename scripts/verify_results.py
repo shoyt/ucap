@@ -1500,10 +1500,11 @@ def check_service_decision_trace(folder):
              for fixture in json.loads((root / "contracts/fixtures.json").read_text())}
     require(set(trace) == {"scope", "qualifies", "manifestSha256", "overrideSha256", "images",
                            "onlyProbeEnvironmentChanged", "fixtureGates", "replay",
-                           "versionCancellation", "revoked", "operationChecks", "services"}
+                           "versionCancellation", "revoked", "operationChecks", "services", "ciProbeSha256"}
             and trace["scope"] == "separate-disposable-instrumented-service-execution"
             and trace["qualifies"] is False and trace["manifestSha256"] == digest(manifest_raw)
             and trace["overrideSha256"] == digest(override_raw)
+            and trace["ciProbeSha256"] == digest((root / "tests/service-decision-ci.mjs").read_bytes())
             and set(trace["images"]) == {"application", "evaluator"}
             and all(re.fullmatch(r"sha256:[0-9a-f]{64}", value) for value in trace["images"].values())
             and trace["fixtureGates"] == gates
@@ -1512,7 +1513,8 @@ def check_service_decision_trace(folder):
             and isinstance(trace["operationChecks"], dict)
             and set(trace["operationChecks"]) == {"scopedDiscovery", "independentApproval",
                                                   "governanceGatePreserved", "teamLeaseRevoked",
-                                                  "credentialReplayAndRotation", "accountRevocation"}
+                                                  "credentialReplayAndRotation", "accountRevocation",
+                                                  "signedCiLineage", "signedCiReplay", "signedCiRevocation"}
             and all(value is True for value in trace["operationChecks"].values())
             and set(trace["services"]) == {"api", "worker"}, "Incomplete actual service decision execution")
 
