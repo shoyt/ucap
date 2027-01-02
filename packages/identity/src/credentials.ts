@@ -26,21 +26,26 @@ export function boundedSecret(value: unknown): value is string {
   );
 }
 
-export function derive(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    argon2(
-      "argon2id",
-      {
-        message: Buffer.from(password, "utf8"),
-        nonce: salt,
-        parallelism: 4,
-        memory: 65536,
-        passes: 3,
-        tagLength: 32,
-      },
-      (err, tag) => (err ? reject(err) : resolve(tag)),
-    );
-  });
+export async function derive(password: string, salt: Buffer): Promise<Buffer> {
+  const message = Buffer.from(password, "utf8");
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      argon2(
+        "argon2id",
+        {
+          message,
+          nonce: salt,
+          parallelism: 4,
+          memory: 65536,
+          passes: 3,
+          tagLength: 32,
+        },
+        (err, tag) => (err ? reject(err) : resolve(tag)),
+      );
+    });
+  } finally {
+    message.fill(0);
+  }
 }
 
 export type Verifier = {
@@ -70,9 +75,11 @@ export async function createVerifier(input: unknown) {
   if (
     typeof input !== "object" ||
     !input ||
+    Array.isArray(input) ||
     !("username" in input) ||
     !("password" in input) ||
     Object.keys(input).length !== 2 ||
+    !Object.keys(input).every((key) => key === "username" || key === "password") ||
     !boundedSecret(input.password) ||
     [...input.password].length < 15 ||
     !input.password.trim()

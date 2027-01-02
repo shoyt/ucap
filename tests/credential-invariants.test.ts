@@ -1,0 +1,166 @@
+import { argon2, timingSafeEqual } from "node:crypto";
+import type { Pool } from "pg";
+import { expect, it, vi } from "vitest";
+import {
+  bootstrap,
+  boundedSecret,
+  createVerifier,
+  derive,
+  matches,
+  normalizeLogin,
+} from "../packages/identity/src/credentials.js";
+
+vi.mock("node:crypto", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...actual,
+    argon2: vi.fn(actual.argon2),
+    timingSafeEqual: vi.fn(actual.timingSafeEqual),
+  };
+});
+
+// Fixed, public synthetic input, never an account's real password.
+const input = { username: "Fixture.Admin", password: "synthetic passphrase only" };
+const salt = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");
+
+it("enforces ASCII login grammar and canonical case", () => {
+  expect(normalizeLogin("A-1")).toBe("a-1");
+  expect(normalizeLogin("A".repeat(64))).toBe("a".repeat(64));
+  expect(normalizeLogin(input.username)).toBe("fixture.admin");
+  for (const name of [
+    123,
+    null,
+    "ab",
+    "_admin",
+    "-admin",
+    "admin/",
+    "admin ",
+    "a\u212A1",
+    "a".repeat(65),
+  ]) {
+    expect(() => normalizeLogin(name)).toThrow("INVALID_REQUEST");
+  }
+});
+
+it("accepts bounded Unicode scalars and rejects invalid secret encodings", () => {
+  for (const value of ["", "a".repeat(128), "🔐".repeat(128), " leading and trailing "]) {
+    expect(boundedSecret(value)).toBe(true);
+  }
+  for (const value of [
+    null,
+    undefined,
+    123,
+    "a".repeat(129),
+    "🔐".repeat(129),
+    "\ud800",
+    "\udfff",
+  ]) {
+    expect(() => boundedSecret(value)).not.toThrow();
+    expect(boundedSecret(value)).toBe(false);
+  }
+});
+
+it("rejects missing inherited extra array and malformed verifier fields", async () => {
+  const inherited = Object.assign(Object.create(input), { extra: true, other: 1 });
+  const partial = Object.assign(Object.create({ password: input.password }), { username: "Admin" });
+  for (const value of [
+    null,
+    undefined,
+    {},
+    { username: "admin" },
+    { password: input.password },
+    { ...input, role: "admin" },
+    inherited,
+    partial,
+    Object.assign([], input),
+    { ...input, password: 123 },
+    { ...input, password: "a".repeat(14) },
+    { ...input, password: "a".repeat(129) },
+    { ...input, password: "\ud800".repeat(15) },
+    { ...input, password: " ".repeat(15) },
+    { ...input, username: "_admin" },
+  ]) {
+    await expect(createVerifier(value)).rejects.toThrow("INVALID_REQUEST");
+  }
+});
+
+it("generates fresh canonical verifiers at both password boundaries", async () => {
+  const first = await createVerifier({ ...input, password: "🔐".repeat(15) });
+  const second = await createVerifier({ ...input, password: "🔐".repeat(15) });
+  const upper = await createVerifier({ ...input, password: "🔐".repeat(128) });
+  expect(first.name).toBe("fixture.admin");
+  expect(first.salt).toHaveLength(16);
+  expect(first.hash).toHaveLength(32);
+  expect(second.salt).not.toEqual(first.salt);
+  expect(second.hash).not.toEqual(first.hash);
+  expect(upper.hash).toHaveLength(32);
+});
+
+it("uses the exact Argon2id parameters and clears temporary password bytes", async () => {
+  const expected = await new Promise<Buffer>((resolve, reject) => {
+    argon2(
+      "argon2id",
+      {
+        message: Buffer.from(input.password, "utf8"),
+        nonce: salt,
+        parallelism: 4,
+        memory: 65536,
+        passes: 3,
+        tagLength: 32,
+      },
+      (err, tag) => (err ? reject(err) : resolve(tag)),
+    );
+  });
+  expect(await derive(input.password, salt)).toEqual(expected);
+  const message = vi.mocked(argon2).mock.calls.at(-1)?.[1].message;
+  expect(Buffer.isBuffer(message)).toBe(true);
+  if (!Buffer.isBuffer(message)) throw Error("Expected owned password bytes");
+  expect(message).toEqual(Buffer.alloc(message.length));
+
+  vi.mocked(argon2).mockImplementationOnce((_type, _parameters, callback) => {
+    callback(Error("synthetic derivation failure"), Buffer.alloc(0));
+  });
+  await expect(derive(input.password, salt)).rejects.toThrow("synthetic derivation failure");
+  const failed = vi.mocked(argon2).mock.calls.at(-1)?.[1].message;
+  expect(Buffer.isBuffer(failed)).toBe(true);
+  if (!Buffer.isBuffer(failed)) throw Error("Expected owned password bytes");
+  expect(failed).toEqual(Buffer.alloc(failed.length));
+  await expect(derive(input.password, Buffer.alloc(1))).rejects.toThrow();
+  const invalid = vi.mocked(argon2).mock.calls.at(-1)?.[1].message;
+  expect(Buffer.isBuffer(invalid)).toBe(true);
+  if (!Buffer.isBuffer(invalid)) throw Error("Expected owned password bytes");
+  expect(invalid).toEqual(Buffer.alloc(invalid.length));
+});
+
+it("denies wrong passwords unsupported profiles and absent accounts", async () => {
+  const hash = await derive(input.password, salt);
+  const saved = { password_hash: hash, password_salt: salt, password_profile: "argon2id-v1" };
+  await expect(matches(input.password, saved)).resolves.toBe(true);
+  await expect(matches("different synthetic password", saved)).resolves.toBe(false);
+  await expect(matches(input.password, { ...saved, password_profile: "unknown" })).resolves.toBe(
+    false,
+  );
+  await expect(matches(input.password, undefined)).resolves.toBe(false);
+  // A controlled comparison outcome proves that even a dummy equality
+  // cannot authenticate an absent account. Other checks use real crypto.
+  vi.mocked(timingSafeEqual).mockReturnValueOnce(true);
+  await expect(matches(input.password, undefined)).resolves.toBe(false);
+});
+
+it("passes only normalized verifier material to one-time bootstrap", async () => {
+  const query = vi
+    .fn()
+    .mockResolvedValueOnce({ rows: [{ created: true }] })
+    .mockResolvedValueOnce({ rows: [{ created: false }] })
+    .mockResolvedValueOnce({ rows: [] });
+  const pool = { query } as unknown as Pool;
+  await expect(bootstrap(pool, input)).resolves.toBeUndefined();
+  await expect(bootstrap(pool, input)).rejects.toThrow("ALREADY_BOOTSTRAPPED");
+  await expect(bootstrap(pool, input)).rejects.toThrow("ALREADY_BOOTSTRAPPED");
+  const [sql, bindings] = query.mock.calls[0] ?? [];
+  expect(sql).toBe("SELECT bootstrap_local($1, $2, $3) AS created");
+  expect(bindings).toEqual(["fixture.admin", expect.any(Buffer), expect.any(Buffer)]);
+  expect(bindings[1]).toHaveLength(16);
+  expect(bindings[2]).toHaveLength(32);
+  expect(JSON.stringify(query.mock.calls)).not.toContain(input.password);
+});
