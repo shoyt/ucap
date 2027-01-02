@@ -401,11 +401,15 @@ it("permits only current passing independent approval and binds the receipt", as
     [actor, "assessment.approve", assetId],
     [actor, "evidence.read", assetId],
   ]);
-  expect(db.query).toHaveBeenNthCalledWith(
-    3,
-    "SELECT approve_assessment($1,$2,$3,$4,$5,$6,$7)",
-    [sessionId, assessmentId, evidenceId, job.version, approval.ticket, key, correlation],
-  );
+  expect(db.query).toHaveBeenNthCalledWith(3, "SELECT approve_assessment($1,$2,$3,$4,$5,$6,$7)", [
+    sessionId,
+    assessmentId,
+    evidenceId,
+    job.version,
+    approval.ticket,
+    key,
+    correlation,
+  ]);
   expect(db.query).toHaveBeenLastCalledWith(
     expect.stringContaining("WHERE organization_id=$1 AND assessment_id=$2"),
     [organizationId, assessmentId],
