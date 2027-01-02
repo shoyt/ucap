@@ -298,6 +298,33 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_worker_claim_mutations(folder):
+    check_critical_catalog(folder, "worker-claim", "apps/worker/src/claim.ts",
+                           "tests/worker-claim-mutations.json", "tests/worker-claim-invariants.test.ts",
+                           {"apps/worker/src/dispatch.ts",
+                            "tests/worker-command-probe.ts"})
+
+
+def check_critical_worker_heartbeat_mutations(folder):
+    check_critical_catalog(folder, "worker-heartbeat", "apps/worker/src/heartbeat.ts",
+                           "tests/worker-heartbeat-mutations.json", "tests/worker-heartbeat-invariants.test.ts",
+                           {"apps/worker/src/dispatch.ts",
+                            "tests/worker-command-probe.ts"})
+
+
+def check_critical_worker_health_mutations(folder):
+    check_critical_catalog(folder, "worker-health", "apps/worker/src/health.ts",
+                           "tests/worker-health-mutations.json", "tests/worker-health-invariants.test.ts",
+                           {"tests/worker-command-probe.ts"})
+
+
+def check_critical_worker_resident_mutations(folder):
+    check_critical_catalog(folder, "worker-resident", "apps/worker/src/main.ts",
+                           "tests/worker-resident-mutations.json", "tests/worker-resident-invariants.test.ts",
+                           {"apps/worker/src/rotation.ts",
+                            "tests/worker-command-probe.ts"})
+
+
 def check_critical_http_boundary_mutations(folder):
     check_critical_catalog(folder, "http-boundary", "apps/api/src/main.ts",
                            "tests/http-boundary-mutations.json", "tests/http-boundary.test.ts",
@@ -1841,6 +1868,20 @@ GENERAL_TARGETS = {
         "packages/evidence/tsconfig.json",
         "tests/http-boundary.test.ts",
     ),
+    "apps/worker/src/claim.ts": (
+        "apps/worker/src/dispatch.ts",
+        "tests/worker-command-probe.ts",
+        "tests/worker-claim-invariants.test.ts",
+    ),
+    "apps/worker/src/health.ts": (
+        "tests/worker-command-probe.ts",
+        "tests/worker-health-invariants.test.ts",
+    ),
+    "apps/worker/src/main.ts": (
+        "apps/worker/src/rotation.ts",
+        "tests/worker-command-probe.ts",
+        "tests/worker-resident-invariants.test.ts",
+    ),
 }
 
 
@@ -2057,7 +2098,11 @@ def required_outputs(catalog):
                   "critical-mutations-evidence-store.json", "critical-mutations-worker-dispatch.json",
                   "critical-mutations-worker-finish.json", "critical-mutations-directory-adapter.json",
                   "critical-mutations-runner-status.json", "critical-mutations-worker-rotation.json",
-                  "critical-mutations-http-boundary.json"))
+                  "critical-mutations-http-boundary.json",
+                  "critical-mutations-worker-claim.json",
+                  "critical-mutations-worker-heartbeat.json",
+                  "critical-mutations-worker-health.json",
+                  "critical-mutations-worker-resident.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -2092,6 +2137,10 @@ def main(folder):
     check_critical_runner_status_mutations(folder)
     check_critical_worker_rotation_mutations(folder)
     check_critical_http_boundary_mutations(folder)
+    check_critical_worker_claim_mutations(folder)
+    check_critical_worker_heartbeat_mutations(folder)
+    check_critical_worker_health_mutations(folder)
+    check_critical_worker_resident_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

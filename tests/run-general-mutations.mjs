@@ -178,6 +178,18 @@ const targets = {
     ],
     suite: "tests/http-boundary.test.ts",
   },
+  "apps/worker/src/claim.ts": {
+    dependencies: ["apps/worker/src/dispatch.ts", "tests/worker-command-probe.ts"],
+    suite: "tests/worker-claim-invariants.test.ts",
+  },
+  "apps/worker/src/health.ts": {
+    dependencies: ["tests/worker-command-probe.ts"],
+    suite: "tests/worker-health-invariants.test.ts",
+  },
+  "apps/worker/src/main.ts": {
+    dependencies: ["apps/worker/src/rotation.ts", "tests/worker-command-probe.ts"],
+    suite: "tests/worker-resident-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

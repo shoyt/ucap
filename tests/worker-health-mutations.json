@@ -1,0 +1,32 @@
+[
+  {
+    "id": "freshness",
+    "before": "interval '12 seconds'",
+    "after": "interval '60 seconds'",
+    "expectedTest": "requires actual recent worker presence and always closes the probe connection"
+  },
+  {
+    "id": "worker-present",
+    "before": "if (!r.rowCount)",
+    "after": "if (r.rowCount)",
+    "expectedTest": "requires actual recent worker presence and always closes the probe connection"
+  },
+  {
+    "id": "worker-absent",
+    "before": "if (!r.rowCount) process.exitCode = 1;",
+    "after": "if (!r.rowCount) process.exitCode = 0;",
+    "expectedTest": "requires actual recent worker presence and always closes the probe connection"
+  },
+  {
+    "id": "dependency-failure",
+    "before": "} catch {\n  process.exitCode = 1;",
+    "after": "} catch {\n  process.exitCode = 0;",
+    "expectedTest": "reports dependency failure only via a nonzero exit without leaking details"
+  },
+  {
+    "id": "pool-close",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "reports dependency failure only via a nonzero exit without leaking details"
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "claim-idle",
+    "before": "if (!job)",
+    "after": "if (job)",
+    "expectedTest": "returns an explicit null only for an idle queue and closes the pool"
+  },
+  {
+    "id": "idle-receipt",
+    "before": "console.log(\"null\")",
+    "after": "console.log(\"{}\")",
+    "expectedTest": "returns an explicit null only for an idle queue and closes the pool"
+  },
+  {
+    "id": "claim-target",
+    "before": "await target(job)",
+    "after": "await target({ ...job, fence: job.jobId })",
+    "expectedTest": "emits only the exact claimed job fence fixture and snapshot after authorization"
+  },
+  {
+    "id": "claim-authorization",
+    "before": "await target(job)",
+    "after": "{ fixture: 'git-good', snapshotDigest: 'a'.repeat(64) }",
+    "expectedTest": "emits only the exact claimed job fence fixture and snapshot after authorization"
+  },
+  {
+    "id": "claim-job-id",
+    "before": "{ jobId: job.jobId, fence: job.fence, fixture, snapshotDigest }",
+    "after": "{ jobId: job.fence, fence: job.fence, fixture, snapshotDigest }",
+    "expectedTest": "emits only the exact claimed job fence fixture and snapshot after authorization"
+  },
+  {
+    "id": "claim-fence",
+    "before": "{ jobId: job.jobId, fence: job.fence, fixture, snapshotDigest }",
+    "after": "{ jobId: job.jobId, fence: job.jobId, fixture, snapshotDigest }",
+    "expectedTest": "emits only the exact claimed job fence fixture and snapshot after authorization"
+  },
+  {
+    "id": "claim-snapshot",
+    "before": "{ jobId: job.jobId, fence: job.fence, fixture, snapshotDigest }",
+    "after": "{ jobId: job.jobId, fence: job.fence, fixture, snapshotDigest: fixture }",
+    "expectedTest": "emits only the exact claimed job fence fixture and snapshot after authorization"
+  },
+  {
+    "id": "failure-scope",
+    "before": "err.message === \"SCOPE_REVOKED\"",
+    "after": "err.message !== \"SCOPE_REVOKED\"",
+    "expectedTest": "fails the exact fence with sanitized scope or interrupted reason and never publishes an invalid claim"
+  },
+  {
+    "id": "failure-error-type",
+    "before": "err instanceof Error && err.message === \"SCOPE_REVOKED\"",
+    "after": "err instanceof Error || err.message === \"SCOPE_REVOKED\"",
+    "expectedTest": "fails the exact fence with sanitized scope or interrupted reason and never publishes an invalid claim"
+  },
+  {
+    "id": "failure-identity",
+    "before": "        job.jobId,\n        job.fence,",
+    "after": "        job.fence,\n        job.jobId,",
+    "expectedTest": "fails the exact fence with sanitized scope or interrupted reason and never publishes an invalid claim"
+  },
+  {
+    "id": "failure-public-reason",
+    "before": "? \"SCOPE_REVOKED\" : \"INTERRUPTED\"",
+    "after": "? \"SCOPE_REVOKED\" : String(err)",
+    "expectedTest": "fails the exact fence with sanitized scope or interrupted reason and never publishes an invalid claim"
+  },
+  {
+    "id": "failure-exit",
+    "before": "      process.exitCode = 1;",
+    "after": "      process.exitCode = 0;",
+    "expectedTest": "fails the exact fence with sanitized scope or interrupted reason and never publishes an invalid claim"
+  },
+  {
+    "id": "dependency-exit",
+    "before": "} catch {\n  process.exitCode = 1;",
+    "after": "} catch {\n  process.exitCode = 0;",
+    "expectedTest": "does not invent a claim or expose database failure and still closes after failed finalization"
+  },
+  {
+    "id": "claim-close",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "returns an explicit null only for an idle queue and closes the pool"
+  }
+]

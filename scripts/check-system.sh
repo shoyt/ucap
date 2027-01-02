@@ -98,6 +98,18 @@ fi
 python3 -I -B scripts/python_coverage_inventory.py "$UCAP_RESULTS/python-coverage-raw.json" \
   "$UCAP_RESULTS/python-host-coverage-system-raw.json" "$UCAP_RESULTS/python-host-coverage-access-raw.json" \
   > "$UCAP_RESULTS/python-coverage-combined.json"
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-worker-claim.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-worker-claim.json"
+fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-worker-heartbeat.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-worker-heartbeat.json"
+fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-worker-health.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-worker-health.json"
+fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-worker-resident.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-worker-resident.json"
+fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-http-boundary.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-http-boundary.json"
 fi

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "resident-stop",
+    "before": "stopping = true;",
+    "after": "stopping = false;",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "resident-loop",
+    "before": "while (!stopping)",
+    "after": "while (stopping)",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "resident-initial-state",
+    "before": "let stopping = false;",
+    "after": "let stopping = true;",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "supervisor-signals",
+    "before": "[\"SIGTERM\", \"SIGINT\"]",
+    "after": "[\"SIGTERM\"]",
+    "expectedTest": "closes the database pool even when removing the resident heartbeat fails during shutdown"
+  },
+  {
+    "id": "recover-before-work",
+    "before": "await recover(pool);",
+    "after": "void pool;",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "heartbeat-current-time",
+    "before": "VALUES($1,now())",
+    "after": "VALUES($1,now()-interval '1 hour')",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "heartbeat-update",
+    "before": "seen_at=excluded.seen_at",
+    "after": "seen_at=worker_status.seen_at",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "heartbeat-retention",
+    "before": "interval '1 hour'",
+    "after": "interval '2 hours'",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "rotate-after-recovery",
+    "before": "await advanceRotation(pool);",
+    "after": "void pool;",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "private-unavailable",
+    "before": "log(\"worker.unavailable\", { id });",
+    "after": "log(\"worker.unavailable\", { id, internal: \"details\" });",
+    "expectedTest": "continues bounded recovery after dependency failures without publishing misleading work or private details"
+  },
+  {
+    "id": "worker-retry",
+    "before": "await wait(2000);",
+    "after": "await wait(0);",
+    "expectedTest": "recovers leases publishes a bounded heartbeat rotates evidence and honors trusted supervisor stop"
+  },
+  {
+    "id": "remove-own-heartbeat",
+    "before": "DELETE FROM worker_status WHERE id=$1",
+    "after": "DELETE FROM worker_status",
+    "expectedTest": "closes the database pool even when removing the resident heartbeat fails during shutdown"
+  },
+  {
+    "id": "failed-cleanup-grace",
+    "before": "[id]).catch(() => {});",
+    "after": "[id]);",
+    "expectedTest": "closes the database pool even when removing the resident heartbeat fails during shutdown"
+  },
+  {
+    "id": "shutdown-close",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "closes the database pool even when removing the resident heartbeat fails during shutdown"
+  }
+]

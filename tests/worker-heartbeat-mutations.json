@@ -1,0 +1,44 @@
+[
+  {
+    "id": "target-live-attempt",
+    "before": "await target(job);",
+    "after": "await target({ ...job, fence: job.jobId });",
+    "expectedTest": "renews only the exact authorized attempt and returns the actual database result"
+  },
+  {
+    "id": "require-live-target",
+    "before": "await target(job);",
+    "after": "void job;",
+    "expectedTest": "withholds renewal after invalid input or revoked target and emits only inactive on exceptions"
+  },
+  {
+    "id": "renew-job",
+    "before": "renew(pool, job.jobId, job.fence)",
+    "after": "renew(pool, job.fence, job.fence)",
+    "expectedTest": "renews only the exact authorized attempt and returns the actual database result"
+  },
+  {
+    "id": "renew-fence",
+    "before": "renew(pool, job.jobId, job.fence)",
+    "after": "renew(pool, job.jobId, job.jobId)",
+    "expectedTest": "renews only the exact authorized attempt and returns the actual database result"
+  },
+  {
+    "id": "return-actual-renewal",
+    "before": "await renew(pool, job.jobId, job.fence)",
+    "after": "(await renew(pool, job.jobId, job.fence), true)",
+    "expectedTest": "renews only the exact authorized attempt and returns the actual database result"
+  },
+  {
+    "id": "deny-inactive",
+    "before": "console.log('{\"active\":false}');",
+    "after": "console.log('{\"active\":true}');",
+    "expectedTest": "withholds renewal after invalid input or revoked target and emits only inactive on exceptions"
+  },
+  {
+    "id": "close-connection",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "withholds renewal after invalid input or revoked target and emits only inactive on exceptions"
+  }
+]

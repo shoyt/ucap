@@ -20,6 +20,34 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-worker-claim.json": {
+    id: "worker-claim",
+    source: "apps/worker/src/claim.ts",
+    dependencies: ["apps/worker/src/dispatch.ts", "tests/worker-command-probe.ts"],
+    suite: "tests/worker-claim-invariants.test.ts",
+    catalog: "tests/worker-claim-mutations.json",
+  },
+  "critical-mutations-worker-heartbeat.json": {
+    id: "worker-heartbeat",
+    source: "apps/worker/src/heartbeat.ts",
+    dependencies: ["apps/worker/src/dispatch.ts", "tests/worker-command-probe.ts"],
+    suite: "tests/worker-heartbeat-invariants.test.ts",
+    catalog: "tests/worker-heartbeat-mutations.json",
+  },
+  "critical-mutations-worker-health.json": {
+    id: "worker-health",
+    source: "apps/worker/src/health.ts",
+    dependencies: ["tests/worker-command-probe.ts"],
+    suite: "tests/worker-health-invariants.test.ts",
+    catalog: "tests/worker-health-mutations.json",
+  },
+  "critical-mutations-worker-resident.json": {
+    id: "worker-resident",
+    source: "apps/worker/src/main.ts",
+    dependencies: ["apps/worker/src/rotation.ts", "tests/worker-command-probe.ts"],
+    suite: "tests/worker-resident-invariants.test.ts",
+    catalog: "tests/worker-resident-mutations.json",
+  },
   "critical-mutations-http-boundary.json": {
     id: "http-boundary",
     source: "apps/api/src/main.ts",

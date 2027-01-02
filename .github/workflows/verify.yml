@@ -64,6 +64,10 @@ jobs:
           python3 -I -B tests/source-pressure-proof.py
           node tests/evidence-file-mutations.mjs results/critical-mutations-worker-rotation.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-http-boundary.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-worker-claim.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-worker-heartbeat.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-worker-health.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-worker-resident.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-runner-status.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-directory-adapter.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-worker-finish.json
