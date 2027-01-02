@@ -249,11 +249,16 @@ SDK_NATIVE = {"build": "sdk/javascript/build.mjs", "native": "sdk/javascript/ind
 
 def check_python_coverage(folder):
     import runpy
-    summarize = runpy.run_path(str(Path(__file__).with_name("python_coverage_inventory.py")))["summarize"]
+    module = runpy.run_path(str(Path(__file__).with_name("python_coverage_inventory.py")))
+    root = Path(__file__).resolve().parents[1]
     raw = json.loads((folder / "python-coverage-raw.json").read_text())
     inventory = json.loads((folder / "python-coverage-inventory.json").read_text())
-    require(summarize(Path(__file__).resolve().parents[1], raw) == inventory,
+    require(module["summarize"](root, raw) == inventory,
             "Python source inventory or coverage drift")
+    reports = {"unit": raw, **{suite: json.loads((folder / f"python-host-coverage-{suite}-raw.json").read_text())
+                               for suite in ("system", "access")}}
+    combined = json.loads((folder / "python-coverage-combined.json").read_text())
+    require(module["combine"](root, reports) == combined, "Python host coverage reconciliation drift")
 
 
 SDK_CI = {"pass": 0, "blocked": 1, "unavailable": 2}
@@ -406,6 +411,8 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
+    names.append("python-coverage-combined.json")
+    names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
@@ -445,7 +452,8 @@ def main(folder):
     }, sort_keys=True))
     print("Coverage measurement (not qualification):", json.dumps({
         "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"],
-        "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"]
+        "pythonUnit": json.loads((folder / "python-coverage-inventory.json").read_text())["metrics"],
+        "pythonHostUnion": json.loads((folder / "python-coverage-combined.json").read_text())["metrics"]
     }, sort_keys=True))
     digests = {}
     for name in required_outputs(catalog):

@@ -19,13 +19,13 @@ node tests/browser-coverage-check.mjs
 python3 -I -B tests/browser-coverage-proof.py
 python3 -I -B tests/runtime-coverage.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
-UCAP_RUNTIME_COVERAGE=1 python3 -I -B tests/shell_coverage.py "$UCAP_RESULTS/shell-coverage-system.json" system | tee "$UCAP_RESULTS/system.txt"
+bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
 bash scripts/check-evidence.sh
 docker build -t ucap-test-directory:1b tests/directory
 bash tests/directory/port-test.sh
 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
-UCAP_RUNTIME_COVERAGE=1 python3 -I -B tests/shell_coverage.py "$UCAP_RESULTS/shell-coverage-access.json" access | tee "$UCAP_RESULTS/access.txt"
+bash scripts/check-python-host-coverage.sh access | tee "$UCAP_RESULTS/access.txt"
 COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
 # Hosted CI generates this inventory with its disposable PostgreSQL tests.
 # A standalone local verification creates a fresh unit baseline if absent.
@@ -36,6 +36,9 @@ fi
 if [[ ! -s "$UCAP_RESULTS/python-coverage-raw.json" || ! -s "$UCAP_RESULTS/python-coverage-inventory.json" ]]; then
   bash scripts/check-python-coverage.sh
 fi
+python3 -I -B scripts/python_coverage_inventory.py "$UCAP_RESULTS/python-coverage-raw.json" \
+  "$UCAP_RESULTS/python-host-coverage-system-raw.json" "$UCAP_RESULTS/python-host-coverage-access-raw.json" \
+  > "$UCAP_RESULTS/python-coverage-combined.json"
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs
 python3 -I -B tests/coverage-lines.py

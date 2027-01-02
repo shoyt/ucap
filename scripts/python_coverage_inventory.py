@@ -73,10 +73,58 @@ def summarize(root, report):
                                              "independent decision-edge coverage", "mutations"]}
 
 
+def combine(root, reports):
+    """Reconcile exact executable lines and arcs, never sum overlapping hits."""
+    require(set(reports) == {"unit", "system", "access"}, "Python coverage suites mismatch")
+    inventories = {suite: summarize(root, report) for suite, report in reports.items()}
+    unit = inventories["unit"]
+    # These three actual host entry points execute through the measured interpreter.
+    required = {"scripts/check-host.py", "scripts/provision-synthetic-git.py", "scripts/ucap.py"}
+    require(all(inventories["system"]["files"][path]["lines"]["covered"] > 0 for path in required),
+            "Missing actual host Python entry point")
+    metrics = {"lines": {"total": 0, "covered": 0}, "branches": {"total": 0, "covered": 0}}
+    files = {}
+    for path, baseline in unit["files"].items():
+        record = {"sha256": baseline["sha256"]}
+        for metric, hit_key, miss_key in (
+            ("lines", "executed_lines", "missing_lines"),
+            ("branches", "executed_branches", "missing_branches"),
+        ):
+            expected = None
+            union = set()
+            for suite, report in reports.items():
+                require(inventories[suite]["files"][path]["sha256"] == baseline["sha256"],
+                        "Python source digest mismatch")
+                data = report["files"][path]
+                canonical = tuple if metric == "branches" else int
+                hits = {canonical(x) for x in data[hit_key]}
+                misses = {canonical(x) for x in data[miss_key]}
+                locations = hits | misses
+                require(expected is None or expected == locations,
+                        "Python executable location denominator mismatch")
+                expected = locations
+                union |= hits
+            record[metric] = {"total": len(expected), "covered": len(union)}
+            for key, number in record[metric].items():
+                metrics[metric][key] += number
+        files[path] = record
+    return {"scope": "python-unit-and-disposable-host-process-source-only", "qualifies": False,
+            "provider": VERSION, "metrics": metrics, "files": files,
+            "suiteMetrics": {suite: inventory["metrics"] for suite, inventory in inventories.items()},
+            "missingQualificationEvidence": ["absolute-interpreter launcher invocations",
+                                             "container and other unobserved processes", "shell",
+                                             "independent decision-edge coverage", "mutations"]}
+
+
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 2:
-            raise ValueError("Expected report input")
-        print(json.dumps(summarize(ROOT, json.loads(Path(sys.argv[1]).read_text())), indent=2))
+        if len(sys.argv) == 2:
+            result = summarize(ROOT, json.loads(Path(sys.argv[1]).read_text()))
+        elif len(sys.argv) == 4:
+            result = combine(ROOT, {suite: json.loads(Path(path).read_text())
+                                    for suite, path in zip(("unit", "system", "access"), sys.argv[1:])})
+        else:
+            raise ValueError("Expected one or three report inputs")
+        print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, TypeError):
         sys.exit("Python coverage inventory could not be verified")
