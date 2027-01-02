@@ -16,10 +16,27 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const source = "packages/evidence/src/files.ts";
-const dependency = "packages/evidence/src/envelope.ts";
-const suite = "tests/evidence-files.test.ts";
-const catalog = "tests/evidence-file-mutations.json";
+// The explicit target list is trusted test code, not an input-driven path selector.
+const output = resolve(process.argv[2] ?? ".");
+assert.equal(process.argv.length, 3);
+const targets = {
+  "critical-mutations-evidence-files.json": {
+    id: "evidence-files",
+    source: "packages/evidence/src/files.ts",
+    dependencies: ["packages/evidence/src/envelope.ts"],
+    suite: "tests/evidence-files.test.ts",
+    catalog: "tests/evidence-file-mutations.json",
+  },
+  "critical-mutations-ci-event.json": {
+    id: "ci-event",
+    source: "packages/core/src/ci-event.ts",
+    dependencies: [],
+    suite: "tests/ci-event-invariants.test.ts",
+    catalog: "tests/ci-event-mutations.json",
+  },
+};
+assert.ok(Object.hasOwn(targets, basename(output)), "Unknown critical catalog");
+const { id, source, dependencies, suite, catalog } = targets[basename(output)];
 const runner = "tests/evidence-file-mutations.mjs";
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const text = (path) => readFileSync(join(root, path), "utf8");
@@ -75,12 +92,9 @@ function run(workspace, code) {
   };
 }
 
-const output = resolve(process.argv[2] ?? ".");
-assert.equal(process.argv.length, 3);
-assert.equal(basename(output), "critical-mutations-evidence-files.json");
-const workspace = mkdtempSync(join(tmpdir(), "ucap-evidence-mutants-"));
+const workspace = mkdtempSync(join(tmpdir(), "ucap-critical-mutants-"));
 try {
-  for (const name of [source, dependency, suite]) {
+  for (const name of [source, ...dependencies, suite]) {
     mkdirSync(dirname(join(workspace, name)), { recursive: true });
     copyFileSync(join(root, name), join(workspace, name));
   }
@@ -132,10 +146,10 @@ try {
   }
   const detected = outcomes.filter((item) => item.result === "behavior-detected").length;
   const report = {
-    scope: "partial-critical-catalog-evidence-files",
+    scope: `partial-critical-catalog-${id}`,
     qualifies: false,
     materials: Object.fromEntries(
-      [source, dependency, suite, catalog, runner].map((path) => [path, sha(text(path))]),
+      [source, ...dependencies, suite, catalog, runner].map((path) => [path, sha(text(path))]),
     ),
     baseline: { exitCode: baseline.status, tests: baseline.tests },
     outcomes,
@@ -143,7 +157,7 @@ try {
     total: cases.length,
   };
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`Evidence file critical catalog: ${detected}/${cases.length} behavior-detected`);
+  console.log(`Critical catalog ${id}: ${detected}/${cases.length} behavior-detected`);
   if (detected !== cases.length) process.exitCode = 1;
 } finally {
   rmSync(workspace, { recursive: true, force: true });

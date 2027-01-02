@@ -1,0 +1,164 @@
+[
+  {
+    "id": "bind-scope-organizationId",
+    "before": "      scope.organizationId,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-scope-assetId",
+    "before": "      scope.assetId,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-scope-userId",
+    "before": "      scope.userId,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-version",
+    "before": "      event.version,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-eventId",
+    "before": "      event.eventId,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-issuedAt",
+    "before": "      event.issuedAt,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-repositoryId",
+    "before": "      event.repositoryId,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-commit",
+    "before": "      event.commit,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-event-snapshotDigest",
+    "before": "      event.snapshotDigest,\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "bind-domain",
+    "before": "      \"ucap.ci-event.v1\",\n",
+    "after": "",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "fingerprint",
+    "before": "return createHash(\"sha256\").update(ciMessage(scope, event)).digest(\"hex\");",
+    "after": "return createHash(\"sha256\").update(\"constant\").digest(\"hex\");",
+    "expectedTest": "binds every field using the independent canonical encoding"
+  },
+  {
+    "id": "identifier-validation",
+    "before": "    ![scope.organizationId, scope.assetId, scope.userId, event.eventId].every(\n      (v) => typeof v === \"string\" && uuid.test(v),\n    ) ||\n",
+    "after": "",
+    "expectedTest": "rejects malformed scope and event identifiers"
+  },
+  {
+    "id": "key-version-positive",
+    "before": "    event.version < 1 ||\n",
+    "after": "",
+    "expectedTest": "requires a positive safe integer key version"
+  },
+  {
+    "id": "key-version-integer",
+    "before": "    !Number.isSafeInteger(event.version) ||\n",
+    "after": "",
+    "expectedTest": "requires a positive safe integer key version"
+  },
+  {
+    "id": "time-positive",
+    "before": "    event.issuedAt < 0 ||\n",
+    "after": "",
+    "expectedTest": "requires a nonnegative safe integer issued time"
+  },
+  {
+    "id": "time-integer",
+    "before": "    !Number.isSafeInteger(event.issuedAt) ||\n",
+    "after": "",
+    "expectedTest": "requires a nonnegative safe integer issued time"
+  },
+  {
+    "id": "source-allowlist",
+    "before": "    event.repositoryId !== \"ucap.synthetic.git.good.v1\" ||\n",
+    "after": "",
+    "expectedTest": "rejects a source outside the approved repository"
+  },
+  {
+    "id": "commit-shape",
+    "before": "    !/^[a-f0-9]{40}$/.test(event.commit) ||\n",
+    "after": "",
+    "expectedTest": "requires the exact lowercase commit and snapshot digest shapes"
+  },
+  {
+    "id": "snapshot-shape",
+    "before": "    !hex64.test(event.snapshotDigest)",
+    "after": "    false",
+    "expectedTest": "requires the exact lowercase commit and snapshot digest shapes"
+  },
+  {
+    "id": "freshness-past",
+    "before": "    issuedAt >= now - 300 &&\n",
+    "after": "",
+    "expectedTest": "bounds freshness on both sides including invalid clocks"
+  },
+  {
+    "id": "freshness-future",
+    "before": "    issuedAt <= now + 30",
+    "after": "    true",
+    "expectedTest": "bounds freshness on both sides including invalid clocks"
+  },
+  {
+    "id": "freshness-positive",
+    "before": "    issuedAt >= 0 &&\n",
+    "after": "",
+    "expectedTest": "bounds freshness on both sides including invalid clocks"
+  },
+  {
+    "id": "freshness-integer",
+    "before": "    Number.isSafeInteger(issuedAt) &&\n",
+    "after": "",
+    "expectedTest": "bounds freshness on both sides including invalid clocks"
+  },
+  {
+    "id": "clock-integer",
+    "before": "    Number.isSafeInteger(now) &&\n",
+    "after": "",
+    "expectedTest": "bounds freshness on both sides including invalid clocks"
+  },
+  {
+    "id": "key-canonical",
+    "before": "    !hex64.test(publicKey) ||\n",
+    "after": "",
+    "expectedTest": "rejects wrong keys signatures and noncanonical hexadecimal"
+  },
+  {
+    "id": "signature-canonical",
+    "before": "    !hex128.test(event.signature)",
+    "after": "    false",
+    "expectedTest": "rejects wrong keys signatures and noncanonical hexadecimal"
+  },
+  {
+    "id": "signature-verify",
+    "before": "    return verify(null, ciMessage(scope, event), key, Buffer.from(event.signature, \"hex\"));",
+    "after": "    return true;",
+    "expectedTest": "rejects wrong keys signatures and noncanonical hexadecimal"
+  }
+]

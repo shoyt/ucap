@@ -34,6 +34,7 @@ jobs:
           python3 -I -B tests/worker-child-coverage-proof.py
           python3 -I -B tests/evaluator-coverage-proof.py
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-files.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-ci-event.json
           python3 -I -B tests/evidence-file-mutation-proof.py
           UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh

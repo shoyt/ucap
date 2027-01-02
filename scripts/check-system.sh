@@ -44,6 +44,9 @@ python3 -I -B scripts/python_coverage_inventory.py "$UCAP_RESULTS/python-coverag
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-evidence-files.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-evidence-files.json"
 fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-ci-event.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-ci-event.json"
+fi
 python3 -I -B tests/evidence-file-mutation-proof.py
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs

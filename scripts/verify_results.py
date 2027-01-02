@@ -194,14 +194,22 @@ def check_ci_event(folder, catalog):
 
 
 def check_critical_file_mutations(folder):
+    check_critical_catalog(folder, "evidence-files", "packages/evidence/src/files.ts",
+                           "tests/evidence-file-mutations.json", "tests/evidence-files.test.ts",
+                           {"packages/evidence/src/envelope.ts"})
+
+
+def check_critical_ci_mutations(folder):
+    check_critical_catalog(folder, "ci-event", "packages/core/src/ci-event.ts",
+                           "tests/ci-event-mutations.json", "tests/ci-event-invariants.test.ts", set())
+
+
+def check_critical_catalog(folder, label, source, catalog, suite, dependencies):
     root = Path(__file__).resolve().parents[1]
-    source = "packages/evidence/src/files.ts"
-    catalog = "tests/evidence-file-mutations.json"
-    paths = {source, "packages/evidence/src/envelope.ts", "tests/evidence-files.test.ts",
-             catalog, "tests/evidence-file-mutations.mjs"}
-    record = json.loads((folder / "critical-mutations-evidence-files.json").read_text())
+    paths = {source, catalog, suite, "tests/evidence-file-mutations.mjs"} | dependencies
+    record = json.loads((folder / f"critical-mutations-{label}.json").read_text())
     require(set(record) == {"scope", "qualifies", "materials", "baseline", "outcomes", "detected", "total"}
-            and record["scope"] == "partial-critical-catalog-evidence-files"
+            and record["scope"] == f"partial-critical-catalog-{label}"
             and record["qualifies"] is False, "Invalid critical mutation scope")
     require(record["materials"] == {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
                                     for path in paths}, "Critical mutation source drift")
@@ -211,7 +219,7 @@ def check_critical_file_mutations(folder):
     require(len(entries) > 0 and len({entry["id"] for entry in entries}) == len(entries)
             and type(record["total"]) is int and type(record["detected"]) is int
             and len(record["outcomes"]) == record["total"] == record["detected"] == len(entries),
-            "Incomplete evidence-file critical mutation catalog")
+            "Incomplete critical mutation catalog")
     original = (root / source).read_text()
     for entry, result in zip(entries, record["outcomes"]):
         require(set(result) == {"id", "expectedTest", "mutatedSha256", "result", "exitCode",
@@ -684,7 +692,7 @@ def required_outputs(catalog):
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
-    names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json"))
+    names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json", "critical-mutations-ci-event.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -705,6 +713,7 @@ def main(folder):
     check_runtime_coverage(folder)
     check_shell_coverage(folder)
     check_critical_file_mutations(folder)
+    check_critical_ci_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_evaluator_coverage(folder, catalog)

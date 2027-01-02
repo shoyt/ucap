@@ -9,19 +9,26 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations
 
 
 class MutationEvidence(unittest.TestCase):
-    def test_reject_tampering(self):
-        source = "packages/evidence/src/files.ts"
-        catalog = "tests/evidence-file-mutations.json"
+    def test_evidence_files(self):
+        self.rejection_cases("evidence-files", "packages/evidence/src/files.ts",
+                             "tests/evidence-file-mutations.json", "tests/evidence-files.test.ts",
+                             ["packages/evidence/src/envelope.ts"], check_critical_file_mutations)
+
+    def test_ci_event(self):
+        self.rejection_cases("ci-event", "packages/core/src/ci-event.ts",
+                             "tests/ci-event-mutations.json", "tests/ci-event-invariants.test.ts",
+                             [], check_critical_ci_mutations)
+
+    def rejection_cases(self, label, source, catalog, suite, dependencies, verify):
         entries = json.loads((ROOT / catalog).read_text())
-        paths = [source, "packages/evidence/src/envelope.ts", catalog,
-                 "tests/evidence-files.test.ts", "tests/evidence-file-mutations.mjs"]
+        paths = [source, catalog, suite, "tests/evidence-file-mutations.mjs", *dependencies]
         original = (ROOT / source).read_text()
         # This is a mock verifier input, never counted as behavioral evidence.
-        report = {"scope": "partial-critical-catalog-evidence-files", "qualifies": False,
+        report = {"scope": f"partial-critical-catalog-{label}", "qualifies": False,
                   "materials": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths},
                   "baseline": {"exitCode": 0, "tests": sorted({e["expectedTest"] for e in entries})},
                   "total": len(entries), "detected": len(entries), "outcomes": []}
@@ -34,9 +41,9 @@ class MutationEvidence(unittest.TestCase):
                                        "assertionFailedTests": [entry["expectedTest"]]})
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            path = folder / "critical-mutations-evidence-files.json"
+            path = folder / f"critical-mutations-{label}.json"
             path.write_text(json.dumps(report))
-            check_critical_file_mutations(folder)
+            verify(folder)
             for change in (
                 lambda value: value.update(qualifies=True),
                 lambda value: value.update(detected=0),
@@ -52,7 +59,7 @@ class MutationEvidence(unittest.TestCase):
                 change(changed)
                 path.write_text(json.dumps(changed))
                 with self.assertRaises(ValueError):
-                    check_critical_file_mutations(folder)
+                    verify(folder)
 
 
 if __name__ == "__main__":
