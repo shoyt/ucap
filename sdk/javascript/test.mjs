@@ -355,7 +355,6 @@ test("polling and retry backoff preserve caller cancellation reasons", async (t)
   assert.equal(stub.mock.callCount(), 2);
 });
 
-
 test("preserves HTTP status for malformed errors without reflecting untrusted fields", async (t) => {
   let body;
   const stub = t.mock.method(globalThis, "fetch", async (_url, req) => {
