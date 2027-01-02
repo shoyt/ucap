@@ -41,6 +41,7 @@ export function log(event: string, fields: Record<string, string | number> = {})
   console.log(JSON.stringify({ event, time: new Date().toISOString(), ...fields }));
 }
 
+export * from "./ci-event.js";
 export * from "./guidance.js";
 export * from "./jobs.js";
 export * from "./profile.js";

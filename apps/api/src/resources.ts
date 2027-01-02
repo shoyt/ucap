@@ -1,15 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  type CiEvent,
   cancel,
+  ciFingerprint,
   type createPool,
   enqueue,
   evaluateSnapshot,
+  freshCiEvent,
   profileFor,
   rules,
   snapshot,
+  sourceFor,
   transaction,
   validateResult,
   validSourceBinding,
+  verifyCiEvent,
 } from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
 import type { Authenticator, Principal } from "@ucap/identity";
@@ -172,6 +177,77 @@ export class Resources {
     if (operation === "asset" && params.assetId) {
       await this.identity.require(actor, "asset.read", params.assetId);
       return this.asset(actor, params.assetId);
+    }
+    if (operation === "submitCiEvent" || operation === "getCiEvent") {
+      const assetId = params.assetId ?? "";
+      await this.identity.require(actor, "asset.read", assetId);
+      await this.identity.require(actor, "assessment.start", assetId);
+      if (operation === "getCiEvent") {
+        const { rows } = await this.pool.query(
+          'SELECT e.assessment_id AS id,e.event_id AS "eventId",j.status,e.binding_version AS version,e.issued_at::double precision AS "issuedAt",e.repository_id AS "repositoryId",e.commit_id AS commit,e.snapshot_digest AS "snapshotDigest",e.signature FROM ci_events e JOIN jobs j ON (j.organization_id,j.id)=(e.organization_id,e.assessment_id) WHERE e.organization_id=$1 AND e.asset_id=$2 AND e.actor_id=$3 AND e.event_id=$4',
+          [organizationId, assetId, userId, params.eventId],
+        );
+        if (!rows[0]) throw missing();
+        return rows[0];
+      }
+      const asset = await this.asset(actor, assetId);
+      const source = sourceFor(asset.fixture);
+      const event = input as CiEvent;
+      if (params["Idempotency-Key"] !== event.eventId) throw new Problem(400, "EVENT_KEY_MISMATCH");
+      if (
+        !source ||
+        snapshot(asset.fixture) !== asset.snapshotDigest ||
+        event.repositoryId !== source.repositoryId ||
+        event.commit !== source.commit ||
+        event.snapshotDigest !== asset.snapshotDigest
+      )
+        throw new Problem(409, "SOURCE_CHANGED");
+      const {
+        rows: [binding],
+      } = await this.pool.query<{ publicKey: string; version: number }>(
+        'SELECT public_key AS "publicKey",version FROM ci_bindings WHERE organization_id=$1 AND asset_id=$2 AND actor_id=$3 AND enabled',
+        [organizationId, assetId, userId],
+      );
+      const scope = { organizationId, assetId, userId };
+      if (
+        !binding ||
+        binding.version !== event.version ||
+        !verifyCiEvent(scope, event, binding.publicKey)
+      )
+        throw new Problem(403, "INVALID_CI_SIGNATURE");
+      if (!freshCiEvent(event.issuedAt, Math.floor(Date.now() / 1000)))
+        throw new Problem(409, "STALE_EVENT");
+      try {
+        const {
+          rows: [accepted],
+        } = await this.pool.query<{ id: string }>(
+          "SELECT accept_ci_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id",
+          [
+            actor.sessionId,
+            assetId,
+            event.eventId,
+            event.version,
+            event.repositoryId,
+            event.commit,
+            event.snapshotDigest,
+            event.issuedAt,
+            ciFingerprint(scope, event),
+            binding.publicKey,
+            event.signature,
+            correlationId,
+          ],
+        );
+        if (!accepted) throw new Problem(503, "UNAVAILABLE");
+        return { id: accepted.id };
+      } catch (err) {
+        if (err instanceof Error && "code" in err) {
+          if (err.code === "42501") throw new Problem(403, "FORBIDDEN");
+          if (err.code === "UQ001") throw new Problem(429, "QUEUE_FULL");
+          if (err.code === "P0001" && ["STALE_EVENT", "IDEMPOTENCY_CONFLICT"].includes(err.message))
+            throw new Problem(409, err.message);
+        }
+        throw err;
+      }
     }
     if (operation === "register" || operation === "start") {
       const key = params["Idempotency-Key"];

@@ -181,6 +181,8 @@ PY
     aiAsset=$selected
     aiBad=$run
     aiBadVersion=$(result=$report field version)
+  elif [[ "$fixture" == git-good ]]; then
+    gitAsset=$selected
   elif [[ "$fixture" == ucap ]]; then
     ucapAsset=$selected
     ucapRun=$run
@@ -364,6 +366,12 @@ for ((attempt=0; attempt<60; attempt++)); do
   sleep 1
 done
 request 200 GET runner-ready
+# A new signed service event must be claimed by the running trusted runner.
+# This suite intentionally runs against the disposable loopback project only.
+before_ci=$(sql 'SELECT count(*) FROM ci_events')
+printf '%s' "$token" | "$runner" tests/ci-event.mjs "$base" "$gitAsset" "$goodAsset" > "$UCAP_RESULTS/ci-event.json"
+[[ $(sql 'SELECT count(*) FROM ci_events') == "$((before_ci + 1))" ]]
+echo 'PASS signed CI event, scoped binding, replay, terminal gate and revocation'
 stop_dispatcher
 request 503 GET runner-ready
 echo 'PASS runner readiness expires after ungraceful death and recovers after restart' 

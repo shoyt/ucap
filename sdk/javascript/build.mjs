@@ -53,6 +53,8 @@ const routes = [
   ["get", "assets/{assetId}", "asset", "Asset"],
   ["post", "assets", "register", "ResourceId", "Registration"],
   ["post", "assets/{assetId}/assessments", "start", "ResourceId"],
+  ["post", "assets/{assetId}/ci-events", "submitCiEvent", "ResourceId", "CiEvent"],
+  ["get", "assets/{assetId}/ci-events/{eventId}", "getCiEvent", "CiEventStatus"],
   ["get", "assessments/{assessmentId}", "assessment", "Assessment"],
   ["post", "assessments/{assessmentId}/cancel", "cancel", "Status", "Cancel"],
   ["get", "evidence/{evidenceId}", "evidence", "Evidence"],
@@ -69,7 +71,7 @@ for (const [verb, path, id, output, input] of routes) {
     route.parameters.some(
       (p) => p.name === "Idempotency-Key" && p.required && p.schema.format === "uuid",
     ),
-    ["register", "start"].includes(id),
+    ["register", "start", "submitCiEvent"].includes(id),
   );
 }
 let source = `// Generated from UCAP OpenAPI ${spec.info.version}\n`;
@@ -78,6 +80,7 @@ for (const name of names)
 source += `
 export type Options = {baseUrl:string;timeoutMs?:number};
 export type Mutation = {key?:string;signal?:AbortSignal};
+export type CiGate = {eventId:string;assessmentId:string;status:Assessment["status"];gate:"pass"|"blocked";evidenceId?:string;reason?:string};
 export class UcapError extends Error {
   constructor(status:number,code:string,correlationId?:string);
   readonly status:number;
@@ -92,6 +95,9 @@ export class Ucap {
   start(assetId:string,options?:Mutation):Promise<ResourceId>;
   assets(signal?:AbortSignal):Promise<AssetRegistry>;
   asset(assetId:string,signal?:AbortSignal):Promise<Asset>;
+  submitCiEvent(assetId:string,event:CiEvent,signal?:AbortSignal):Promise<ResourceId>;
+  ciEvent(assetId:string,eventId:string,signal?:AbortSignal):Promise<CiEventStatus>;
+  ciGate(assetId:string,event:CiEvent,options?:{timeoutMs?:number;signal?:AbortSignal}):Promise<CiGate>;
   assessment(id:string,signal?:AbortSignal):Promise<Assessment>;
   wait(id:string,options?:{timeoutMs?:number;signal?:AbortSignal}):Promise<Assessment>;
   cancel(id:string,version:Cancel["version"],signal?:AbortSignal):Promise<Status>;

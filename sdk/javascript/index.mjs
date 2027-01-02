@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 
 export class UcapError extends Error {
   constructor(status, code, correlationId) {
@@ -111,6 +112,63 @@ export class Ucap {
   }
   start(id, { key = randomUUID(), signal } = {}) {
     return this.#send("POST", `assets/${uuid(id)}/assessments`, undefined, signal, key);
+  }
+  submitCiEvent(assetId, event, signal) {
+    return this.#send(
+      "POST",
+      `assets/${uuid(assetId)}/ci-events`,
+      event,
+      signal,
+      uuid(event.eventId),
+    );
+  }
+  ciEvent(assetId, eventId, signal) {
+    return this.#send(
+      "GET",
+      `assets/${uuid(assetId)}/ci-events/${uuid(eventId)}`,
+      undefined,
+      signal,
+    );
+  }
+  async ciGate(assetId, event, { timeoutMs = 120000, signal } = {}) {
+    const receipt = await this.ciEvent(assetId, event.eventId, signal);
+    if (
+      [
+        "eventId",
+        "version",
+        "issuedAt",
+        "repositoryId",
+        "commit",
+        "snapshotDigest",
+        "signature",
+      ].some((field) => receipt[field] !== event[field])
+    )
+      throw new UcapError(200, "CI_RECEIPT_MISMATCH");
+    const assessment = await this.wait(uuid(receipt.id), { timeoutMs, signal });
+    if (assessment.assessmentId !== receipt.id || assessment.assetId !== assetId)
+      throw new UcapError(200, "CI_LINEAGE_MISMATCH");
+    const result = { eventId: event.eventId, assessmentId: receipt.id, status: assessment.status };
+    if (assessment.status !== "completed")
+      return { ...result, gate: "blocked", reason: "ASSESSMENT_NOT_COMPLETED" };
+    const report = assessment.report;
+    const manifest = report?.manifest;
+    if (
+      !manifest ||
+      manifest.assessmentId !== receipt.id ||
+      manifest.assetId !== assetId ||
+      manifest.snapshotDigest !== event.snapshotDigest ||
+      manifest.source?.repositoryId !== event.repositoryId ||
+      manifest.source?.commit !== event.commit ||
+      !["pass", "blocked"].includes(report.gate)
+    )
+      throw new UcapError(200, "CI_LINEAGE_MISMATCH");
+    const evidence = await this.evidence(uuid(report.evidenceId), signal);
+    if (
+      evidence.evidenceId !== report.evidenceId ||
+      !isDeepStrictEqual(evidence.manifest, manifest)
+    )
+      throw new UcapError(200, "CI_EVIDENCE_MISMATCH");
+    return { ...result, gate: report.gate, evidenceId: evidence.evidenceId };
   }
   assessment(id, signal) {
     return this.#send("GET", `assessments/${uuid(id)}`, undefined, signal);

@@ -36,6 +36,8 @@ The next local source-only run after extracting the static evaluator checks and 
 
 The next source-only run, including the dedicated runner status command and pinned synthetic Git lineage checks, passed 155 tests (six database-dependent skipped). The 41-file inventory measured 378/1742 lines (21.69%) and 405/1796 branch paths (22.55%). The small line percentage change reflects additional unmeasured runner-process code rather than a waiver or full-system regression measurement. Local Git adapter tests independently check bounded source objects but are Python tests outside this coverage inventory.
 
+The signed CI event increment passed 168 unit tests (six database-dependent skipped), eight SDK tests, and 16 isolated launcher tests locally. Its unit-only inventory covers 393/1832 lines (21.45%) and 430/1903 branch paths (22.59%) across 43 files, before the final receipt-comparison adjustment. An embedded PostgreSQL 18-migration probe tested scoped binding, exact replay, conflict, stale event, direct-write denial, and revocation; it is not hosted PostgreSQL, concurrent qualification, or a production database support claim. Hosted Git-source candidate [53222786011](https://github.com/shoyt/ucap/actions/runs/53222786011) failed at the isolated launcher import; a trusted script-directory import and an isolated-process regression were added.
+
 The ordinary build and tests also passed; npm audit
 returned zero npm advisories for the resolved package dependency inventory.
 The existing static checker reported 16 descending-specificity warnings

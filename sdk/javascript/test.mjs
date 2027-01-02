@@ -88,3 +88,98 @@ test("cancellation sends only the current version", async (t) => {
   const client = new Ucap({ baseUrl, token: "private" });
   assert.deepEqual(await client.cancel(id, 3), { status: "ok" });
 });
+
+test("CI delivery uses the event ID as its mutation key and reconciles exact receipt", async (t) => {
+  const assetId = randomUUID();
+  const event = {
+    eventId: randomUUID(),
+    version: 1,
+    issuedAt: 123,
+    repositoryId: "ucap.synthetic.git.good.v1",
+    commit: "a".repeat(40),
+    snapshotDigest: "b".repeat(64),
+    signature: "c".repeat(128),
+  };
+  const id = randomUUID();
+  const evidenceId = randomUUID();
+  const manifest = {
+    assetId,
+    assessmentId: id,
+    snapshotDigest: event.snapshotDigest,
+    source: { repositoryId: event.repositoryId, commit: event.commit },
+  };
+  const stub = t.mock.method(globalThis, "fetch", async (url, req) => {
+    if (req.method === "POST") {
+      assert.equal(url, `${baseUrl}/assets/${assetId}/ci-events`);
+      assert.equal(req.headers["Idempotency-Key"], event.eventId);
+      assert.deepEqual(JSON.parse(req.body), event);
+      return Response.json({ id });
+    }
+    if (url.endsWith(`ci-events/${event.eventId}`))
+      return Response.json({ ...event, id, status: "completed" });
+    if (url.endsWith(`assessments/${id}`))
+      return Response.json({
+        assessmentId: id,
+        assetId,
+        status: "completed",
+        report: { gate: "pass", manifest, evidenceId },
+      });
+    assert.equal(url, `${baseUrl}/evidence/${evidenceId}`);
+    return Response.json({
+      evidenceId,
+      manifest: Object.fromEntries(Object.entries(manifest).reverse()),
+    });
+  });
+  const client = new Ucap({ baseUrl, token: "private" });
+  assert.deepEqual(await client.submitCiEvent(assetId, event), { id });
+  assert.deepEqual(await client.ciGate(assetId, event), {
+    eventId: event.eventId,
+    assessmentId: id,
+    status: "completed",
+    gate: "pass",
+    evidenceId,
+  });
+  await assert.rejects(
+    client.ciGate(assetId, { ...event, issuedAt: 124 }),
+    (e) => e.code === "CI_RECEIPT_MISMATCH",
+  );
+  assert.equal(stub.mock.callCount(), 5);
+});
+
+test("CI gate never passes failed jobs or mismatched evidence", async (t) => {
+  const assetId = randomUUID(),
+    id = randomUUID(),
+    evidenceId = randomUUID();
+  const event = {
+    eventId: randomUUID(),
+    version: 1,
+    issuedAt: 123,
+    repositoryId: "ucap.synthetic.git.good.v1",
+    commit: "a".repeat(40),
+    snapshotDigest: "b".repeat(64),
+    signature: "c".repeat(128),
+  };
+  const manifest = {
+    assetId,
+    assessmentId: id,
+    snapshotDigest: event.snapshotDigest,
+    source: { repositoryId: event.repositoryId, commit: event.commit },
+  };
+  let mode = "failed";
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith(`ci-events/${event.eventId}`))
+      return Response.json({ ...event, id, status: "completed" });
+    if (url.endsWith(`assessments/${id}`))
+      return Response.json({
+        assessmentId: id,
+        assetId,
+        status: mode === "failed" ? "failed" : "completed",
+        report: mode === "failed" ? null : { gate: "pass", manifest, evidenceId },
+      });
+    return Response.json({ evidenceId, manifest: { ...manifest, snapshotDigest: "wrong" } });
+  });
+  const client = new Ucap({ baseUrl, token: "private" });
+  assert.equal((await client.ciGate(assetId, event)).gate, "blocked");
+  mode = "mismatch";
+  await assert.rejects(client.ciGate(assetId, event), (e) => e.code === "CI_EVIDENCE_MISMATCH");
+});

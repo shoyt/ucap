@@ -57,6 +57,14 @@ export async function administer(
   const { organizationId, userId, sessionId } = actor;
   const allowed = await pool.query("SELECT 1 WHERE access_operator($1)=$2", [sessionId, userId]);
   if (!allowed.rowCount) throw new Problem(403, "FORBIDDEN");
+  if (operation === "adminGetCiBinding") {
+    const result = await pool.query(
+      'SELECT actor_id AS "serviceId",public_key AS "publicKey",enabled,version FROM ci_bindings WHERE organization_id=$1 AND asset_id=$2',
+      [organizationId, params.assetId],
+    );
+    if (!result.rowCount) throw new Problem(404, "NOT_FOUND");
+    return result.rows[0];
+  }
   if (operation === "adminAccess") {
     const result = await pool.query(snapshot, [organizationId, userId, sessionId]);
     if (!result.rowCount) throw new Problem(409, "CONSOLE_LIMIT");
@@ -67,6 +75,16 @@ export async function administer(
   if (local && hashing >= 1) throw new Problem(429, "RATE_LIMIT");
   if (local) hashing++;
   try {
+    if (operation === "adminSetCiBinding") {
+      const result = await pool.query("SELECT apply_ci_binding($1,$2,$3,$4,$5) AS value", [
+        sessionId,
+        params["Idempotency-Key"],
+        correlationId,
+        params.assetId,
+        data,
+      ]);
+      return result.rows[0].value;
+    }
     if (operation === "adminKeyStatus" || operation === "adminKeyRotation") {
       const status = await pool.query("SELECT rotation_status($1) AS value", [sessionId]);
       if (operation === "adminKeyStatus") return status.rows[0].value;

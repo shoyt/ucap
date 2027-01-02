@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import uuid
 
 SCREENS = (
     "ai-static", "ai-static-mobile", "users", "teams", "services-mobile", "rotation-mobile", "rotation", "assets",
@@ -64,8 +65,26 @@ def check_browser(folder):
     ], "Incomplete evidence read trace")
 
 
+def check_ci_event(folder, catalog):
+    data = json.loads((folder / "ci-event.json").read_text())
+    require(data["scope"] == "synthetic" and data["gate"] == "pass"
+            and data["identicalDeliveryCount"] == 4, "Incomplete signed CI gate result")
+    for key in ("eventId", "assessmentId", "assetId", "evidenceId"):
+        require(str(uuid.UUID(data[key])) == data[key], "Invalid signed CI identity")
+    fixture = json.loads((folder / "git-good.json").read_text())
+    require(data["assetId"] == fixture["assessment"]["assetId"]
+            and data["assessmentId"] != fixture["assessment"]["assessmentId"]
+            and data["evidenceId"] != fixture["evidence"]["evidenceId"], "CI event not a new scoped assessment")
+    source = fixture["evidence"]["manifest"]["source"]
+    require(data["source"] == {"repositoryId": source["repositoryId"], "commit": source["commit"],
+                               "snapshotDigest": catalog["git-good"]}, "CI source mismatch")
+    for key in ("signatureTamperRejected", "scopeRejected", "staleRejected", "conflictingReplayRejected",
+                "bindingRevocationRejected", "credentialRevocationRejected"):
+        require(data[key] is True, "Missing signed CI negative control")
+
+
 def required_outputs(catalog):
-    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)
@@ -76,6 +95,7 @@ def main(folder):
     catalog = json.loads(Path("contracts/fixtures.json").read_text())
     compare_reports(folder, catalog)
     check_browser(folder)
+    check_ci_event(folder, catalog)
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name

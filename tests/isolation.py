@@ -2,6 +2,7 @@
 import json
 import os
 import stat
+import subprocess
 from types import SimpleNamespace
 from pathlib import Path
 import sys
@@ -157,6 +158,12 @@ class Transport(unittest.TestCase):
 
 
 class Operator(unittest.TestCase):
+    def test_isolated_entrypoint_resolves_trusted_module(self):
+        run = subprocess.run([sys.executable, '-I', '-B', str(launcher.ROOT / 'scripts/launcher.py'),
+                              '--invalid'], capture_output=True, check=False, timeout=5)
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stderr.strip(), b'Usage: scripts/assess.sh [--serve]')
+
     def test_refuse_missing_image_before_claim(self):
         with patch.object(launcher, 'runtime', side_effect=launcher.Refused), \
              patch.object(launcher, 'worker') as worker, self.assertRaises(launcher.Refused):

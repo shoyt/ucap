@@ -85,3 +85,5 @@ GitHub Actions runs the local and isolated directory suites. UCAP is under devel
 Use the [exact-revision reviewer guide](docs/assessments/AI_REVIEW.md) and the hosted source inventory to inspect the complete committed tree without executing repository content or accessing local secrets.
 
 The `git-good` synthetic source exercises immutable read-only Git ingestion, including exact commit and content lineage in authenticated evidence. See [repository source policy](docs/repository-sources.md). It does not authorize arbitrary repositories or Git remotes.
+
+The [signed synthetic CI integration](docs/ci-integration.md) adds scoped Ed25519 event delivery, durable idempotent dispatch and a fail-closed evidence gate for that pinned source. The provider retains its private signing key. Hosted qualification of this increment is pending; arbitrary live CI and repository access remain outside the authorized synthetic scope.

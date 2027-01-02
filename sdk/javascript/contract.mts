@@ -9,3 +9,8 @@ export async function typedExample(client:Ucap) {
 }
 // @ts-expect-error a registration must explicitly authorize read-only collection
 void ((client:Ucap)=>client.register({name:"Invalid",fixture:"good"}));
+
+export async function signedCiExample(client:Ucap,assetId:string,event:import("@ucap/client").CiEvent) {
+ await client.submitCiEvent(assetId,event);
+ return client.ciGate(assetId,event);
+}
