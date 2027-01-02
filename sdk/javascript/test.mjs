@@ -183,3 +183,147 @@ test("CI gate never passes failed jobs or mismatched evidence", async (t) => {
   mode = "mismatch";
   await assert.rejects(client.ciGate(assetId, event), (e) => e.code === "CI_EVIDENCE_MISMATCH");
 });
+
+test("rejects every noncanonical transport URL and invalid deadline", () => {
+  for (const invalid of [
+    "https://127.0.0.1:3710/v1",
+    "http://localhost:3710/v1",
+    "http://127.0.0.1:3710/v1/",
+    "http://user:password@127.0.0.1:3710/v1",
+    "http://127.0.0.1:3710/v1?extra=1",
+    "http://127.0.0.1:3710/v1#fragment",
+  ])
+    assert.throws(() => new Ucap({ baseUrl: invalid, token: "fixture" }), TypeError);
+  for (const timeoutMs of [0, 120001, 1.5, NaN])
+    assert.throws(() => new Ucap({ baseUrl, token: "fixture", timeoutMs }), TypeError);
+});
+
+test("login establishes a bearer and unsuccessful logout still clears it", async (t) => {
+  const stub = t.mock.method(globalThis, "fetch", async (url, req) => {
+    if (req.method === "POST") {
+      assert.equal(url, `${baseUrl}/session`);
+      assert.equal(req.headers.Authorization, undefined);
+      assert.deepEqual(JSON.parse(req.body), { username: "fixture", password: "not-real" });
+      return Response.json({ token: "fixture-token" });
+    }
+    assert.equal(req.headers.Authorization, "Bearer fixture-token");
+    if (req.method === "DELETE") {
+      assert.equal(url, `${baseUrl}/session`);
+      return Response.json({ code: "UNAVAILABLE" }, { status: 503 });
+    }
+    assert.equal(url, `${baseUrl}/assets`);
+    return Response.json({ assets: [] });
+  });
+  const client = await Ucap.login({ baseUrl }, { username: "fixture", password: "not-real" });
+  assert.deepEqual(await client.assets(), { assets: [] });
+  await assert.rejects(client.logout(), { code: "UNAVAILABLE" });
+  await assert.rejects(client.assets(), { code: "NO_SESSION" });
+  assert.equal(stub.mock.callCount(), 3);
+});
+
+test("login rejects malformed session tokens without retry", async (t) => {
+  let token;
+  const stub = t.mock.method(globalThis, "fetch", async () => Response.json({ token }));
+  for (token of [undefined, "", 1])
+    await assert.rejects(
+      Ucap.login({ baseUrl }, { username: "fixture", password: "not-real" }),
+      { code: "INVALID_SESSION" },
+    );
+  assert.equal(stub.mock.callCount(), 3);
+});
+
+test("asset lookup and assessment submission use bounded UUID paths and mutation keys", async (t) => {
+  const id = randomUUID();
+  const stub = t.mock.method(globalThis, "fetch", async (url, req) => {
+    if (req.method === "GET") assert.equal(url, `${baseUrl}/assets/${id}`);
+    else {
+      assert.equal(url, `${baseUrl}/assets/${id}/assessments`);
+      assert.match(req.headers["Idempotency-Key"], /^[a-f0-9-]{36}$/i);
+      assert.equal(req.body, undefined);
+    }
+    return Response.json({ id });
+  });
+  const client = new Ucap({ baseUrl, token: "fixture" });
+  assert.deepEqual(await client.asset(id), { id });
+  assert.deepEqual(await client.start(id), { id });
+  assert.throws(() => client.asset(null), TypeError);
+  await assert.rejects(client.start(id, { key: "invalid" }), TypeError);
+  assert.equal(stub.mock.callCount(), 2);
+});
+
+test("wait validates its deadline and stops while an assessment remains queued", async (t) => {
+  const id = randomUUID();
+  const stub = t.mock.method(globalThis, "fetch", async () => Response.json({ status: "queued" }));
+  const client = new Ucap({ baseUrl, token: "fixture" });
+  for (const timeoutMs of [0, 3600001, 1.5])
+    await assert.rejects(client.wait(id, { timeoutMs }), TypeError);
+  assert.equal(stub.mock.callCount(), 0);
+  await assert.rejects(client.wait(id, { timeoutMs: 100 }), { name: "TimeoutError" });
+  assert.equal(stub.mock.callCount(), 1);
+});
+
+test("CI gate rejects mismatched assessment identity, source, result, and evidence identity", async (t) => {
+  const assetId = randomUUID();
+  const id = randomUUID();
+  const evidenceId = randomUUID();
+  const event = {
+    eventId: randomUUID(),
+    version: 1,
+    issuedAt: 123,
+    repositoryId: "ucap.synthetic.git.good.v1",
+    commit: "a".repeat(40),
+    snapshotDigest: "b".repeat(64),
+    signature: "c".repeat(128),
+  };
+  const manifest = {
+    assetId,
+    assessmentId: id,
+    snapshotDigest: event.snapshotDigest,
+    source: { repositoryId: event.repositoryId, commit: event.commit },
+  };
+  const initial = {
+    assessmentId: id,
+    assetId,
+    status: "completed",
+    report: { gate: "pass", manifest, evidenceId },
+  };
+  let assessment = initial;
+  let evidence = { evidenceId, manifest };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith(`ci-events/${event.eventId}`)) return Response.json({ ...event, id });
+    if (url.endsWith(`assessments/${id}`)) return Response.json(assessment);
+    return Response.json(evidence);
+  });
+  const client = new Ucap({ baseUrl, token: "fixture" });
+  for (const changed of [
+    { ...initial, assessmentId: randomUUID() },
+    { ...initial, assetId: randomUUID() },
+    { ...initial, report: null },
+    { ...initial, report: { ...initial.report, gate: "unknown" } },
+    ...[
+      { assessmentId: randomUUID() },
+      { assetId: randomUUID() },
+      { snapshotDigest: "0".repeat(64) },
+      { source: null },
+      { source: { ...manifest.source, repositoryId: "wrong" } },
+      { source: { ...manifest.source, commit: "0".repeat(40) } },
+    ].map((change) => ({
+      ...initial,
+      report: { ...initial.report, manifest: { ...manifest, ...change } },
+    })),
+  ]) {
+    assessment = changed;
+    await assert.rejects(client.ciGate(assetId, event), { code: "CI_LINEAGE_MISMATCH" });
+  }
+  assessment = initial;
+  evidence = { evidenceId: randomUUID(), manifest };
+  await assert.rejects(client.ciGate(assetId, event), { code: "CI_EVIDENCE_MISMATCH" });
+  assessment = { ...initial, status: "canceled", report: null };
+  assert.deepEqual(await client.ciGate(assetId, event), {
+    eventId: event.eventId,
+    assessmentId: id,
+    status: "canceled",
+    gate: "blocked",
+    reason: "ASSESSMENT_NOT_COMPLETED",
+  });
+});

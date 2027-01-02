@@ -18,7 +18,7 @@ npm run build -w @ucap/web
 node tests/browser-coverage-check.mjs
 python3 -I -B tests/browser-coverage-proof.py
 python3 -I -B tests/runtime-coverage.py
-bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
+UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 UCAP_RUNTIME_COVERAGE=1 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
 bash scripts/check-evidence.sh
@@ -36,6 +36,7 @@ fi
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs
 python3 -I -B tests/coverage-lines.py
+python3 -I -B tests/sdk-coverage-proof.py
 node tests/merge-runtime-coverage.mjs "$UCAP_RESULTS"
 # The provenance verifier permits only exact top-level artifact names.
 cp "$UCAP_RESULTS/coverage-vitest/coverage-final.json" "$UCAP_RESULTS/coverage-vitest-raw.json"

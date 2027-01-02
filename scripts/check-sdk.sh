@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node sdk/javascript/build.mjs
-node --test --test-isolation=none sdk/javascript/test.mjs
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  python3 -I -B tests/sdk-native-coverage.py "${UCAP_RESULTS:?}/sdk-native-coverage.json"
+else
+  node sdk/javascript/build.mjs
+  node --test --test-isolation=none sdk/javascript/test.mjs
+fi
 work=$(mktemp -d)
 export npm_config_cache="$work/cache"
 trap 'rm -rf -- "$work"' EXIT

@@ -277,6 +277,47 @@ async function main(folder) {
       }
     }
   }
+  const sdkPaths = ["sdk/javascript/build.mjs", "sdk/javascript/index.mjs"];
+  const sdkSources = Object.fromEntries(
+    sdkPaths.map((path) => {
+      const digest = hash(readFileSync(join(root, path)));
+      assert.equal(unitInventory[path]?.sha256, digest, "SDK source identity drift");
+      return [path, digest];
+    }),
+  );
+  const sdk = json(join(folder, "sdk-native-coverage.json"));
+  assert.equal(sdk.scope, "disposable-sdk-native-raw-v8");
+  assert.equal(sdk.qualifies, false);
+  assert.deepEqual(sdk.sourceInventory, sdkSources);
+  assert.deepEqual(Object.keys(sdk.commands).sort(), ["build", "native"]);
+  for (const [command, path] of [["build", sdkPaths[0]], ["native", sdkPaths[1]]]) {
+    assert.deepEqual(Object.keys(sdk.commands[command]), [path]);
+    const record = sdk.commands[command][path];
+    assert.equal(record.sha256, sdkSources[path]);
+    const full = join(root, path);
+    const code = readFileSync(full, "utf8");
+    const converted = Object.values(
+      await convert({
+        code,
+        ast: await parseAstAsync(code),
+        coverage: { url: pathToFileURL(full).href, functions: record.functions },
+      }),
+    );
+    assert.equal(converted.length, 1);
+    const data = converted[0];
+    assert.equal(resolve(data.path), full);
+    const unitFile = report.get(path);
+    assert.ok(unitFile);
+    const lineFile = lines.get(path);
+    unionLines(lineFile.runtime, sourceLines(data, lineFile.maxLine));
+    reconciliations.push({
+      suite: command,
+      service: "sdk-native",
+      phase: "final",
+      source: path,
+      ...mergeExact(unitFile, data),
+    });
+  }
   const merged = Object.fromEntries([...report.values()].map((data) => [data.path, data]));
   const summary = createCoverageMap(merged).getCoverageSummary().data;
   for (const metric of ["lines", "statements", "functions", "branches"]) {
@@ -311,6 +352,7 @@ async function main(folder) {
           ]),
         ),
         browserMaps: browserMapEvidence(browserBuilds),
+        sdkSources,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",

@@ -211,6 +211,42 @@ def check_runtime_coverage(folder):
                     require(script["sha256"] == inventory[path], "Process coverage build mismatch")
 
 
+SDK_NATIVE = {"build": "sdk/javascript/build.mjs", "native": "sdk/javascript/index.mjs"}
+
+
+def check_sdk_coverage(folder):
+    report = json.loads((folder / "sdk-native-coverage.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    require(set(report) == {"scope", "qualifies", "sourceInventory", "commands"}
+            and report["scope"] == "disposable-sdk-native-raw-v8" and report["qualifies"] is False
+            and set(report["commands"]) == set(SDK_NATIVE), "Invalid SDK scope")
+    expected = {}
+    for command, path in SDK_NATIVE.items():
+        code = Path(path).read_bytes()
+        digest = hashlib.sha256(code).hexdigest()
+        expected[path] = digest
+        require(unit["files"][path]["sha256"] == digest, "SDK source bytes mismatch")
+        records = report["commands"][command]
+        require(set(records) == {path}, "Unexpected SDK source inventory")
+        script = records[path]
+        require(set(script) == {"sha256", "functions"} and script["sha256"] == digest,
+                "SDK source digest mismatch")
+        limit = len(code.decode("utf-8").encode("utf-16-le")) // 2
+        executed = False
+        for fn in script["functions"]:
+            require(set(fn) == {"functionName", "isBlockCoverage", "ranges"}
+                    and isinstance(fn["functionName"], str) and len(fn["functionName"]) <= 512
+                    and type(fn["isBlockCoverage"]) is bool and fn["ranges"], "Invalid SDK function")
+            for entry in fn["ranges"]:
+                require(set(entry) == {"startOffset", "endOffset", "count"}
+                        and all(type(value) is int for value in entry.values())
+                        and 0 <= entry["startOffset"] < entry["endOffset"] <= limit
+                        and entry["count"] >= 0, "Invalid SDK range")
+                executed = executed or entry["count"] > 0
+        require(executed, "Missing SDK execution")
+    require(report["sourceInventory"] == expected, "SDK inventory drift")
+
+
 def check_runtime_overlay(folder):
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
@@ -242,6 +278,10 @@ def check_runtime_overlay(folder):
                     and unit["files"][path]["sha256"] == digest, "Untrusted browser source mapping")
             mapped_web.add(path)
     require(mapped_web, "No first-party browser source mapped")
+    sdk = json.loads((folder / "sdk-native-coverage.json").read_text())
+    require(overlay["sdkSources"] == sdk["sourceInventory"], "SDK overlay source mismatch")
+    require(all(row["source"] in overlay["sdkSources"] for row in overlay["reconciliations"]
+                if row["service"] == "sdk-native"), "Unexpected SDK overlay source")
     require(all(row["source"] in mapped_web for row in overlay["reconciliations"] if row["service"] == "browser"),
             "Browser reconciliation includes untrusted source")
 
@@ -257,6 +297,7 @@ def check_runtime_lines(folder):
     require(set(report["files"]) == set(unit["files"]), "Line inventory drift")
     mapped = {entry["original"] for entry in overlay["maps"].values()}
     mapped.update(path for entry in overlay["browserMaps"].values() for path in entry["firstPartySources"])
+    mapped.update(overlay["sdkSources"])
     summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
     raw_paths = set()
     for path, data in report["files"].items():
@@ -296,6 +337,7 @@ def required_outputs(catalog):
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
+    names.append("sdk-native-coverage.json")
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
@@ -311,8 +353,15 @@ def main(folder):
     check_browser_coverage(folder)
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
+    check_sdk_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
+    # Public, bounded numeric diagnostics only; the artifacts retain the full evidence.
+    overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
+    lines = json.loads((folder / "coverage-runtime-lines.json").read_text())
+    print("Coverage measurement (not qualification):", json.dumps({
+        "exactLocations": overlay["summary"], "sourceLineUnion": lines["summary"]
+    }, sort_keys=True))
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name
