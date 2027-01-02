@@ -52,5 +52,42 @@ class DecisionInventoryProof(unittest.TestCase):
                     check_decision_inventory(folder)
 
 
+    def test_optional_decision_modes_retain_unsupported_edges(self):
+        name = "apps/api/src/main.ts"
+        source = (ROOT / name).read_bytes()
+        digest = hashlib.sha256(source).hexdigest()
+        code = source.decode("utf-8")
+        start = len(code[:code.index("route?.id")].encode("utf-16-le")) // 2
+        row = {"id": f"optional:{start}:{start + 9}", "kind": "optional",
+               "start": start, "end": start + 9, "anchorStart": start,
+               "anchorEnd": start + 5, "mode": "nullish", "edges": ["nullish", "present"]}
+        report = {"scope": "js-ts-syntactic-decision-inventory", "qualifies": False,
+                  "measurement": "not-yet-reconciled", "sourceFiles": 1, "decisionCount": 1,
+                  "edgeCount": 2, "instrumentableEdges": 2,
+                  "files": {name: {"sha256": digest, "length": len(code.encode("utf-16-le")) // 2,
+                                   "decisions": [row]}}}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "coverage-vitest-inventory.json").write_text(
+                json.dumps({"sourceFiles": 1, "files": {name: {"sha256": digest}}}))
+            path = folder / "decision-inventory.json"
+            path.write_text(json.dumps(report))
+            check_decision_inventory(folder)
+            row["mode"] = None
+            report["instrumentableEdges"] = 0
+            path.write_text(json.dumps(report))
+            check_decision_inventory(folder)
+            row["mode"] = "boolean"
+            report["instrumentableEdges"] = 2
+            path.write_text(json.dumps(report))
+            with self.assertRaises(ValueError):
+                check_decision_inventory(folder)
+            row["mode"] = "nullish"
+            row["edges"] = ["false", "true"]
+            path.write_text(json.dumps(report))
+            with self.assertRaises(ValueError):
+                check_decision_inventory(folder)
+
+
 if __name__ == "__main__":
     unittest.main()

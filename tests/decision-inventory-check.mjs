@@ -41,7 +41,7 @@ assert.deepEqual(counts, {
   switch: 1,
   while: 1,
 });
-assert.equal(rows.filter((row) => row.mode).length, 7);
+assert.equal(rows.filter((row) => row.mode).length, 8);
 assert.ok(rows.every((row) => row.start <= row.anchorStart && row.anchorEnd <= row.end));
 assert.throws(() => inventorySource("invalid.ts", "if ("));
 assert.deepEqual(inventorySource("empty-switch.js", "switch (x) {}")[0].edges, ["no-match"]);
@@ -81,6 +81,53 @@ const actual = runInNewContext(instrument(code, "fixture.js", instrumentedRows),
 assert.equal(actual, runInNewContext(code));
 for (const row of instrumentedRows) {
   assert.deepEqual([...seen.get(row.id)].sort(), [...row.edges].sort());
+}
+// Both optional outcomes must be real reached decisions. The outer member
+// of a continued optional chain and the member-call edge remain unsupported.
+const optional = `
+"use strict";
+function evaluate(obj, callback) {
+  const log = [];
+  function note(value) { log.push(value); return value; }
+  const method = obj?.method?.(note("method argument"));
+  const nested = obj?.inner?.value;
+  const computed = obj?.[note("marker")];
+  const called = callback?.(note("callback argument"));
+  return [method, nested, computed, called, log];
+}
+let reads = 0;
+const target = {
+  marker: "receiver",
+  inner: { value: 7 },
+  get method() { reads++; return function (x) { return this.marker + x; }; },
+};
+function callback(x) { return [this === undefined, x]; }
+JSON.stringify([
+  evaluate(target, callback),
+  evaluate(null, undefined),
+  evaluate({ method: null, inner: null }, callback),
+  reads,
+]);
+`;
+const optionalRows = inventorySource("optional.js", optional);
+assert.equal(optionalRows.length, 6);
+assert.equal(optionalRows.filter((row) => row.mode === "nullish").length, 4);
+assert.equal(optionalRows.filter((row) => row.mode === null).length, 2);
+const optionalSeen = new Map();
+const optionalResult = runInNewContext(instrument(optional, "optional.js", optionalRows), {
+  __ucapDecisionProbe(path, id, mode, value) {
+    assert.equal(path, "optional.js");
+    assert.ok(optionalRows.some((row) => row.id === id && row.mode === "nullish"));
+    assert.equal(mode, "nullish");
+    if (!optionalSeen.has(id)) optionalSeen.set(id, new Set());
+    optionalSeen.get(id).add(value === null || value === undefined ? "nullish" : "present");
+    return value;
+  },
+});
+assert.equal(optionalResult, runInNewContext(optional));
+for (const row of optionalRows) {
+  if (row.mode === null) assert.equal(optionalSeen.has(row.id), false);
+  else assert.deepEqual([...optionalSeen.get(row.id)].sort(), [...row.edges].sort());
 }
 assert.throws(() => instrument("__ucapDecisionProbe", "fixture.js", []));
 console.log("PASS independent syntactic inventory and nested expression instrumentation fixture");

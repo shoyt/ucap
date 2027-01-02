@@ -76,9 +76,22 @@ export function inventorySource(path, source) {
       const info = logical.get(node.operator);
       if (info) add(info[0], node, node.left, info[1], info[2]);
     } else if (node.type === "OptionalMemberExpression" && node.optional) {
-      add("optional", node, node.object, null, nullish);
+      // Wrapping a continued optional chain would turn an unreached later
+      // decision into a nullish observation. Probe only its independent base.
+      const continued = ["OptionalMemberExpression", "OptionalCallExpression"].includes(
+        node.object.type,
+      );
+      add("optional", node, node.object, continued ? null : "nullish", nullish);
     } else if (node.type === "OptionalCallExpression" && node.optional) {
-      add("optional", node, node.callee, null, nullish);
+      // A member callee must keep its property reference and receiver.
+      // An identifier in a strict module has no such receiver to preserve.
+      add(
+        "optional",
+        node,
+        node.callee,
+        node.callee.type === "Identifier" ? "nullish" : null,
+        nullish,
+      );
     } else if (node.type === "AssignmentPattern") {
       add("default", node, node.right, null, defaults);
     }

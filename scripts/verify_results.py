@@ -1183,7 +1183,6 @@ def check_decision_inventory(folder):
     specifications.update({kind: (None, ["false", "true"]) for kind in ("and-assignment", "or-assignment")})
     specifications.update({"nullish": ("nullish", ["nullish", "present"]),
                            "nullish-assignment": (None, ["nullish", "present"]),
-                           "optional": (None, ["nullish", "present"]),
                            "default": (None, ["undefined", "provided"])})
     specifications.update({kind: (None, ["next", "done"]) for kind in ("for-of", "for-await-of", "for-in")})
     totals = {"decisionCount": 0, "edgeCount": 0, "instrumentableEdges": 0}
@@ -1218,6 +1217,9 @@ def check_decision_inventory(folder):
                         and [int(case[2]) for case in cases] == sorted({int(case[2]) for case in cases})
                         and sum(case[1] == "default" for case in cases) + labels.count("no-match") == 1
                         and ("no-match" not in labels or labels[-1] == "no-match"), "Invalid switch edges")
+            elif row["kind"] == "optional":
+                require(row["mode"] in (None, "nullish") and row["edges"] == ["nullish", "present"],
+                        "Invalid optional decision instrumentation")
             else:
                 require(row["kind"] in specifications
                         and (row["mode"], row["edges"]) == specifications[row["kind"]],
@@ -1288,6 +1290,7 @@ def check_decision_trace(folder):
 
 
 def check_browser_decision_trace(folder):
+    root = Path(__file__).resolve().parents[1]
     raw = (folder / "decision-inventory.json").read_bytes()
     inventory = json.loads(raw)
     manifest_raw = (folder / "decision-browser-build.json").read_bytes()
@@ -1299,12 +1302,22 @@ def check_browser_decision_trace(folder):
             and isinstance(manifest["transformed"], dict) and "apps/web/src/main.tsx" in manifest["transformed"],
             "Invalid diagnostic build scope")
     transformed = manifest["transformed"]
+    require(set(transformed) == {path for path in inventory["files"] if path.startswith("apps/web/src/")},
+            "Incomplete diagnostic browser source inventory")
     for path, data in transformed.items():
         require(path.startswith("apps/web/src/") and path in inventory["files"]
                 and set(data) == {"sourceSha256", "transformedSha256"}
                 and data["sourceSha256"] == inventory["files"][path]["sha256"]
                 and re.fullmatch(r"[0-9a-f]{64}", data["transformedSha256"]),
                 "Diagnostic transformed source mismatch")
+        source = root / path
+        require(source.is_file() and not source.is_symlink(), "Unexpected diagnostic browser source")
+        payload = source.read_bytes()
+        decisions = [row for row in inventory["files"][path]["decisions"] if row["mode"] is not None]
+        rebuilt = diagnostic_instrument(payload.decode("utf-8"), path, decisions).encode()
+        require(hashlib.sha256(payload).hexdigest() == data["sourceSha256"]
+                and hashlib.sha256(rebuilt).hexdigest() == data["transformedSha256"],
+                "Diagnostic browser instrumentation bytes differ")
     outputs = manifest["outputs"]
     require(isinstance(outputs, dict) and 2 <= len(outputs) <= 33
             and "index.html" in outputs and any(name.endswith(".js") for name in outputs),

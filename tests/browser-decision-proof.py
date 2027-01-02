@@ -10,21 +10,34 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "scripts"))
-from verify_results import check_browser_decision_trace
+from verify_results import check_browser_decision_trace, diagnostic_instrument
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 path = "apps/web/src/main.tsx"
-row = {"path": path, "id": "if:0:10", "counts": {"false": 0, "true": 1}}
+source = (root / path).read_text()
+anchor = "!root"
+statement = 'if (!root) throw new Error("Missing application root");'
+start = source.index(statement)
+def offset(index):
+    return len(source[:index].encode("utf-16-le")) // 2
+
+decision = {"kind": "if", "start": offset(start), "end": offset(start + len(statement)),
+            "anchorStart": offset(start + statement.index(anchor)),
+            "anchorEnd": offset(start + statement.index(anchor) + len(anchor)),
+            "mode": "boolean", "edges": ["false", "true"]}
+decision["id"] = f"if:{decision['start']}:{decision['end']}"
+row = {"path": path, "id": decision["id"], "counts": {"false": 0, "true": 1}}
+source_sha = sha(source.encode())
+transformed_sha = sha(diagnostic_instrument(source, path, [decision]).encode())
 inventory = {"edgeCount": 2, "instrumentableEdges": 2, "files": {
-    path: {"sha256": "1" * 64, "decisions": [
-        {"id": row["id"], "mode": "boolean", "edges": ["false", "true"]}]}}}
+    path: {"sha256": source_sha, "decisions": [decision]}}}
 raw = json.dumps(inventory).encode()
 files = {"index.html": b"synthetic structural test", "assets/test.js": b"not an actual bundle"}
 manifest = {"scope": "test-only-browser-decision-build", "qualifies": False,
             "inventorySha256": sha(raw), "transformed": {
-                path: {"sourceSha256": "1" * 64, "transformedSha256": "2" * 64}},
+                path: {"sourceSha256": source_sha, "transformedSha256": transformed_sha}},
             "outputs": {name: {"sha256": sha(data), "bytes": len(data)} for name, data in files.items()}}
 steps = {
     "access": ["admin-navigation-search-filter-and-unsaved-editor", "asset-read-and-unsent-confirmation"],
@@ -40,6 +53,8 @@ with tempfile.TemporaryDirectory() as directory:
         changed = copy.deepcopy(manifest)
         if fault == "wrong-source":
             changed["transformed"][path]["sourceSha256"] = "0" * 64
+        if fault == "wrong-transform":
+            changed["transformed"][path]["transformedSha256"] = "2" * 64
         if fault == "qualification":
             changed["qualifies"] = True
         serialized = json.dumps(changed).encode()
@@ -93,7 +108,7 @@ with tempfile.TemporaryDirectory() as directory:
         check_browser_decision_trace(folder)
 
     validate()
-    for fault in ("wrong-source", "qualification", "omitted", "changed", "link", "duplicate", "traversal",
+    for fault in ("wrong-source", "wrong-transform", "qualification", "omitted", "changed", "link", "duplicate", "traversal",
                   "unknown-edge", "boolean-count", "duplicate-row", "unexpected-asset", "wrong-browser",
                   "wrong-build", "missing-step", "no-observation"):
         try:
@@ -101,4 +116,4 @@ with tempfile.TemporaryDirectory() as directory:
         except ValueError:
             continue
         raise AssertionError(f"Diagnostic browser accepted invalid proof: {fault}")
-print("PASS fifteen independent diagnostic browser proof refusal controls")
+print("PASS sixteen independent diagnostic browser proof refusal controls")
