@@ -52,23 +52,125 @@ try {
     await decisions.getByLabel("Ticket", { exact: true }).fill(ticket);
     await decisions.getByLabel("Justification").fill(reason);
     await decisions.getByRole("button", { name: "Confirm decision" }).click();
-    await decisions.getByText(`Recorded · ${action}`).waitFor();
   };
   await decisions.getByRole("button", { name: "Accept risk", exact: true }).click();
   await decisions.getByLabel("Ticket", { exact: true }).fill("RISK-80");
   await decisions.getByRole("button", { name: "Cancel", exact: true }).click();
   assert.equal(await decisions.getByLabel("Ticket", { exact: true }).count(), 0);
-  await decide("Accept risk", "RISK-81", "Isolated fixture with restricted synthetic inputs.");
+  // Lose a response after the actual server commits the first decision.
+  // The retry must reach the real API with the exact original intent, not
+  // a new key or a changed version; its receipt must refer to the same row.
+  const governancePattern = "**/v1/assessments/*/findings/LOCAL-02/governance";
+  let calls = 0;
+  let first;
+  let committed = false;
+  let exact = false;
+  let replayed = false;
+  let routeFailure = false;
+  const loseDecision = async (route) => {
+    try {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      calls++;
+      const raw = request.postData();
+      const key = request.headers()["idempotency-key"];
+      assert.ok(typeof raw === "string" && typeof key === "string");
+      const response = await route.fetch({ maxRedirects: 0 });
+      assert.ok(response.status() === 200);
+      const receipt = await response.json();
+      if (calls === 1) {
+        assert.ok(receipt.replayed === false && typeof receipt.id === "string");
+        assert.ok(Number.isSafeInteger(receipt.version));
+        first = { raw, key, id: receipt.id, version: receipt.version };
+        committed = true;
+        return route.abort("connectionreset");
+      }
+      exact = calls === 2 && first.raw === raw && first.key === key;
+      replayed =
+        receipt.replayed === true && receipt.id === first.id && receipt.version === first.version;
+      assert.ok(exact && replayed);
+      return route.fulfill({ response });
+    } catch {
+      routeFailure = true;
+      return route.abort("failed").catch(() => undefined);
+    }
+  };
+  await page.route(governancePattern, loseDecision);
+  try {
+    await decide("Accept risk", "RISK-81", "Isolated fixture with restricted synthetic inputs.");
+    await decisions.getByText(/previous outcome is uncertain/).waitFor();
+    assert.ok(await decisions.getByLabel("Ticket", { exact: true }).isDisabled());
+    assert.ok(await decisions.getByLabel("Justification").isDisabled());
+    assert.ok(await decisions.getByLabel("Expires in days").isDisabled());
+    assert.equal(await decisions.getByRole("button", { name: "Confirm decision" }).count(), 0);
+    await decisions.getByRole("button", { name: "Retry same decision" }).click();
+    await decisions.getByText("Recorded · Accept risk").waitFor();
+    assert.ok(calls === 2 && committed && exact && replayed && !routeFailure);
+  } finally {
+    await page.unroute(governancePattern, loseDecision);
+  }
   await decisions.getByText("Risk · active", { exact: true }).waitFor();
-  await decide(
-    "Close remediation",
-    "FIX-42",
-    "Reviewed the synthetic change and supporting ticket.",
-  );
-  await decisions.getByText("Remediation · closed", { exact: true }).waitFor();
+  // A different decision is acknowledged, then its status read is lost.
+  // Refresh must discover the committed change without sending another POST.
+  let closePosts = 0;
+  let closeCommitted = false;
+  let interruptedRead = false;
+  const loseRead = async (route) => {
+    try {
+      if (route.request().method() === "POST") {
+        closePosts++;
+        const response = await route.fetch({ maxRedirects: 0 });
+        const receipt = await response.json();
+        assert.ok(response.status() === 200 && receipt.replayed === false);
+        closeCommitted = true;
+        return route.fulfill({ response });
+      }
+      if (closeCommitted && !interruptedRead) {
+        interruptedRead = true;
+        return route.abort("connectionreset");
+      }
+      return route.continue();
+    } catch {
+      routeFailure = true;
+      return route.abort("failed").catch(() => undefined);
+    }
+  };
+  await page.route(governancePattern, loseRead);
+  try {
+    await decide(
+      "Close remediation",
+      "FIX-42",
+      "Reviewed the synthetic change and supporting ticket.",
+    );
+    await page.getByText(/Decision recorded. Refresh reviews before continuing/).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Retry same decision" }).count(), 0);
+    await button("Refresh reviews").click();
+    await decisions.getByText("Remediation · closed", { exact: true }).waitFor();
+    assert.ok(closePosts === 1 && closeCommitted && interruptedRead && !routeFailure);
+  } finally {
+    await page.unroute(governancePattern, loseRead);
+  }
   await decisions.getByText("Decision history (6)").click();
   await decisions.getByText("RISK-81 · Accept risk").waitFor();
+  assert.equal(await decisions.getByText("RISK-81 · Accept risk", { exact: true }).count(), 1);
+  await decisions.getByText("FIX-42 · Close remediation", { exact: true }).waitFor();
+  assert.equal(await decisions.getByText("FIX-42 · Close remediation", { exact: true }).count(), 1);
   await page.getByText("Gate blocked").waitFor();
+  await writeFile(
+    `${out}/governance-retry.json`,
+    `${JSON.stringify({
+      scope: "disposable-browser-governance-response-loss",
+      calls,
+      committed,
+      exact,
+      replayed,
+      closePosts,
+      closeCommitted,
+      interruptedRead,
+      uniqueHistory: true,
+      gateUnchanged: true,
+    })}\n`,
+  );
   await page.screenshot({ path: `${out}/governance.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

@@ -13,6 +13,10 @@ const names = {
   revoke: "Revoke acceptance",
 };
 type Action = keyof typeof names;
+type Intent = {
+  key: string;
+  body: { action: Action; version: number; ticket: string; justification: string; days?: number };
+};
 type Entry = {
   id: string;
   ticket: string;
@@ -54,6 +58,7 @@ export function Governance({ path, token, control, critical, expired }: Props) {
   const [action, choose] = useState<Action>();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<Intent>();
   const [saved, setSaved] = useState("");
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -80,32 +85,50 @@ export function Governance({ path, token, control, critical, expired }: Props) {
   const timed = action === "accept" || action === "open" || action === "reopen";
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!record || !action || saving || error) return;
-    const data = new FormData(e.currentTarget);
-    const fields = {
-      action,
-      version: record.version,
-      ticket: String(data.get("ticket")).trim(),
-      justification: String(data.get("reason")).trim(),
-      ...(timed ? { days: Number(data.get("days")) } : {}),
-    };
+    if (!record || !action || saving || (error && !pending)) return;
+    let request = pending;
+    if (!request) {
+      const data = new FormData(e.currentTarget);
+      request = {
+        key: crypto.randomUUID(),
+        body: {
+          action,
+          version: record.version,
+          ticket: String(data.get("ticket")).trim(),
+          justification: String(data.get("reason")).trim(),
+          ...(timed ? { days: Number(data.get("days")) } : {}),
+        },
+      };
+    }
     setSaving(true);
     setSaved("");
+    setError("");
+    let accepted = false;
     try {
-      await api(url, token, "POST", fields, crypto.randomUUID());
+      await api(url, token, "POST", request.body, request.key);
+      accepted = true;
+      setPending(undefined);
       const next = await api<RecordState>(url, token);
       setRecord(next);
       choose(undefined);
       setNow(Date.now());
-      setSaved(`Recorded · ${names[action]}`);
+      setSaved(`Recorded · ${names[request.body.action]}`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired();
-      else setError(problem(e));
+      else if (!accepted && (!(e instanceof ApiError) || e.status >= 500)) {
+        setPending(request);
+        setError(problem(e));
+      } else {
+        setPending(undefined);
+        setRecord(undefined);
+        setError(accepted ? "Decision recorded." : problem(e));
+      }
     } finally {
       setSaving(false);
     }
   }
-  if (error) return <Alert severity="warning">{error} Refresh reviews before continuing.</Alert>;
+  if (error && !pending)
+    return <Alert severity="warning">{error} Refresh reviews before continuing.</Alert>;
   if (!record) return null;
   const overdue =
     record.dueAt && Date.parse(record.dueAt) <= now && record.remediationStatus !== "closed";
@@ -153,7 +176,7 @@ export function Governance({ path, token, control, critical, expired }: Props) {
       {saved && <p role="status">{saved}</p>}
       {action ? (
         <form onSubmit={save}>
-          <fieldset disabled={saving}>
+          <fieldset disabled={saving || !!pending}>
             <legend>
               {names[action]} · {control}
             </legend>
@@ -194,11 +217,26 @@ export function Governance({ path, token, control, critical, expired }: Props) {
                 placeholder="10–500 characters · Synthetic details only"
               />
             </label>
-            <Button type="submit" variant="contained">
-              {saving ? "Saving…" : "Confirm decision"}
-            </Button>
-            <Button onClick={() => choose(undefined)}>Cancel</Button>
+            {!pending && (
+              <>
+                <Button type="submit" variant="contained">
+                  {saving ? "Saving…" : "Confirm decision"}
+                </Button>
+                <Button onClick={() => choose(undefined)}>Cancel</Button>
+              </>
+            )}
           </fieldset>
+          {pending && (
+            <>
+              <Alert severity="warning">
+                {error} The previous outcome is uncertain. Retry the identical decision or refresh
+                reviews before continuing.
+              </Alert>
+              <Button type="submit" variant="contained" disabled={saving}>
+                {saving ? "Saving…" : "Retry same decision"}
+              </Button>
+            </>
+          )}
         </form>
       ) : (
         <div className="governance-actions">

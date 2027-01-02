@@ -67,6 +67,19 @@ def check_browser_session(folder):
             "Incomplete browser session revocation proof")
 
 
+def check_governance_retry(folder):
+    proof = json.loads((folder / "governance-retry.json").read_text())
+    require(proof == {"scope": "disposable-browser-governance-response-loss",
+                      "calls": 2, "committed": True, "exact": True, "replayed": True,
+                      "closePosts": 1, "closeCommitted": True, "interruptedRead": True,
+                      "uniqueHistory": True, "gateUnchanged": True}
+            and type(proof["calls"]) is int and type(proof["closePosts"]) is int
+            and all(proof[key] is True for key in
+                    ("committed", "exact", "replayed", "closeCommitted", "interruptedRead",
+                     "uniqueHistory", "gateUnchanged")),
+            "Incomplete real browser governance retry proof")
+
+
 def check_rotation_retry(folder):
     proof = json.loads((folder / "rotation-retry.json").read_text())
     require(set(proof) == {"scope", "realRetry", "controlled"}
@@ -111,6 +124,7 @@ def check_browser(folder):
                     for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
     check_browser_session(folder)
     check_rotation_retry(folder)
+    check_governance_retry(folder)
     queue = json.loads((folder / "asset-retry.json").read_text())
     require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
                       "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,
@@ -1972,7 +1986,8 @@ def required_outputs(catalog):
     names.extend(("decision-service-manifest.json", "decision-service-override.json",
                   "decision-service-code.json", "decision-service-trace.json"))
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
-    names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json", "rotation-retry.json"))
+    names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json", "rotation-retry.json",
+                  "governance-retry.json"))
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
