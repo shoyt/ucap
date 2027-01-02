@@ -129,6 +129,15 @@ it("compiles the complete runtime schema set and requires source lineage only fo
   expect(check(manifest), JSON.stringify(check.errors)).toBe(true);
   const { source, ...noSource } = manifest;
   expect(check(noSource)).toBe(false);
+  expect(
+    check({
+      ...manifest,
+      fixture: "git-bad",
+      snapshotDigest: snapshot("git-bad"),
+      source: sourceFor("git-bad"),
+    }),
+  ).toBe(true);
+  expect(check({ ...noSource, fixture: "git-bad" })).toBe(false);
   expect(check({ ...manifest, fixture: "good" })).toBe(false);
   expect(check({ ...noSource, fixture: "good", snapshotDigest: snapshot("good") })).toBe(true);
   expect(check({ ...manifest, source: { ...source, commit: "invalid" } })).toBe(false);

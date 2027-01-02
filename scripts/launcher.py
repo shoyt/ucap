@@ -112,8 +112,8 @@ def read_file(parent, name):
 
 
 def fixture(name, root=ROOT):
-    if name == 'git-good':
-        return git_source.read(root, git_source.descriptor(root))
+    if name in git_source.FIXTURES:
+        return git_source.read(root, git_source.descriptor(root, name), name)
     require(name in (*AI_FIXTURES, 'good', 'bad', 'incomplete', 'unsupported', 'contradictory', 'ucap'))
     directories = () if name == 'ucap' else ('tests', 'fixtures', name)
     names = ('package.json',) if name == 'incomplete' else INPUTS
@@ -147,8 +147,8 @@ def digest(data):
 
 
 def source_digest(name, data, root=ROOT):
-    return (git_source.snapshot_digest(git_source.descriptor(root), data)
-            if name == 'git-good' else digest(data))
+    return (git_source.snapshot_digest(git_source.descriptor(root, name), data)
+            if name in git_source.FIXTURES else digest(data))
 
 
 def prepare(job, path, root=ROOT):

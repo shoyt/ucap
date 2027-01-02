@@ -26,8 +26,8 @@ function isGitSource(value: unknown): value is GitSource {
   );
 }
 export function sourceFor(fixture: string): GitSource | undefined {
-  if (fixture !== "git-good") return;
-  if (!record(repositories, ["git-good"]) || !isGitSource(repositories[fixture]))
+  if (fixture !== "git-good" && fixture !== "git-bad") return;
+  if (!record(repositories, ["git-good", "git-bad"]) || !isGitSource(repositories[fixture]))
     throw Error("INVALID_SOURCE");
   return { ...repositories[fixture] };
 }
@@ -45,8 +45,9 @@ export function sourcePin(source: GitSource) {
     .digest("hex");
 }
 export function validSourceBinding(fixture: string, digest: string, source: unknown) {
-  return fixture === "git-good"
-    ? isGitSource(source) && sourcePin(source) === digest
+  const approved = sourceFor(fixture);
+  return approved
+    ? isGitSource(source) && sourcePin(source) === digest && sourcePin(approved) === digest
     : source === undefined;
 }
 export function snapshot(fixture: string): string | undefined {

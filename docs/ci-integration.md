@@ -1,7 +1,7 @@
 # Signed synthetic CI events and evidence gate
 
 This is a loopback-only integration for the approved pinned `git-good`
-source. It is not a public webhook receiver, unrestricted Git ingestion,
+and `git-bad` synthetic revisions. It is not a public webhook receiver, unrestricted Git ingestion,
 production CI credential enrollment, or a hosted multi-tenant service.
 
 ## Enrollment and delivery
@@ -80,3 +80,30 @@ binding and token revocation, and verifies the terminal gate.
 The exact hosted candidate must pass before this integration is
 qualified. Real CI provider enrollment, live source fetch, a secured
 network endpoint and external custody remain separate gates.
+
+## Changed immutable revisions
+
+The two synthetic revisions of the same repository have separate registered
+asset IDs, source pins and scoped CI enrollments. The API validates the
+source against the exact fixture descriptor; migration 019 independently
+requires the registered fixture, repository identity, commit and snapshot
+digest to match its versioned, runtime-read-only source registry before
+binding or accepting an event. Historical event receipts reference that
+registry. A signed successor event cannot reuse the old asset's authority.
+The end-to-end test denies the changed pin and cross-asset submission,
+enrolls a new explicitly scoped service and key, observes the new blocked
+gate with distinct authenticated evidence, reads the old verified passing
+gate unchanged, and revokes the new credential. The current implementation
+never silently follows a branch or carries a favorable historical result
+forward. Authorized real provider event and repository enrollment remain
+separate owner-approved gates.
+
+The retained synthetic result includes the public Ed25519 keys, exact
+signed public event fields, scoped identifiers, terminal receipts and
+both assessment/evidence responses. It never includes bearer credentials
+or private keys. The independent offline provenance replay reconstructs
+the canonical event message, verifies each signature with OpenSSL,
+checks the receipt and manifest lineage against the independently
+collected fixture evidence, and verifies the distinct passing/blocked
+gates. This is independently replayable cryptographic evidence, not an
+assertion that the test-generated signer is an externally trusted signer.

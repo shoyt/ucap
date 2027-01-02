@@ -182,3 +182,16 @@ it("binds the Git fixture to repository, exact commit, object and content identi
   ])
     expect(validSourceBinding("git-good", pin ?? "", alternative)).toBe(false);
 });
+
+it("requires independent exact pins for two revisions of the same repository", () => {
+  const original = sourceFor("git-good");
+  const successor = sourceFor("git-bad");
+  if (!original || !successor) throw Error("missing synthetic revisions");
+  expect(original.repositoryId).toBe(successor.repositoryId);
+  expect(original.commit).not.toBe(successor.commit);
+  expect(original.contentDigest).not.toBe(successor.contentDigest);
+  expect(snapshot("git-bad")).toBe(sourcePin(successor));
+  expect(validSourceBinding("git-bad", sourcePin(successor), successor)).toBe(true);
+  expect(validSourceBinding("git-bad", sourcePin(original), original)).toBe(false);
+  expect(validSourceBinding("git-good", sourcePin(successor), successor)).toBe(false);
+});

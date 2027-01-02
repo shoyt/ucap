@@ -38,6 +38,12 @@ before=$(sql 'SELECT id FROM users')
 dc exec -T db bash /migrations/migrate.sh
 [[ $(sql 'SELECT id FROM users') == "$before" ]]
 echo 'PASS bootstrap, second use denied, migration replay preserved user'
+# Independent exact registry check: the application role can read the
+# versioned pins but cannot add, update or remove authorized revisions.
+sql "SELECT jsonb_object_agg(fixture,jsonb_build_object('repositoryId',repository_id,'commit',commit_id,'snapshotDigest',snapshot_digest)) FROM ci_sources" |
+  python3 -I -B -c 'import json,sys; sources=json.load(open("contracts/repository-sources.json")); pins=json.load(open("contracts/fixtures.json")); assert json.load(sys.stdin)=={k:{"repositoryId":v["repositoryId"],"commit":v["commit"],"snapshotDigest":pins[k]} for k,v in sources.items()}'
+[[ $(sql "SELECT has_table_privilege('ucap_api','ci_sources','INSERT,UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege('ucap_api','ci_sources','INSERT,UPDATE')") == f ]]
+echo 'PASS database CI source registry agrees with exact catalog and runtime cannot mutate scope'
 source tests/http.sh
 request 200 GET ready
 request 503 GET runner-ready
@@ -113,7 +119,7 @@ request 401 GET session '' "$token"
 sql 'UPDATE users SET disabled=false'
 echo 'PASS scoped role grants and disabled account'
 # Exercise public reads after each independently launched job. Keep only sanitized reports.
-for fixture in good bad incomplete unsupported contradictory ai-good ai-bad ucap git-good; do
+for fixture in good bad incomplete unsupported contradictory ai-good ai-bad ucap git-good git-bad; do
   key=$(cat /proc/sys/kernel/random/uuid)
   request 200 POST assets "{\"name\":\"$fixture\",\"fixture\":\"$fixture\",\"authorizeReadOnly\":true}" "$token"
   selected=$(field id)
@@ -140,7 +146,7 @@ assert summary['manifest']['assessmentId'] == report['assessmentId']
 assert summary['manifest']['fixture'] == fixture
 assert summary['manifest']['imageId'] == pathlib.Path('.local/evaluator.id').read_text().strip()
 assert summary['manifest']['snapshotDigest'] == json.load(open('contracts/fixtures.json'))[fixture]
-expected = {'ai-good':'verified','ai-bad':'failed','good':'verified','bad':'failed','contradictory':'failed','ucap':'verified','git-good':'verified','incomplete':'insufficient','unsupported':'unsupported'}[fixture]
+expected = {'ai-good':'verified','ai-bad':'failed','good':'verified','bad':'failed','contradictory':'failed','ucap':'verified','git-good':'verified','git-bad':'failed','incomplete':'insufficient','unsupported':'unsupported'}[fixture]
 assert len(summary['findings']) == len(evidence['result']['observations']) == (3 if fixture.startswith('ai-') else 2)
 if fixture.startswith('ai-'):
     assert summary['manifest']['profile'] == 'ai-static@1.0.0'
@@ -152,7 +158,7 @@ assert all(o['outcome'] == expected and o['detail'] for o in evidence['result'][
 assert summary['score'] == (10 if expected == 'verified' else 0)
 assert summary['gate'] == ('pass' if expected == 'verified' else 'blocked')
 assert summary['coverage'] == (1 if expected in ('verified','failed') else 0)
-if fixture == 'git-good':
+if fixture in ('git-good','git-bad'):
     assert summary['manifest']['source'] == json.load(open('contracts/repository-sources.json'))[fixture]
 else:
     assert 'source' not in summary['manifest']
@@ -186,6 +192,8 @@ PY
     aiBadVersion=$(result=$report field version)
   elif [[ "$fixture" == git-good ]]; then
     gitAsset=$selected
+  elif [[ "$fixture" == git-bad ]]; then
+    gitBadAsset=$selected
   elif [[ "$fixture" == ucap ]]; then
     ucapAsset=$selected
     ucapRun=$run
@@ -372,8 +380,8 @@ request 200 GET runner-ready
 # A new signed service event must be claimed by the running trusted runner.
 # This suite intentionally runs against the disposable loopback project only.
 before_ci=$(sql 'SELECT count(*) FROM ci_events')
-printf '%s' "$token" | "$runner" tests/ci-event.mjs "$base" "$gitAsset" "$goodAsset" > "$UCAP_RESULTS/ci-event.json"
-[[ $(sql 'SELECT count(*) FROM ci_events') == "$((before_ci + 1))" ]]
+printf '%s' "$token" | "$runner" tests/ci-event.mjs "$base" "$gitAsset" "$goodAsset" "$gitBadAsset" > "$UCAP_RESULTS/ci-event.json"
+[[ $(sql 'SELECT count(*) FROM ci_events') == "$((before_ci + 2))" ]]
 echo 'PASS signed CI event, scoped binding, replay, terminal gate and revocation'
 stop_dispatcher
 request 503 GET runner-ready

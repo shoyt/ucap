@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import tempfile
 import uuid
 
 SCREENS = (
@@ -38,7 +39,7 @@ def compare_reports(folder, catalog):
                 and evidence["evidenceId"] == report["evidenceId"], "Evidence binding mismatch")
         require(manifest["snapshotDigest"] == row["snapshotDigest"] == catalog[name]
                 and manifest["imageId"] == row["image"], "Evaluator or snapshot drift")
-        if name == "git-good":
+        if name in ("git-good", "git-bad"):
             source = manifest.get("source")
             require(isinstance(source, dict) and source == row.get("source"), "Git source lineage mismatch")
             fields = [source[k] for k in ("repositoryId", "commit", "commitSha256", "tree", "contentDigest")]
@@ -65,6 +66,54 @@ def check_browser(folder):
     ], "Incomplete evidence read trace")
 
 
+def verify_ci_signature(scope, event, public_key):
+    require(set(event) == {"eventId", "version", "issuedAt", "repositoryId", "commit", "snapshotDigest", "signature"},
+            "Unexpected signed event fields")
+    for value in (*scope, event["eventId"]):
+        require(str(uuid.UUID(value)) == value, "Invalid signed scope")
+    require(type(event["version"]) is int and event["version"] > 0 and type(event["issuedAt"]) is int
+            and event["issuedAt"] >= 0, "Invalid signed event version/time")
+    key, signature = bytes.fromhex(public_key), bytes.fromhex(event["signature"])
+    require(len(key) == 32 and key.hex() == public_key and len(signature) == 64
+            and signature.hex() == event["signature"], "Invalid Ed25519 material")
+    message = json.dumps(["ucap.ci-event.v1", *scope, event["version"], event["eventId"], event["issuedAt"],
+                          event["repositoryId"], event["commit"], event["snapshotDigest"]],
+                         separators=(",", ":")).encode("utf-8")
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / "key.der").write_bytes(bytes.fromhex("302a300506032b6570032100") + key)
+        (root / "message").write_bytes(message)
+        (root / "signature").write_bytes(signature)
+        process = subprocess.run(["openssl", "pkeyutl", "-verify", "-rawin", "-pubin", "-keyform", "DER",
+                                  "-inkey", str(root / "key.der"), "-in", str(root / "message"),
+                                  "-sigfile", str(root / "signature")],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        require(process.returncode == 0, "CI signature did not independently verify")
+
+
+def check_ci_proof(data, fixture):
+    proof = data["proof"]
+    event, receipt = proof["event"], proof["receipt"]
+    scope = [proof["organizationId"], data["assetId"], proof["actorId"]]
+    verify_ci_signature(scope, event, proof["publicKey"])
+    require(event["eventId"] == data["eventId"] and event["version"] == 1
+            and all(event[key] == value for key, value in data["source"].items()), "CI proof source mismatch")
+    require(receipt["id"] == data["assessmentId"] and receipt["status"] == "completed"
+            and all(receipt[key] == value for key, value in event.items()), "CI proof receipt mismatch")
+    assessment, evidence = proof["assessment"], proof["evidence"]
+    report = assessment["report"]
+    manifest = evidence["manifest"]
+    reference = fixture["evidence"]["manifest"]
+    require(assessment["status"] == "completed" and assessment["assessmentId"] == data["assessmentId"]
+            and assessment["assetId"] == data["assetId"] and report["gate"] == data["gate"]
+            and report["evidenceId"] == evidence["evidenceId"] == data["evidenceId"]
+            and report["manifest"] == manifest and manifest["assessmentId"] == data["assessmentId"]
+            and manifest["assetId"] == data["assetId"] and manifest["snapshotDigest"] == event["snapshotDigest"]
+            and manifest["source"] == reference["source"] and manifest["fixture"] == reference["fixture"]
+            and manifest["imageId"] == reference["imageId"]
+            and evidence["result"] == fixture["evidence"]["result"], "CI proof evidence/gate mismatch")
+
+
 def check_ci_event(folder, catalog):
     data = json.loads((folder / "ci-event.json").read_text())
     require(data["scope"] == "synthetic" and data["gate"] == "pass"
@@ -78,6 +127,27 @@ def check_ci_event(folder, catalog):
     source = fixture["evidence"]["manifest"]["source"]
     require(data["source"] == {"repositoryId": source["repositoryId"], "commit": source["commit"],
                                "snapshotDigest": catalog["git-good"]}, "CI source mismatch")
+    check_ci_proof(data, fixture)
+    successor = data["successor"]
+    other = json.loads((folder / "git-bad.json").read_text())
+    other_source = other["evidence"]["manifest"]["source"]
+    require(successor["gate"] == "blocked" and successor["assetId"] == other["assessment"]["assetId"]
+            and successor["assessmentId"] != other["assessment"]["assessmentId"]
+            and successor["evidenceId"] != other["evidence"]["evidenceId"]
+            and successor["source"] == {"repositoryId": other_source["repositoryId"], "commit": other_source["commit"],
+                                        "snapshotDigest": catalog["git-bad"]}
+            and successor["source"]["repositoryId"] == data["source"]["repositoryId"]
+            and successor["source"]["commit"] != data["source"]["commit"]
+            and successor["source"]["snapshotDigest"] != data["source"]["snapshotDigest"], "Missing distinct successor gate")
+    for key in ("eventId", "assessmentId", "assetId", "evidenceId"):
+        require(str(uuid.UUID(successor[key])) == successor[key] and successor[key] != data[key],
+                "Successor identity reused")
+    check_ci_proof(successor, other)
+    require(data["proof"]["organizationId"] == successor["proof"]["organizationId"]
+            and data["proof"]["actorId"] != successor["proof"]["actorId"]
+            and data["proof"]["publicKey"] != successor["proof"]["publicKey"], "Successor enrollment not distinct")
+    for key in ("changedRevisionRejected", "priorGatePreserved", "successorScopeRequired", "successorRevocationRejected"):
+        require(data[key] is True, "Missing successor negative control")
     for key in ("signatureTamperRejected", "scopeRejected", "staleRejected", "conflictingReplayRejected",
                 "bindingRevocationRejected", "credentialRevocationRejected"):
         require(data[key] is True, "Missing signed CI negative control")
@@ -122,7 +192,7 @@ def check_runtime_overlay(folder):
 
 
 def required_outputs(catalog):
-    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))

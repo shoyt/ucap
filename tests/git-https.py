@@ -125,6 +125,32 @@ class GitHttps(unittest.TestCase):
                 stage.chmod(0o700)
                 with self.assertRaises(ValueError):
                     git_fetch.fetch(dest, server.server_port, public)
+                # Install the approved successor into the synthetic server's
+                # own Git object database, then advance the advertised ref.
+                changed = launcher.fixture("bad")
+                successor, successor_objects = git_source.synthetic_objects(changed, "git-bad")
+                for oid, raw in successor_objects.items():
+                    header, body = raw.split(b"\0", 1)
+                    kind = header.split()[0].decode("ascii")
+                    actual = subprocess.check_output(["/usr/bin/git", "--git-dir=" + str(repo),
+                                                      "hash-object", "-w", "-t", kind, "--stdin"],
+                                                     input=body, stderr=subprocess.DEVNULL).decode().strip()
+                    self.assertEqual(actual, oid)
+                subprocess.run(["/usr/bin/git", "--git-dir=" + str(repo), "update-ref", "refs/heads/main",
+                                successor["commit"], meta["commit"]], check=True)
+                subprocess.run(["/usr/bin/git", "--git-dir=" + str(repo), "config",
+                                "uploadpack.allowReachableSHA1InWant", "true"], check=True)
+                successor_dest = checkout("successor")
+                self.assertEqual(git_fetch.fetch(successor_dest, server.server_port, public, "git-bad"), changed)
+                self.assertEqual(git_source.read(successor_dest, successor, "git-bad"), changed)
+                # Requested commit, not a branch tip, determines admission.
+                prior_dest = checkout("prior-revision")
+                self.assertEqual(git_fetch.fetch(prior_dest, server.server_port, public), expected)
+                self.assertEqual(git_source.read(dest, meta), expected)
+                successor_stage = successor_dest / "staged"
+                launcher.prepare({"fixture": "git-bad", "snapshotDigest": git_source.snapshot_digest(successor, changed)},
+                                 successor_stage, successor_dest)
+                successor_stage.chmod(0o700)
                 wrong = checkout("wrong-trust")
                 with self.assertRaises(ValueError):
                     git_fetch.fetch(wrong, server.server_port, unrelated)

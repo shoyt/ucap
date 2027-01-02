@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Ucap } from "../sdk/javascript/index.mjs";
 
 assert.match(process.env.COMPOSE_PROJECT_NAME ?? "", /^ucap-ci-[a-f0-9-]{36}$/);
-const [baseUrl, assetId, otherAsset] = process.argv.slice(2);
+const [baseUrl, assetId, otherAsset, successorAsset] = process.argv.slice(2);
 const admin = readFileSync(0, "utf8").trim();
 new Ucap({ baseUrl, token: admin }); // enforce the local synthetic URL boundary
 const uri = new URL(baseUrl);
@@ -62,8 +62,10 @@ const token = credential.token;
 assert.ok(typeof token === "string" && token.length === 43);
 const principal = await request(200, "GET", "session", token);
 assert.equal(principal.userId, serviceId);
-const source = JSON.parse(readFileSync("contracts/repository-sources.json", "utf8"))["git-good"];
-const pin = JSON.parse(readFileSync("contracts/fixtures.json", "utf8"))["git-good"];
+const sources = JSON.parse(readFileSync("contracts/repository-sources.json", "utf8"));
+const pins = JSON.parse(readFileSync("contracts/fixtures.json", "utf8"));
+const source = sources["git-good"];
+const pin = pins["git-good"];
 const pair = generateKeyPairSync("ed25519");
 const publicKey = pair.publicKey
   .export({ format: "der", type: "spki" })
@@ -80,7 +82,12 @@ assert.equal(
 );
 assert.equal((await request(200, "GET", bindingPath, admin)).publicKey, publicKey);
 const now = Math.floor(Date.now() / 1000);
-function signed(changes = {}, scopeAsset = assetId, scopeActor = serviceId) {
+function signed(
+  changes = {},
+  scopeAsset = assetId,
+  scopeActor = serviceId,
+  privateKey = pair.privateKey,
+) {
   const event = {
     eventId: randomUUID(),
     version: 1,
@@ -104,7 +111,7 @@ function signed(changes = {}, scopeAsset = assetId, scopeActor = serviceId) {
       event.snapshotDigest,
     ]),
   );
-  return { ...event, signature: sign(null, canonical, pair.privateKey).toString("hex") };
+  return { ...event, signature: sign(null, canonical, privateKey).toString("hex") };
 }
 const path = `assets/${assetId}/ci-events`;
 const event = signed();
@@ -206,6 +213,113 @@ assert.equal((await client.ciEvent(assetId, event.eventId)).id, assessmentId);
 const gate = await client.ciGate(assetId, event, { timeoutMs: 120000 });
 assert.equal(gate.gate, "pass");
 assert.equal(gate.assessmentId, assessmentId);
+// Only public signing material and synthetic receipts/evidence are retained.
+// Never serialize any bearer, credential envelope or private key.
+async function proof(client, scopeAsset, scopeActor, key, signedEvent, outcome) {
+  const receipt = await client.ciEvent(scopeAsset, signedEvent.eventId);
+  const assessment = await client.assessment(outcome.assessmentId);
+  const evidence = await client.evidence(outcome.evidenceId);
+  assert.equal(receipt.status, "completed");
+  assert.equal(assessment.report.evidenceId, evidence.evidenceId);
+  assert.deepEqual(assessment.report.manifest, evidence.manifest);
+  return {
+    organizationId: principal.organizationId,
+    actorId: scopeActor,
+    publicKey: key,
+    event: signedEvent,
+    receipt,
+    assessment,
+    evidence,
+  };
+}
+const priorProof = await proof(client, assetId, serviceId, publicKey, event, gate);
+
+// A new commit of the same repository is not authorized by the earlier
+// asset or binding. Do not infer authority from repository identity.
+const changed = { commit: sources["git-bad"].commit, snapshotDigest: pins["git-bad"] };
+const wrongRevision = signed(changed);
+assert.equal(
+  (await request(409, "POST", path, token, wrongRevision, wrongRevision.eventId)).code,
+  "SOURCE_CHANGED",
+);
+const changedPath = `assets/${successorAsset}/ci-events`;
+const outside = signed(changed, successorAsset);
+await request(403, "POST", changedPath, token, outside, outside.eventId);
+await request(403, "PUT", `admin/assets/${successorAsset}/ci`, admin, binding, randomUUID());
+const successorId = (
+  await request(
+    200,
+    "POST",
+    "admin/service-accounts",
+    admin,
+    { username: "synthetic-successor-ci", grants: [{ roleId: role, assetId: successorAsset }] },
+    randomUUID(),
+  )
+).id;
+const successorCredential = await request(
+  200,
+  "POST",
+  `admin/service-accounts/${successorId}/credentials`,
+  admin,
+  { days: 1, version: 1 },
+  randomUUID(),
+);
+const successorPair = generateKeyPairSync("ed25519");
+const successorKey = successorPair.publicKey
+  .export({ format: "der", type: "spki" })
+  .subarray(-32)
+  .toString("hex");
+const successorBinding = `admin/assets/${successorAsset}/ci`;
+assert.equal(
+  (
+    await request(
+      200,
+      "PUT",
+      successorBinding,
+      admin,
+      { serviceId: successorId, publicKey: successorKey, enabled: true, version: 0 },
+      randomUUID(),
+    )
+  ).version,
+  1,
+);
+const updatedEvent = signed(changed, successorAsset, successorId, successorPair.privateKey);
+await request(403, "POST", path, successorCredential.token, updatedEvent, updatedEvent.eventId);
+const successorAck = await request(
+  200,
+  "POST",
+  changedPath,
+  successorCredential.token,
+  updatedEvent,
+  updatedEvent.eventId,
+);
+const successorClient = new Ucap({ baseUrl, token: successorCredential.token });
+const successorGate = await successorClient.ciGate(successorAsset, updatedEvent, {
+  timeoutMs: 120000,
+});
+assert.equal(successorGate.gate, "blocked");
+assert.equal(successorGate.assessmentId, successorAck.id);
+assert.notEqual(successorGate.evidenceId, gate.evidenceId);
+const successorProof = await proof(
+  successorClient,
+  successorAsset,
+  successorId,
+  successorKey,
+  updatedEvent,
+  successorGate,
+);
+const unchanged = await client.ciGate(assetId, event);
+assert.deepEqual(unchanged, gate);
+assert.deepEqual(await client.evidence(gate.evidenceId), priorProof.evidence);
+await request(
+  200,
+  "POST",
+  `admin/service-accounts/${successorId}/revocations`,
+  admin,
+  { version: successorCredential.version },
+  randomUUID(),
+);
+await request(401, "GET", `${changedPath}/${updatedEvent.eventId}`, successorCredential.token);
 // Removing a binding rejects future submissions; past authorized lookup remains.
 assert.equal(
   (
@@ -245,7 +359,25 @@ console.log(
       commit: event.commit,
       snapshotDigest: event.snapshotDigest,
     },
+    proof: priorProof,
     identicalDeliveryCount: ids.length,
+    successor: {
+      eventId: updatedEvent.eventId,
+      assetId: successorAsset,
+      assessmentId: successorGate.assessmentId,
+      evidenceId: successorGate.evidenceId,
+      gate: successorGate.gate,
+      proof: successorProof,
+      source: {
+        repositoryId: updatedEvent.repositoryId,
+        commit: updatedEvent.commit,
+        snapshotDigest: updatedEvent.snapshotDigest,
+      },
+    },
+    changedRevisionRejected: true,
+    priorGatePreserved: true,
+    successorScopeRequired: true,
+    successorRevocationRejected: true,
     signatureTamperRejected: true,
     scopeRejected: true,
     staleRejected: true,

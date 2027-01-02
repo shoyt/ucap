@@ -21,13 +21,13 @@ class Staging(unittest.TestCase):
             with self.subTest(fixture=name), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / 'fixture'
                 root = launcher.ROOT
-                if name == 'git-good':
+                if name in git_source.FIXTURES:
                     root = Path(tmp) / 'repository'
                     root.mkdir()
                     (root / 'contracts').mkdir()
                     for filename in ('fixtures.json', 'repository-sources.json'):
                         (root / 'contracts' / filename).write_bytes((launcher.ROOT / 'contracts' / filename).read_bytes())
-                    git_source.provision(root, git_source.descriptor(root), launcher.fixture('good'))
+                    git_source.provision(root, git_source.descriptor(root, name), launcher.fixture(name.removeprefix('git-')), name)
                 launcher.prepare({'fixture':name,'snapshotDigest':expected}, path, root)
                 self.assertEqual(launcher.source_digest(name, launcher.fixture(name, root), root), expected)
                 path.chmod(0o700)

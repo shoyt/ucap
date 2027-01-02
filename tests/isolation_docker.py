@@ -17,6 +17,7 @@ expected = {
     'unsupported': 'unsupported',
     'ucap': 'verified',
     'git-good': 'verified',
+    'git-bad': 'failed',
 }
 catalog = launcher.decode(launcher.CATALOG.read_bytes())
 image = launcher.runtime()
@@ -25,7 +26,7 @@ with launcher.slot() as directory:
     for fixture, state in expected.items():
         job = {'fixture': fixture, 'snapshotDigest': catalog[fixture]}
         result = launcher.evaluate(image, job, directory, lambda: True)
-        lineage = {"source": git_source.descriptor(launcher.ROOT)} if fixture == "git-good" else {}
+        lineage = {"source": git_source.descriptor(launcher.ROOT, fixture)} if fixture in git_source.FIXTURES else {}
         print(json.dumps({'image': image, **job, **result, **lineage}, sort_keys=True), flush=True)
         if any(row['outcome'] != state for row in result['observations']):
             raise AssertionError(f'Unexpected result for {fixture}')

@@ -27,12 +27,13 @@ async function finish() {
       throw Error("INVALID_RESULT");
     const policy = await rules(pool, profile);
     const { findings } = evaluate(policy, result, false, profile);
+    const source = sourceFor(scope.fixture);
     const manifest = {
       imageId: job.imageId,
       profile,
       fixture: scope.fixture,
       snapshotDigest: scope.snapshotDigest,
-      ...(scope.fixture === "git-good" ? { source: sourceFor(scope.fixture) } : {}),
+      ...(source ? { source } : {}),
       evaluator: "ucap-static@1.1.0",
       runtime: "node@26.15.1",
       method: "independent-static",

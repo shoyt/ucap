@@ -21,6 +21,8 @@ import git_pack
 NAMES = ("Dockerfile", "package-lock.json", "package.json")
 LIMIT = 1024 * 1024
 STORE = "git-good.git"
+FIXTURES = {"git-good": STORE, "git-bad": "git-bad.git"}
+GOOD_COMMIT = "d8a2aada4a789420c7ccf60fe811274352e7923d"
 IDENTITY = "ucap.synthetic.git.good.v1"
 
 
@@ -40,15 +42,16 @@ def snapshot_digest(metadata, data):
     return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
 
 
-def descriptor(root):
+def descriptor(root, fixture="git-good"):
+    require(fixture in FIXTURES)
     def unique(pairs):
         value = dict(pairs)
         require(len(value) == len(pairs))
         return value
     catalog = json.loads((root / "contracts/repository-sources.json").read_text(),
                          object_pairs_hook=unique)
-    value = catalog["git-good"]
-    require(set(catalog) == {"git-good"} and set(value) == {
+    value = catalog[fixture]
+    require(set(catalog) == set(FIXTURES) and set(value) == {
         "repositoryId", "commit", "commitSha256", "tree", "contentDigest"})
     require(value["repositoryId"] == IDENTITY)
     for name in ("commit", "tree"):
@@ -62,8 +65,9 @@ def object_bytes(kind, body):
     return kind.encode("ascii") + b" " + str(len(body)).encode("ascii") + b"\0" + body
 
 
-def synthetic_objects(data):
+def synthetic_objects(data, fixture="git-good"):
     """Deterministic trusted seed, not a general Git import or checkout."""
+    require(fixture in FIXTURES)
     require(set(data) == set(NAMES) and all(len(value) <= LIMIT for value in data.values()))
     objects = {}
 
@@ -76,7 +80,8 @@ def synthetic_objects(data):
     tree = b"".join(b"100644 " + name.encode("ascii") + b"\0" +
                     bytes.fromhex(add("blob", data[name])) for name in sorted(data))
     tree_id = add("tree", tree)
-    commit = (f"tree {tree_id}\nauthor UCAP Fixture <synthetic@example.invalid> 0 +0000\n"
+    ancestry = "" if fixture == "git-good" else f"parent {GOOD_COMMIT}\n"
+    commit = (f"tree {tree_id}\n{ancestry}author UCAP Fixture <synthetic@example.invalid> 0 +0000\n"
               "committer UCAP Fixture <synthetic@example.invalid> 0 +0000\n\n"
               "Approved immutable synthetic repository\n").encode("ascii")
     commit_id = add("commit", commit)
@@ -192,10 +197,11 @@ def verify_source(metadata, load, inventory=None):
     return data
 
 
-def read(root, metadata):
+def read(root, metadata, fixture="git-good"):
+    require(fixture in FIXTURES)
     # The store name and paths never originate in an API request or Git config.
     with directory(root) as base, directory(".local", base) as local, \
-            directory(STORE, local) as repository, directory("objects", repository) as objects:
+            directory(FIXTURES[fixture], local) as repository, directory("objects", repository) as objects:
         packed = packed_objects(objects)
         if packed is None:
             return verify_source(metadata, lambda oid, kind, max_size: read_object(objects, oid, kind, max_size))
@@ -209,20 +215,21 @@ def read(root, metadata):
         return verify_source(metadata, load, set(packed))
 
 
-def provision(root, metadata, data):
-    actual, objects = synthetic_objects(data)
+def provision(root, metadata, data, fixture="git-good"):
+    require(fixture in FIXTURES)
+    actual, objects = synthetic_objects(data, fixture)
     require(actual == metadata)
     local = root / ".local"
     local.mkdir(mode=0o700, exist_ok=True)
     with directory(root) as base, directory(".local", base) as parent:
         fcntl.flock(parent, fcntl.LOCK_EX)
-        target = local / STORE
+        target = local / FIXTURES[fixture]
         if target.exists() or target.is_symlink():
             # Never repair or replace an existing untrusted or mismatched store.
-            require(read(root, metadata) == data)
+            require(read(root, metadata, fixture) == data)
             return
         with tempfile.TemporaryDirectory(prefix=".synthetic-git-", dir=local) as temporary:
-            stage = Path(temporary) / STORE
+            stage = Path(temporary) / FIXTURES[fixture]
             stage.mkdir(mode=0o700)
             (stage / "objects").mkdir(mode=0o700)
             (stage / "refs").mkdir(mode=0o700)
@@ -239,4 +246,4 @@ def provision(root, metadata, data):
             # Existing nonempty stores cannot be overwritten by rename.
             require(not target.exists() and not target.is_symlink())
             stage.rename(target)
-        require(read(root, metadata) == data)
+        require(read(root, metadata, fixture) == data)

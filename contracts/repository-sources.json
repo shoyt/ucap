@@ -5,5 +5,12 @@
     "commitSha256": "b1bd41cd27cbc738300158a7f62475adebd31476403f70db6a3f5bf812a7c2ca",
     "tree": "57219eca2e01682c54c1bd18417fecb8cedcc124",
     "contentDigest": "3dfe28a5241229912574c245a9a578909eab492a85f6e9f73b367bcedcd9e1d7"
+  },
+  "git-bad": {
+    "repositoryId": "ucap.synthetic.git.good.v1",
+    "commit": "df0d152f5174098fdc8c2e61433fe8aabc347fd1",
+    "commitSha256": "7e54f7a52097f7e63e92459f24577d9e2aa21d56707487a8afd7f73430dc5804",
+    "tree": "41538ab419c1e7452170d0897b0ed270ab85de85",
+    "contentDigest": "9da43682b3941a8ad11b1aaee0ab1b83bc755f47d922b658d189aa97a44b0393"
   }
 }

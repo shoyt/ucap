@@ -671,7 +671,8 @@
               "ucap",
               "ai-good",
               "ai-bad",
-              "git-good"
+              "git-good",
+              "git-bad"
             ]
           },
           "authorizeReadOnly": {
@@ -711,7 +712,8 @@
               "ucap",
               "ai-good",
               "ai-bad",
-              "git-good"
+              "git-good",
+              "git-bad"
             ]
           },
           "snapshotDigest": {
@@ -849,7 +851,8 @@
                           "ucap",
                           "ai-good",
                           "ai-bad",
-                          "git-good"
+                          "git-good",
+                          "git-bad"
                         ]
                       },
                       "snapshotDigest": {
@@ -937,7 +940,10 @@
                         "if": {
                           "properties": {
                             "fixture": {
-                              "const": "git-good"
+                              "enum": [
+                                "git-good",
+                                "git-bad"
+                              ]
                             }
                           }
                         },
@@ -1135,7 +1141,8 @@
                   "ucap",
                   "ai-good",
                   "ai-bad",
-                  "git-good"
+                  "git-good",
+                  "git-bad"
                 ]
               },
               "snapshotDigest": {
@@ -1223,7 +1230,10 @@
                 "if": {
                   "properties": {
                     "fixture": {
-                      "const": "git-good"
+                      "enum": [
+                        "git-good",
+                        "git-bad"
+                      ]
                     }
                   }
                 },
@@ -2091,7 +2101,8 @@
                     "ucap",
                     "ai-good",
                     "ai-bad",
-                    "git-good"
+                    "git-good",
+                    "git-bad"
                   ]
                 },
                 "snapshotDigest": {
