@@ -29,6 +29,9 @@ jobs:
           UCAP_JOB_DB_TEST=1 node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory=results/coverage-vitest
           python3 -I -B tests/coverage_inventory.py
           python3 -I -B scripts/coverage_inventory.py results/coverage-vitest/coverage-summary.json > results/coverage-vitest-inventory.json
+          node tests/decision-inventory-check.mjs
+          python3 -I -B tests/decision-inventory-proof.py
+          node tests/decision-inventory.mjs results/coverage-vitest-inventory.json > results/decision-inventory.json
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
           python3 -I -B tests/shell-coverage-proof.py

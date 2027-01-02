@@ -1099,6 +1099,70 @@ def coverage_priorities(lines, canonical, python, raw_python):
             "runtimeOnlyBranches": top(branches)}
 
 
+def check_decision_inventory(folder):
+    root = Path(__file__).resolve().parents[1]
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    inventory = json.loads((folder / "decision-inventory.json").read_text())
+    require(set(inventory) == {"scope", "qualifies", "measurement", "sourceFiles",
+                               "decisionCount", "edgeCount", "instrumentableEdges", "files"}
+            and inventory["scope"] == "js-ts-syntactic-decision-inventory"
+            and inventory["qualifies"] is False and inventory["measurement"] == "not-yet-reconciled"
+            and set(inventory["files"]) == set(unit["files"])
+            and type(inventory["sourceFiles"]) is int
+            and inventory["sourceFiles"] == unit["sourceFiles"] == len(unit["files"]),
+            "Invalid decision source inventory")
+    supported = {"if", "conditional", "while", "do", "for", "and", "or"}
+    specifications = {kind: ("boolean", ["false", "true"]) for kind in supported}
+    specifications.update({kind: (None, ["false", "true"]) for kind in ("and-assignment", "or-assignment")})
+    specifications.update({"nullish": ("nullish", ["nullish", "present"]),
+                           "nullish-assignment": (None, ["nullish", "present"]),
+                           "optional": (None, ["nullish", "present"]),
+                           "default": (None, ["undefined", "provided"])})
+    specifications.update({kind: (None, ["next", "done"]) for kind in ("for-of", "for-await-of", "for-in")})
+    totals = {"decisionCount": 0, "edgeCount": 0, "instrumentableEdges": 0}
+    for path, record in inventory["files"].items():
+        source = root / path
+        data = source.read_bytes()
+        require(source.is_file() and not source.is_symlink()
+                and set(record) == {"sha256", "length", "decisions"}
+                and record["sha256"] == unit["files"][path]["sha256"] == hashlib.sha256(data).hexdigest()
+                and type(record["length"]) is int
+                and record["length"] == len(data.decode("utf-8").encode("utf-16-le")) // 2
+                and isinstance(record["decisions"], list), "Decision source identity mismatch")
+        ids = set()
+        previous = (-1, -1)
+        for row in record["decisions"]:
+            require(set(row) == {"id", "kind", "start", "end", "anchorStart", "anchorEnd", "mode", "edges"}
+                    and all(type(row[key]) is int for key in ("start", "end", "anchorStart", "anchorEnd"))
+                    and 0 <= row["start"] <= row["anchorStart"] < row["anchorEnd"] <= row["end"] <= record["length"]
+                    and (row["start"], row["end"]) >= previous
+                    and row["id"] == f"{row['kind']}:{row['start']}:{row['end']}"
+                    and row["id"] not in ids and isinstance(row["edges"], list)
+                    and all(isinstance(edge, str) for edge in row["edges"])
+                    and len(row["edges"]) == len(set(row["edges"])) > 0, "Invalid decision identity")
+            ids.add(row["id"])
+            previous = (row["start"], row["end"])
+            if row["kind"] == "switch":
+                require(row["mode"] is None, "Unsupported switch instrumentation claim")
+                labels = row["edges"]
+                cases = [re.fullmatch(r"(case|default)@([0-9]+)", edge) for edge in labels if edge != "no-match"]
+                require(all(case is not None for case in cases)
+                        and all(row["start"] < int(case[2]) < row["end"] for case in cases)
+                        and [int(case[2]) for case in cases] == sorted({int(case[2]) for case in cases})
+                        and sum(case[1] == "default" for case in cases) + labels.count("no-match") == 1
+                        and ("no-match" not in labels or labels[-1] == "no-match"), "Invalid switch edges")
+            else:
+                require(row["kind"] in specifications
+                        and (row["mode"], row["edges"]) == specifications[row["kind"]],
+                        "Unexpected decision edge inventory")
+            totals["decisionCount"] += 1
+            totals["edgeCount"] += len(row["edges"])
+            if row["mode"] is not None:
+                totals["instrumentableEdges"] += len(row["edges"])
+    require(totals["edgeCount"] > 0 and all(type(inventory[key]) is int and inventory[key] == value
+                                          for key, value in totals.items()), "Decision totals mismatch")
+
+
 def check_source_pressure(folder):
     report = json.loads((folder / "source-pressure.json").read_text())
     expected = {"scope": "disposable-source-pressure", "qualifies": False,
@@ -1140,6 +1204,7 @@ def required_outputs(catalog):
     names.append("project-guard.json")
     names.append("identity-race.json")
     names.append("source-pressure.json")
+    names.append("decision-inventory.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
@@ -1196,6 +1261,7 @@ def main(folder):
     check_project_guard(folder)
     check_identity_race(folder)
     check_source_pressure(folder)
+    check_decision_inventory(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
