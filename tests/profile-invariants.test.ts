@@ -76,7 +76,10 @@ it("rejects duplicate controls, invalid weights and unregistered decisions", () 
   );
   expect(() =>
     calculate(
-      [{ ...a, weight: Number.MAX_SAFE_INTEGER - 2 }, { ...b, weight: 1.5 }],
+      [
+        { ...a, weight: Number.MAX_SAFE_INTEGER - 2 },
+        { ...b, weight: 1.5 },
+      ],
       [yes, no],
     ),
   ).toThrow("INVALID_WEIGHT");
@@ -106,10 +109,16 @@ it("keeps scoring, evidence coverage and mandatory or critical blockers distinct
     expect(calculate(scope, [yes, { ...no, state }]).gate).toBe("blocked");
   }
   expect(
-    calculate([{ ...a, mandatory: false, weight: 1 }, { ...b, weight: 999 }], [
-      { ...yes, state: "failed" },
-      { ...no, state: "verified" },
-    ]),
+    calculate(
+      [
+        { ...a, mandatory: false, weight: 1 },
+        { ...b, weight: 999 },
+      ],
+      [
+        { ...yes, state: "failed" },
+        { ...no, state: "verified" },
+      ],
+    ),
   ).toMatchObject({ score: 9.9, coverage: 1, gate: "blocked", blockers: ["A"] });
   expect(calculate(scope, [yes, { ...no, state: "verified" }])).toMatchObject({
     score: 10,
