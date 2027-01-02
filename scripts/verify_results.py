@@ -62,7 +62,7 @@ def check_browser_session(folder):
     require(logout == {"scope": "disposable-browser-logout-response-loss",
                        "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True,
                        "externalRevocation": True, "revokedSessionEvicted": True,
-                       "expectedUnauthorizedCleanup": True}
+                       "expectedUnauthorizedCleanup": True, "malformedUnauthorizedEvicted": True}
             and all(type(logout[key]) is bool for key in logout if key != "scope"),
             "Incomplete browser session revocation proof")
 
@@ -248,6 +248,11 @@ def check_ci_event(folder, catalog):
     for key in ("signatureTamperRejected", "scopeRejected", "staleRejected", "conflictingReplayRejected",
                 "bindingRevocationRejected", "credentialRevocationRejected"):
         require(data[key] is True, "Missing signed CI negative control")
+
+
+def check_critical_web_client_mutations(folder):
+    check_critical_catalog(folder, "web-client", "apps/web/src/client.ts",
+                           "tests/web-client-mutations.json", "tests/web-client.test.ts", set())
 
 
 def check_critical_file_mutations(folder):
@@ -1624,6 +1629,7 @@ GENERAL_TARGETS = {
         "tests/fixtures/unsupported/package.json",
         "tests/static.test.mjs",
     ),
+    "apps/web/src/client.ts": ("tests/web-client.test.ts",),
 }
 
 
@@ -1808,7 +1814,7 @@ def required_outputs(catalog):
                   "critical-mutations-profile.json", "critical-mutations-credential.json",
                   "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
                   "critical-mutations-provision.json", "critical-mutations-project-guard.json",
-                  "critical-mutations-source-admission.json"))
+                  "critical-mutations-source-admission.json", "critical-mutations-web-client.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1831,6 +1837,7 @@ def main(folder):
     check_runtime_coverage(folder)
     check_directory_coverage(folder)
     check_shell_coverage(folder)
+    check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)
     check_critical_envelope_mutations(folder)

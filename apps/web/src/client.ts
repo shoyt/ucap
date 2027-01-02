@@ -91,16 +91,25 @@ const messages: Record<string, string> = {
   ACCOUNT_DISABLED: "Enable the account before issuing a credential.",
   SCOPE_REQUIRED: "Assign an asset and role before issuing a credential.",
 };
+const generic = "The request could not be completed. Refresh and verify the current state.";
+const correlation = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+
+function errorCode(value: unknown) {
+  return typeof value === "string" && Object.hasOwn(messages, value) ? value : "UNKNOWN";
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     reference?: string,
   ) {
+    const message = Object.hasOwn(messages, code) ? messages[code] : undefined;
     super(
-      (messages[code] ??
-        "The request could not be completed. Refresh and verify the current state.") +
-        (reference ? ` Reference ${reference}` : ""),
+      (message ?? generic) +
+        (typeof reference === "string" && correlation.test(reference)
+          ? ` Reference ${reference}`
+          : ""),
     );
   }
 }
@@ -111,6 +120,7 @@ export async function api<T>(
   body?: unknown,
   key?: string,
 ): Promise<T> {
+  const hasBody = body !== undefined;
   const r = await fetch(`/v1/${path}`, {
     method,
     cache: "no-store",
@@ -119,14 +129,27 @@ export async function api<T>(
     signal: AbortSignal.timeout(15000),
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(hasBody ? { "Content-Type": "application/json" } : {}),
       ...(key ? { "Idempotency-Key": key } : {}),
     },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(hasBody ? { body: JSON.stringify(body) } : {}),
   });
-  const result = await r.json();
-  if (!r.ok) throw new ApiError(r.status, result.code, result.correlationId);
-  return result;
+  // Even a malformed intermediary error must preserve the HTTP status so a
+  // real 401 always evicts protected UI state. Never reflect arbitrary text.
+  if (!r.ok) {
+    let result: unknown;
+    try {
+      result = await r.json();
+    } catch {
+      throw new ApiError(r.status, "UNKNOWN");
+    }
+    if (typeof result !== "object" || result === null || Array.isArray(result))
+      throw new ApiError(r.status, "UNKNOWN");
+    const record = result as Record<string, unknown>;
+    const reference = typeof record.correlationId === "string" ? record.correlationId : undefined;
+    throw new ApiError(r.status, errorCode(record.code), reference);
+  }
+  return r.json();
 }
 export function failure(e: unknown) {
   return e instanceof ApiError

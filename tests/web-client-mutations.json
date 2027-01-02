@@ -1,0 +1,50 @@
+[
+  {
+    "id": "browser-no-ambient-credentials",
+    "before": "credentials: \"omit\"",
+    "after": "credentials: \"include\"",
+    "expectedTest": "sends only bounded explicit request options and never ambient credentials"
+  },
+  {
+    "id": "browser-refuse-redirect",
+    "before": "redirect: \"error\"",
+    "after": "redirect: \"follow\"",
+    "expectedTest": "sends only bounded explicit request options and never ambient credentials"
+  },
+  {
+    "id": "browser-bounded-deadline",
+    "before": "AbortSignal.timeout(15000)",
+    "after": "AbortSignal.timeout(15001)",
+    "expectedTest": "sends only bounded explicit request options and never ambient credentials"
+  },
+  {
+    "id": "browser-safe-code-table",
+    "before": "Object.hasOwn(messages, value)",
+    "after": "value in messages",
+    "expectedTest": "preserves authorized problem statuses and only displays safe code and UUID text"
+  },
+  {
+    "id": "browser-safe-message-table",
+    "before": "Object.hasOwn(messages, code)",
+    "after": "code in messages",
+    "expectedTest": "preserves authorized problem statuses and only displays safe code and UUID text"
+  },
+  {
+    "id": "browser-safe-reference",
+    "before": "typeof reference === \"string\" && correlation.test(reference)",
+    "after": "typeof reference === \"string\"",
+    "expectedTest": "preserves authorized problem statuses and only displays safe code and UUID text"
+  },
+  {
+    "id": "browser-http-error-status",
+    "before": "    } catch {\n      throw new ApiError(r.status, \"UNKNOWN\");\n    }",
+    "after": "    } catch {\n      throw new ApiError(500, \"UNKNOWN\");\n    }",
+    "expectedTest": "preserves a real unauthorized status even when the intermediary body cannot be parsed"
+  },
+  {
+    "id": "browser-invalid-error-shape-status",
+    "before": "if (typeof result !== \"object\" || result === null || Array.isArray(result))\n      throw new ApiError(r.status, \"UNKNOWN\");",
+    "after": "if (typeof result !== \"object\" || result === null || Array.isArray(result))\n      throw new ApiError(500, \"UNKNOWN\");",
+    "expectedTest": "preserves a real unauthorized status even when the intermediary body cannot be parsed"
+  }
+]

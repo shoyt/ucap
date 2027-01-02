@@ -19,6 +19,10 @@ import { runBounded } from "./general-mutation-process.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const targets = {
+  "apps/web/src/client.ts": {
+    dependencies: [],
+    suite: "tests/web-client.test.ts",
+  },
   "apps/api/src/source-admission.ts": {
     dependencies: [],
     suite: "tests/source-admission.test.ts",

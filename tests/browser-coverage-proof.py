@@ -15,7 +15,7 @@ class BrowserCoverageProof(unittest.TestCase):
         record = {"scope": "disposable-browser-logout-response-loss",
                   "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True,
                   "externalRevocation": True, "revokedSessionEvicted": True,
-                  "expectedUnauthorizedCleanup": True}
+                  "expectedUnauthorizedCleanup": True, "malformedUnauthorizedEvicted": True}
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             report = folder / "browser-session.json"
