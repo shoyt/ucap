@@ -15,8 +15,12 @@ import { CanonicalRuntime, zeroFunctions } from "./canonical-runtime-coverage.mj
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
-const location = (loc) =>
-  loc ? JSON.stringify([loc.start.line, loc.start.column, loc.end.line, loc.end.column]) : "";
+const location = (loc) => {
+  if (!loc) return null;
+  const coordinates = [loc.start?.line, loc.start?.column, loc.end?.line, loc.end?.column];
+  return coordinates.every(Number.isSafeInteger) ? JSON.stringify(coordinates) : null;
+};
+const exactKey = (...locations) => (locations.includes(null) ? null : JSON.stringify(locations));
 const sourcePath = (path) => relative(root, resolve(path)).split("\\").join("/");
 const validSource = (path) =>
   /^(?:apps\/(?:api|worker)|packages\/[a-z-]+)\/src\/[a-zA-Z0-9_-]+\.ts$/.test(path);
@@ -88,7 +92,7 @@ function entries(data, metric) {
     }));
   if (metric === "functions")
     return Object.entries(data.fnMap).map(([id, fn]) => ({
-      key: JSON.stringify([location(fn.decl), location(fn.loc)]),
+      key: exactKey(location(fn.decl), location(fn.loc)),
       count: data.f[id],
       update: (count) => {
         data.f[id] = count;
@@ -96,7 +100,7 @@ function entries(data, metric) {
     }));
   return Object.entries(data.branchMap).flatMap(([id, branch]) =>
     branch.locations.map((loc, index) => ({
-      key: JSON.stringify([branch.type, location(branch.loc), location(loc)]),
+      key: exactKey(branch.type, location(branch.loc), location(loc)),
       count: data.b[id][index],
       update: (count) => {
         data.b[id][index] = count;
@@ -106,7 +110,9 @@ function entries(data, metric) {
 }
 function unique(records) {
   const map = new Map();
-  for (const record of records) map.set(record.key, map.has(record.key) ? null : record);
+  for (const record of records) {
+    if (record.key !== null) map.set(record.key, map.has(record.key) ? null : record);
+  }
   return map;
 }
 export function mergeExact(unit, runtime) {
@@ -558,6 +564,40 @@ async function main(folder) {
   }
   // This is source coverage from a real DB suite, not compiled-runtime map
   // evidence. Keep the independent canonical runtime diagnostic unchanged.
+  const guidance = json(join(folder, "guidance-coverage.json"));
+  assert.equal(guidance.scope, "disposable-offline-guidance-raw-v8");
+  assert.equal(guidance.qualifies, false);
+  assert.deepEqual(guidance.compiledInventory, inventory);
+  assert.deepEqual(
+    guidance.compiledLengths,
+    Object.fromEntries([...builds].map(([path, build]) => [path, build.code.length])),
+  );
+  const guidancePath = "scripts/guidance.mjs";
+  const guidanceCode = readFileSync(join(root, guidancePath), "utf8");
+  const guidanceHash = hash(guidanceCode);
+  const guidanceSources = { [guidancePath]: guidanceHash };
+  assert.equal(unitInventory[guidancePath]?.sha256, guidanceHash);
+  assert.deepEqual(guidance.sourceInventory, guidanceSources);
+  canonical.register(guidancePath, await directMap(guidancePath, zeroFunctions(guidanceCode)), {
+    kind: "host-script",
+    name: guidancePath,
+    sha256: guidanceHash,
+  });
+  const guidanceCases = { assessment: 0, "invalid-json": 1, incomplete: 1, oversized: 1 };
+  assert.deepEqual(Object.keys(guidance.scenarios).sort(), Object.keys(guidanceCases).sort());
+  for (const [outcome, code] of Object.entries(guidanceCases)) {
+    const record = guidance.scenarios[outcome];
+    assert.equal(record.exitCode, code);
+    await mergeSdk(outcome, guidancePath, record.script, guidanceSources, "guidance");
+    for (const [path, data] of Object.entries(record.backend))
+      await mergeBackend(
+        { suite: "guidance", phase: outcome },
+        "process",
+        path,
+        data,
+        `guidance:${outcome}:process`,
+      );
+  }
   writeFileSync(
     join(folder, "coverage-runtime-canonical.json"),
     JSON.stringify(canonical.report()) + "\n",
@@ -602,6 +642,7 @@ async function main(folder) {
         evaluatorSources,
         evaluatorImage: evaluator.image,
         evidenceDbSources,
+        guidanceSources,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",

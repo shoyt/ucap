@@ -36,6 +36,10 @@ class EvidenceDatabaseProof(unittest.TestCase):
             path.write_text(json.dumps(report))
             check_evidence_db_coverage(folder)
             index = "packages/evidence/src/index.ts"
+            incomplete = copy.deepcopy(report)
+            incomplete["coverage"][index]["statementMap"]["0"]["end"]["column"] = None
+            path.write_text(json.dumps(incomplete))
+            check_evidence_db_coverage(folder)
             for change in (
                 lambda value: value.update(qualifies=True),
                 lambda value: value["materials"].clear(),
@@ -45,6 +49,7 @@ class EvidenceDatabaseProof(unittest.TestCase):
                 lambda value: value["coverage"][index]["s"].update({"0": -1}),
                 lambda value: value["coverage"][index]["s"].update({"0": 0}),
                 lambda value: value["coverage"][index]["statementMap"]["0"]["end"].update(line=999999),
+                lambda value: value["coverage"][index]["statementMap"]["0"]["end"].update(column=999999),
                 lambda value: value["coverage"][index].update(path="/foreign/index.ts"),
             ):
                 bad = copy.deepcopy(report)

@@ -22,10 +22,20 @@ python3 -I -B tests/worker-child-coverage-proof.py
 python3 -I -B tests/evaluator-coverage-proof.py
 python3 -I -B tests/directory-coverage-proof.py
 python3 -I -B tests/evidence-db-coverage-proof.py
+python3 -I -B tests/guidance-coverage-proof.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
 bash scripts/check-evidence.sh
+if [[ -s "$UCAP_RESULTS/coverage-vitest-inventory.json" ]]; then
+  python3 -I -B - "$UCAP_RESULTS" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / "scripts"))
+from verify_results import check_evidence_db_coverage
+check_evidence_db_coverage(Path(sys.argv[1]))
+PY
+fi
 docker build -t ucap-test-directory:1b tests/directory
 bash tests/directory/port-test.sh
 UCAP_RUNTIME_COVERAGE=1 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"

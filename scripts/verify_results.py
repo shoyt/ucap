@@ -522,6 +522,34 @@ EVIDENCE_DB_MATERIALS = ("package-lock.json", "vitest.coverage.config.ts", "test
                          "tests/evidence.test.ts", "tests/evidence-pg.test.ts", "scripts/check-evidence.sh")
 
 
+GUIDANCE_SOURCE = "scripts/guidance.mjs"
+GUIDANCE_SCENARIOS = {"assessment": 0, "invalid-json": 1, "incomplete": 1, "oversized": 1}
+
+
+def check_guidance_coverage(folder):
+    report = json.loads((folder / "guidance-coverage.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    baseline = json.loads((folder / "runtime-coverage-system-final.json").read_text())
+    require(set(report) == {"scope", "qualifies", "collectorSha256", "compiledInventory", "compiledLengths",
+                            "sourceInventory", "scenarios"}
+            and report["scope"] == "disposable-offline-guidance-raw-v8" and report["qualifies"] is False
+            and report["collectorSha256"] == hashlib.sha256(Path("tests/guidance-coverage.py").read_bytes()).hexdigest()
+            and report["compiledInventory"] == baseline["compiledInventory"]
+            and report["compiledLengths"] == baseline["compiledLengths"]
+            and set(report["scenarios"]) == set(GUIDANCE_SCENARIOS), "Guidance coverage identity drift")
+    for label, exit_code in GUIDANCE_SCENARIOS.items():
+        record = report["scenarios"][label]
+        require(set(record) == {"exitCode", "script", "backend"} and type(record["exitCode"]) is int
+                and record["exitCode"] == exit_code, "Unexpected guidance exit")
+        digest = check_sdk_source(GUIDANCE_SOURCE, record["script"], unit)
+        require(report["sourceInventory"] == {GUIDANCE_SOURCE: digest}, "Guidance source identity drift")
+        check_runtime_scripts(record["backend"], report["compiledInventory"], report["compiledLengths"],
+                              "packages/core/dist/index.js")
+    core = report["scenarios"]["assessment"]["backend"].get("packages/core/dist/guidance.js", {})
+    require(any(fn["functionName"] == "guidance" and any(r["count"] > 0 for r in fn["ranges"])
+                for fn in core.get("functions", [])), "Missing actual core guidance execution")
+
+
 def check_evidence_db_coverage(folder):
     root = Path(__file__).resolve().parents[1]
     report = json.loads((folder / "evidence-db-coverage.json").read_text())
@@ -552,13 +580,27 @@ def check_evidence_db_coverage(folder):
         require(data["path"] == "/work/" + path, "Evidence coverage path drift")
 
         def location(loc):
+            require(set(loc) == {"start", "end"}, "Invalid evidence location shape")
+            complete = True
             for edge in ("start", "end"):
                 pos = loc[edge]
-                require(type(pos["line"]) is int and 1 <= pos["line"] <= len(source)
-                        and type(pos["column"]) is int and 0 <= pos["column"] <=
-                        len(source[pos["line"]-1].encode("utf-16-le")) // 2, "Invalid evidence source location")
-            require((loc["start"]["line"], loc["start"]["column"]) <=
-                    (loc["end"]["line"], loc["end"]["column"]), "Reversed evidence source location")
+                if pos == {}:
+                    complete = False
+                    continue
+                require(set(pos) == {"line", "column"} and type(pos["line"]) is int
+                        and 1 <= pos["line"] <= len(source), "Invalid evidence source line")
+                column = pos["column"]
+                # The pinned V8 converter can emit missing columns. Preserve
+                # the raw location as incomplete, not an exact-location match.
+                if column is None:
+                    complete = False
+                    continue
+                limit = len(source[pos["line"]-1].encode("utf-16-le")) // 2
+                require(type(column) is int and 0 <= column <= limit,
+                        f"Invalid evidence source column: {path}:{pos['line']} ({column!r}, limit {limit})")
+            if complete:
+                require((loc["start"]["line"], loc["start"]["column"]) <=
+                        (loc["end"]["line"], loc["end"]["column"]), "Reversed evidence source location")
 
         for mapping, counts in (("statementMap", "s"), ("fnMap", "f"), ("branchMap", "b")):
             require(isinstance(data[mapping], dict) and isinstance(data[counts], dict)
@@ -567,6 +609,7 @@ def check_evidence_db_coverage(folder):
                 hits = data[counts][key]
                 if mapping == "statementMap":
                     location(loc)
+                    require("line" in loc["start"], "Missing evidence statement source line")
                 elif mapping == "fnMap":
                     location(loc["decl"])
                     location(loc["loc"])
@@ -631,6 +674,10 @@ def check_runtime_overlay(folder):
     require(overlay["sdkQuickSources"] == quick_sources
             and all(row["source"] in quick_sources for row in overlay["reconciliations"]
                     if row["service"] == "sdk-quickstart"), "SDK quickstart overlay identity drift")
+    guidance = json.loads((folder / "guidance-coverage.json").read_text())
+    require(overlay["guidanceSources"] == guidance["sourceInventory"]
+            and all(row["source"] in overlay["guidanceSources"] for row in overlay["reconciliations"]
+                    if row["service"] == "guidance"), "Guidance overlay identity drift")
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
     require(overlay["evidenceDbSources"] == evidence_db["sources"]
             and {row["source"] for row in overlay["reconciliations"] if row["service"] == "evidence-db"}
@@ -663,6 +710,7 @@ def check_runtime_canonical(folder):
                  for suite in ("system", "access") for phase in stages]
     directory_snapshots = [(phase, json.loads((folder / f"directory-coverage-{phase}.json").read_text()))
                            for phase in DIRECTORY_PHASES]
+    guidance = json.loads((folder / "guidance-coverage.json").read_text())
     for name, data in overlay["maps"].items():
         register(data["original"], "backend", name, data["compiledSha256"],
                  [f"{suite}:{phase}:{service}" for suite, phase, snapshot in snapshots
@@ -670,7 +718,9 @@ def check_runtime_canonical(folder):
                  + [f"{suite}:{phase}:child:{group['captures'][0]}" for suite, phase, snapshot in snapshots
                     for group in snapshot["children"]["groups"] if name in group["scripts"]]
                  + [f"directory:{phase}:api" for phase, snapshot in directory_snapshots
-                    if name in snapshot["service"]["scripts"]])
+                    if name in snapshot["service"]["scripts"]]
+                 + [f"guidance:{label}:process" for label, record in guidance["scenarios"].items()
+                    if name in record["backend"]])
     for name, data in overlay["browserMaps"].items():
         for path in data["firstPartySources"]:
             register(path, "browser", name, data["compiledSha256"],
@@ -686,6 +736,8 @@ def check_runtime_canonical(folder):
             observations.extend(f"sdk-quickstart:{label}" for label, (entrypoint, _) in SDK_QUICK.items()
                                 if path in {entrypoint, "sdk/javascript/index.mjs"})
         register(path, "sdk", path, unit[path]["sha256"], observations)
+    for path, digest in overlay["guidanceSources"].items():
+        register(path, "host-script", path, digest, [f"guidance:{label}" for label in GUIDANCE_SCENARIOS])
     evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
     for path, digest in overlay["evaluatorSources"].items():
         register(path, "evaluator", path, digest,
@@ -795,6 +847,7 @@ def check_runtime_lines(folder):
     mapped.update(overlay["sdkQuickSources"])
     mapped.update(overlay["evaluatorSources"])
     mapped.update(overlay["evidenceDbSources"])
+    mapped.update(overlay["guidanceSources"])
     evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
     for path, data in evidence_db["coverage"].items():
         merged = report["files"][path]["runtime"]
@@ -842,6 +895,7 @@ def required_outputs(catalog):
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
     names.append("evidence-db-coverage.json")
+    names.append("guidance-coverage.json")
     names.extend(f"directory-coverage-{phase}.json" for phase in DIRECTORY_PHASES)
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
@@ -877,6 +931,7 @@ def main(folder):
     check_sdk_quick_coverage(folder)
     check_evaluator_coverage(folder, catalog)
     check_evidence_db_coverage(folder)
+    check_guidance_coverage(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

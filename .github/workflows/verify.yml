@@ -35,6 +35,7 @@ jobs:
           python3 -I -B tests/evaluator-coverage-proof.py
           python3 -I -B tests/directory-coverage-proof.py
           python3 -I -B tests/evidence-db-coverage-proof.py
+          python3 -I -B tests/guidance-coverage-proof.py
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-files.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-ci-event.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-envelope.json

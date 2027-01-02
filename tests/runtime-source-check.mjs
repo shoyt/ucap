@@ -63,6 +63,19 @@ try {
   const first = mergeExact(zero, mapped);
   assert.ok(first.statements.credited > 0);
   assert.equal(mergeExact(zero, mapped).statements.credited, 0);
+  const partial = {
+    statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: null } } },
+    s: { 0: 0 },
+    fnMap: {},
+    f: {},
+    branchMap: {},
+    b: {},
+  };
+  const observed = structuredClone(partial);
+  observed.s[0] = 1;
+  assert.equal(mergeExact(partial, observed).statements.credited, 0);
+  assert.equal(partial.s[0], 0);
+  assert.deepEqual(sourceLines(observed, 1), { 1: 1 });
   const lineMap = sourceLines(mapped, 1000);
   const union = unionLines({ 1: 0, 999: 0 }, lineMap);
   assert.equal(union[999], 0);

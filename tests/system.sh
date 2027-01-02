@@ -333,7 +333,13 @@ source tests/rotation.sh
 rotation_cases "$token"
 source tests/ai-drift.sh
 ai_drift
-"$runner" scripts/guidance.mjs < "$UCAP_RESULTS/ai-bad.json" > "$UCAP_RESULTS/ai-advice.json"
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  [[ $runner == node ]]
+  python3 -I -B tests/guidance-coverage.py "$UCAP_RESULTS/guidance-coverage.json" \
+    < "$UCAP_RESULTS/ai-bad.json" > "$UCAP_RESULTS/ai-advice.json"
+else
+  "$runner" scripts/guidance.mjs < "$UCAP_RESULTS/ai-bad.json" > "$UCAP_RESULTS/ai-advice.json"
+fi
 # Reassess the expired asset under its original authorization. Keep the old sign-off historical.
 key=$(cat /proc/sys/kernel/random/uuid)
 request 200 POST "assets/$goodAsset/assessments" '' "$token"
