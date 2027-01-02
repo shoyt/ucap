@@ -33,6 +33,8 @@ Sign in through `POST /v1/session` and use the bearer token on every request. Th
 
 Teams accept up to 100 local members and 32 asset-specific grants. Operators, protected accounts, service identities and LDAP identities are excluded. A team cannot confer administrator privileges or organization-wide registration. The access snapshot keeps direct grants on accounts and inherited grants on teams.
 
+For an interrupted administrative write, the editor freezes all original fields. **Retry original request** sends its original method, payload, version and idempotency key, retained only in the mounted editor's memory. A definitive rejection on an initial attempt allows correction with a new key. After an ambiguous outcome, close and refresh instead of altering that request. An already completed credential issuance or rotation confirms the original result but never returns the token again; rotate explicitly against the refreshed version if the token was lost. Closing an uncertain editor refreshes the access snapshot before enabling new actions.
+
 The initial console supports up to 500 each of accounts, teams, roles and assets per organization and 32 grants per edit. Oversized snapshots fail explicitly. Use disablement and permission removal to preserve identities and history. Administrator delegation, directory mapping provisioning, general password reset and approval workflows remain separate work. The audit records contain actor, target, change details excluding credentials, request and correlation identifiers, version and time. Database-owner tampering and external audit anchoring remain outside this verification.
 
 ## Sign off on a completed assessment

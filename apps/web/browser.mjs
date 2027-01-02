@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startBrowserCoverage } from "./browser-coverage.mjs";
 
@@ -50,6 +50,62 @@ try {
   await page.getByLabel("Read assessments").check();
   await save();
   await row("Auditors").getByText("Read assessments").waitFor();
+  // A real server-side commit with a lost response must replay the same request.
+  // Never emit the captured body, idempotency key or response.
+  const editorRetry = {};
+  async function loseResponseAndReplay(scenario, pattern, firstAction) {
+    let originalKey;
+    let originalBody;
+    let calls = 0;
+    let committed = false;
+    let replayed = false;
+    const handler = async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      const key = request.headers()["idempotency-key"];
+      const body = request.postData();
+      calls++;
+      if (calls === 1) {
+        originalKey = key;
+        originalBody = body;
+        const response = await route.fetch({ maxRedirects: 0 });
+        committed = response.status() === 200 && (await response.json()).replayed === false;
+        return route.abort("connectionreset");
+      }
+      assert.ok(calls === 2 && key === originalKey && body === originalBody);
+      const response = await route.fetch({ maxRedirects: 0 });
+      const result = await response.json();
+      replayed = response.status() === 200 && result.replayed === true && !result.token;
+      await route.fulfill({ response });
+    };
+    await page.route(pattern, handler);
+    try {
+      await click(firstAction);
+      await dialog.getByText(/The outcome is unknown/).waitFor();
+      assert.ok(committed && originalKey && originalBody);
+      assert(await dialog.locator("fieldset").isDisabled());
+      await click("Retry original request");
+      await dialog.waitFor({ state: "hidden" });
+      await page.locator("article[aria-busy=false]").waitFor();
+      assert.ok(replayed && calls === 2);
+      editorRetry[scenario] = { calls, committed, replayed, fieldsFrozen: true, tokenWithheld: true };
+    } finally {
+      await page.unroute(pattern, handler);
+    }
+  }
+  await click("Create role");
+  await page.getByLabel("Role name").fill("Auditors");
+  await click("Save changes");
+  await dialog.getByText(/That name or grant already exists/).waitFor();
+  await page.getByLabel("Role name").fill("Retry auditors");
+  await page.getByLabel("Read assets").check();
+  await loseResponseAndReplay("role", "**/v1/admin/roles", "Save changes");
+  assert.equal(await row("Retry auditors").count(), 1);
+  await page.getByLabel("Search", { exact: true }).fill("No such role");
+  await page.getByText("No matches", { exact: true }).waitFor();
+  await page.getByLabel("Search", { exact: true }).fill("");
+  await row("Retry auditors").waitFor();
+  console.log("PASS duplicate correction, committed role response loss, exact replay and search");
   await click("Users");
   await click("Create user");
   const pw = randomBytes(24).toString("hex");
@@ -57,7 +113,7 @@ try {
   await page.getByLabel("Initial password").fill(pw);
   await click("Add grant");
   await dialog.getByRole("combobox", { name: "Role" }).selectOption({ label: "Auditors" });
-  await save();
+  await loseResponseAndReplay("user", "**/v1/admin/users", "Save changes");
   await row("audit-user").waitFor();
   await page.screenshot({ path: `${out}/users.png`, fullPage: true });
   await click("Teams");
@@ -92,6 +148,18 @@ try {
   assert.equal((await page.getByLabel("Service token").inputValue()).length, 43);
   await click("Done");
   await dialog.waitFor({ state: "hidden" });
+  await button("Rotate", row("deploy-check")).click();
+  await dialog.getByLabel("Lifetime in days").fill("3");
+  await loseResponseAndReplay(
+    "credential",
+    "**/v1/admin/service-accounts/*/credentials",
+    "Rotate credential",
+  );
+  await page.getByText(/Request already completed. Rotate again if you lost the token/).waitFor();
+  assert.equal(await page.getByLabel("Service token").count(), 0);
+  console.log(
+    "PASS interrupted credential rotation confirms original request without disclosing token",
+  );
   await button("Revoke", row("deploy-check")).click();
   await click("Revoke credential");
   await dialog.waitFor({ state: "hidden" });
@@ -170,6 +238,15 @@ try {
     "PASS asset search, read-only controls, confirmed submission and persistent queued history",
   );
   assert.deepEqual(errors, []);
+  await writeFile(
+    `${out}/editor-retry.json`,
+    JSON.stringify({
+      scope: "disposable-browser-admin-response-loss",
+      cases: editorRetry,
+      duplicateCorrection: true,
+      credentialNotRedisclosed: true,
+    }) + "\n",
+  );
   await finishCoverage?.(out, "access", browser.version());
   console.log(
     "PASS browser",

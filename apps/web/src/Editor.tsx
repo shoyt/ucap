@@ -49,7 +49,14 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
   const [shown, setShown] = useState<Change>();
   const [copied, setCopied] = useState(false);
   const [key, setKey] = useState(() => crypto.randomUUID());
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState<{
+    path: string;
+    method: string;
+    body: unknown;
+    key: string;
+  }>();
+  const closeEditor = () =>
+    uncertain ? done("Check the refreshed record before repeating the change.") : close();
   const roles = data.roles.filter(
     (r) =>
       !r.permissions.includes("access.manage") &&
@@ -99,18 +106,29 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
               : {
                   username: name,
                   grants: clean,
-                  ...(!machine ? { password: new FormData(e.currentTarget).get("password") } : {}),
+                  ...(!machine && !uncertain
+                    ? { password: new FormData(e.currentTarget).get("password") }
+                    : {}),
                 };
+    // A disabled form omits password inputs. Preserve the complete original request
+    // in this mounted editor only; never reconstruct an ambiguous write from the form.
+    const request = uncertain ?? {
+      path,
+      method: entity && !credential ? "PUT" : "POST",
+      body: { ...fields, ...(entity ? { version: entity.version } : {}) },
+      key,
+    };
     setBusy(true);
     setError("");
     try {
       const result = await api<Change>(
-        path,
+        request.path,
         token,
-        entity && !credential ? "PUT" : "POST",
-        { ...fields, ...(entity ? { version: entity.version } : {}) },
-        key,
+        request.method,
+        request.body,
+        request.key,
       );
+      setUncertain(undefined);
       if (result.token) setShown(result);
       else
         done(
@@ -123,7 +141,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
         expired();
         return;
       }
-      if (!(err instanceof ApiError) || err.status >= 500) setUncertain(true);
+      if (!(err instanceof ApiError) || err.status >= 500) setUncertain(request);
       else if (!uncertain) setKey(crypto.randomUUID());
       setError(failure(err));
     } finally {
@@ -171,7 +189,7 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
     <Dialog
       open
       onClose={() => {
-        if (!busy) close();
+        if (!busy) closeEditor();
       }}
       fullWidth
       maxWidth="sm"
@@ -179,14 +197,26 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
     >
       <DialogTitle id="edit-title" className="line">
         {title}
-        <button type="button" className="icon" aria-label="Close" disabled={busy} onClick={close}>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Close"
+          disabled={busy}
+          onClick={closeEditor}
+        >
           <X size={19} />
         </button>
       </DialogTitle>
       <form onSubmit={save}>
         <DialogContent dividers>
           {error && <Alert severity="error">{error}</Alert>}
-          <fieldset disabled={busy || uncertain}>
+          {uncertain && (
+            <Alert severity="warning">
+              The outcome is unknown. Retry sends the exact original request without changes.
+              Close and refresh to inspect the current record instead.
+            </Alert>
+          )}
+          <fieldset disabled={busy || !!uncertain}>
             {edit.kind === "role" ? (
               <>
                 <label>
@@ -418,16 +448,22 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
           </fieldset>
         </DialogContent>
         <DialogActions>
-          <Button disabled={busy} onClick={close}>
-            Cancel
+          <Button disabled={busy} onClick={closeEditor}>
+            {uncertain ? "Close and refresh" : "Cancel"}
           </Button>
           <Button
             type="submit"
             variant="contained"
             color={edit.kind === "revoke" || disabled ? "error" : "primary"}
-            disabled={busy || uncertain}
+            disabled={busy}
           >
-            {busy ? "Saving…" : credential ? title : "Save changes"}
+            {busy
+              ? "Saving…"
+              : uncertain
+                ? "Retry original request"
+                : credential
+                  ? title
+                  : "Save changes"}
           </Button>
         </DialogActions>
       </form>
