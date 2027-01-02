@@ -238,9 +238,16 @@ def check_critical_credential_input_mutations(folder):
                            {"packages/identity/src/credentials.ts"})
 
 
-def check_critical_catalog(folder, label, source, catalog, suite, dependencies):
+def check_critical_recover_host_mutations(folder):
+    check_critical_catalog(folder, "recover-host", "scripts/recover.py",
+                           "tests/recover-host-mutations.json", "tests/recover-host.py",
+                           set(), runner="tests/recovery-host-mutations.py")
+
+
+def check_critical_catalog(folder, label, source, catalog, suite, dependencies,
+                           runner="tests/evidence-file-mutations.mjs"):
     root = Path(__file__).resolve().parents[1]
-    paths = {source, catalog, suite, "tests/evidence-file-mutations.mjs"} | dependencies
+    paths = {source, catalog, suite, runner} | dependencies
     record = json.loads((folder / f"critical-mutations-{label}.json").read_text())
     require(set(record) == {"scope", "qualifies", "materials", "baseline", "outcomes", "detected", "total"}
             and record["scope"] == f"partial-critical-catalog-{label}"
@@ -962,7 +969,7 @@ def required_outputs(catalog):
                   "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json",
                   "critical-mutations-request.json", "critical-mutations-guidance.json",
                   "critical-mutations-profile.json", "critical-mutations-credential.json",
-                  "critical-mutations-credential-input.json"))
+                  "critical-mutations-credential-input.json", "critical-mutations-recover-host.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -992,6 +999,7 @@ def main(folder):
     check_critical_profile_mutations(folder)
     check_critical_credential_mutations(folder)
     check_critical_credential_input_mutations(folder)
+    check_critical_recover_host_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_sdk_quick_coverage(folder)

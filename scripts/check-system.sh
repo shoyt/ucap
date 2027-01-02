@@ -80,6 +80,9 @@ fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-credential-input.json" ]]; then
   node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-credential-input.json"
 fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-recover-host.json" ]]; then
+  python3 -I -B tests/recovery-host-mutations.py "$UCAP_RESULTS/critical-mutations-recover-host.json"
+fi
 python3 -I -B tests/evidence-file-mutation-proof.py
 node tests/runtime-source-check.mjs
 node tests/browser-source-check.mjs

@@ -55,19 +55,22 @@ class RecoveryHost(unittest.TestCase):
 
     def test_exact_verifier_schema_and_values(self):
         self.assertEqual(recover.verifier_fields(VERIFIER), ROW)
+        boundary = VERIFIER.ljust(512)
+        self.assertEqual(recover.verifier_fields(boundary), ROW)
         for invalid in (
-            b"", b" " * 513, b"\xff", b"{", b"[]", b"null",
+            b"", boundary + b" ", b"\xff", b"{", b"[]", b"null",
             b'{"name":"other","name":"fixture.admin","salt":"' + SALT.encode()
             + b'","hash":"' + HASH.encode() + b'"}',
             b'{"name":"other","\\u006eame":"fixture.admin","salt":"' + SALT.encode()
             + b'","hash":"' + HASH.encode() + b'"}',
             json.dumps(dict(ROW, extra=True)).encode(),
             json.dumps({"name": NAME, "salt": SALT}).encode(),
-            json.dumps(dict(ROW, name=9)).encode(),
+            json.dumps(dict(ROW, name=12345)).encode(),
             json.dumps(dict(ROW, name="fixture\tadmin")).encode(),
             json.dumps(dict(ROW, name="Fixture.Admin")).encode(),
             json.dumps(dict(ROW, salt="x" * 32)).encode(),
             json.dumps(dict(ROW, salt=SALT + "a")).encode(),
+            json.dumps(dict(ROW, salt=SALT[:-1])).encode(),
             json.dumps(dict(ROW, hash="A" * 64)).encode(),
             json.dumps(dict(ROW, hash=HASH[:-1])).encode(),
         ):

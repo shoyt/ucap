@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations
 
 
 class MutationEvidence(unittest.TestCase):
@@ -55,9 +55,16 @@ class MutationEvidence(unittest.TestCase):
                              "tests/credential-input-mutations.json", "tests/credential-input.test.ts",
                              ["packages/identity/src/credentials.ts"], check_critical_credential_input_mutations)
 
-    def rejection_cases(self, label, source, catalog, suite, dependencies, verify):
+    def test_recover_host(self):
+        self.rejection_cases("recover-host", "scripts/recover.py",
+                             "tests/recover-host-mutations.json", "tests/recover-host.py",
+                             [], check_critical_recover_host_mutations,
+                             runner="tests/recovery-host-mutations.py")
+
+    def rejection_cases(self, label, source, catalog, suite, dependencies, verify,
+                        runner="tests/evidence-file-mutations.mjs"):
         entries = json.loads((ROOT / catalog).read_text())
-        paths = [source, catalog, suite, "tests/evidence-file-mutations.mjs", *dependencies]
+        paths = [source, catalog, suite, runner, *dependencies]
         original = (ROOT / source).read_text()
         # This is a mock verifier input, never counted as behavioral evidence.
         report = {"scope": f"partial-critical-catalog-{label}", "qualifies": False,

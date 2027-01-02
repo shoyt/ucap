@@ -1,0 +1,116 @@
+[
+  {
+    "id": "response-size",
+    "before": "0 < len(raw) <= 512",
+    "after": "0 < len(raw) <= 513",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "duplicate-member",
+    "before": "            if key in result:\n                raise ValueError()\n",
+    "after": "",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "duplicate-hook",
+    "before": "json.loads(raw.decode(\"utf-8\"), object_pairs_hook=unique_members)",
+    "after": "json.loads(raw.decode(\"utf-8\"))",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "exact-verifier-fields",
+    "before": "set(row) != set(patterns)",
+    "after": "not set(patterns).issubset(row)",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "verifier-type",
+    "before": "not isinstance(row[field], str) or not re.fullmatch(pattern, row[field])",
+    "after": "not re.fullmatch(pattern, str(row[field]))",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "canonical-username",
+    "before": "\"name\": \"[a-z0-9][a-z0-9._-]{2,63}\"",
+    "after": "\"name\": \"[A-Za-z0-9][A-Za-z0-9._-]{2,63}\"",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "salt-length",
+    "before": "\"salt\": \"[0-9a-f]{32}\"",
+    "after": "\"salt\": \"[0-9a-f]{31,32}\"",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "hash-encoding",
+    "before": "\"hash\": \"[0-9a-f]{64}\"",
+    "after": "\"hash\": \"[0-9a-fA-F]{64}\"",
+    "expectedTest": "test_exact_verifier_schema_and_values"
+  },
+  {
+    "id": "ticket-admission",
+    "before": "if not re.fullmatch(\"[A-Z0-9][A-Z0-9_-]{2,63}\", args.ticket):",
+    "after": "if False:",
+    "expectedTest": "test_ticket_and_input_bounds_stop_before_verifier"
+  },
+  {
+    "id": "credential-size",
+    "before": "if len(raw) > 4096:",
+    "after": "if False:",
+    "expectedTest": "test_ticket_and_input_bounds_stop_before_verifier"
+  },
+  {
+    "id": "no-echo-fallback",
+    "before": "            warnings.simplefilter(\"error\", getpass.GetPassWarning)\n",
+    "after": "",
+    "expectedTest": "test_interactive_confirmation_and_no_echo_fallback"
+  },
+  {
+    "id": "password-confirmation",
+    "before": "if password != getpass.getpass(\"Confirm new password: \"):",
+    "after": "if password == getpass.getpass(\"Confirm new password: \"):",
+    "expectedTest": "test_interactive_confirmation_and_no_echo_fallback"
+  },
+  {
+    "id": "database-denial",
+    "before": "if result.strip() != b\"t\":",
+    "after": "if result.strip() not in (b\"t\", b\"f\"):",
+    "expectedTest": "test_denial_or_uncertainty_is_not_success"
+  },
+  {
+    "id": "database-ambiguous-ack",
+    "before": "if result.strip() != b\"t\":",
+    "after": "if b\"t\" not in result:",
+    "expectedTest": "test_denial_or_uncertainty_is_not_success"
+  },
+  {
+    "id": "binding-order",
+    "before": "[str(args.user_id), row[\"name\"], args.ticket, row[\"salt\"], row[\"hash\"]]",
+    "after": "[str(args.user_id), args.ticket, row[\"name\"], row[\"salt\"], row[\"hash\"]]",
+    "expectedTest": "test_piped_success_and_parameter_boundary"
+  },
+  {
+    "id": "transaction-commit",
+    "before": "COMMIT;\n\"\"\"",
+    "after": "ROLLBACK;\n\"\"\"",
+    "expectedTest": "test_piped_success_and_parameter_boundary"
+  },
+  {
+    "id": "isolated-verifier-command",
+    "before": "[\"run\", \"--rm\", \"--no-deps\", \"-T\", \"recovery-verifier\"]",
+    "after": "[\"run\", \"--rm\", \"-T\", \"recovery-verifier\"]",
+    "expectedTest": "test_piped_success_and_parameter_boundary"
+  },
+  {
+    "id": "subprocess-deadline",
+    "before": "check=True, timeout=45,",
+    "after": "check=True, timeout=450,",
+    "expectedTest": "test_subprocess_command_is_fixed_and_payload_uses_stdin"
+  },
+  {
+    "id": "generic-recovery-error",
+    "before": "            getpass.GetPassWarning, subprocess.SubprocessError):\n        sys.exit(\"Recovery not confirmed. Check the ticket in administrator_recoveries before retrying.\")",
+    "after": "            getpass.GetPassWarning, subprocess.SubprocessError) as error:\n        sys.exit(str(error))",
+    "expectedTest": "test_denial_before_database_and_bounded_generic_failure"
+  }
+]
