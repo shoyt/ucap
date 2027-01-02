@@ -8,9 +8,10 @@ import sys
 import tempfile
 import time
 import unittest
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runtime_coverage import expected_scripts, normalize, ROOT
+from runtime_coverage import expected_scripts, normalize, normalize_children, child_materials, ROOT, CHILD_PRELOAD, CHILD_DRAIN
 
 
 class RuntimeCoverage(unittest.TestCase):
@@ -59,6 +60,66 @@ class RuntimeCoverage(unittest.TestCase):
                 finally:
                     child.terminate()
                     child.wait(timeout=5)
+
+
+    def test_real_worker_child_capture_drain_and_bounds(self):
+        child_materials(ROOT)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            out = root / "child-v8"
+            entry = root / "apps/worker/dist/claim.js"
+            helper = root / "packages/core/dist/probe.js"
+            entry.parent.mkdir(parents=True)
+            helper.parent.mkdir(parents=True)
+            helper.write_text('export function branch(x) { return x ? "yes" : "no"; }\n')
+            entry.write_text('import {branch} from "../../../packages/core/dist/probe.js";\n'
+                             'console.log(branch(process.env.TEST_SECRET !== undefined));\n'
+                             'if(process.argv[2] === "fail") process.exitCode=1;\n')
+            ignored = entry.with_name("main.js")
+            ignored.write_text('console.log("ignored");\n')
+
+            def relocated(path):
+                return (ROOT / path).read_text().replace('"/opt/ucap"', json.dumps(str(root))).replace(
+                    '"/tmp/ucap-child-v8"', json.dumps(str(out)))
+
+            preload = "--import=data:text/javascript," + quote(relocated(CHILD_PRELOAD), safe="")
+            env = {**os.environ, "NODE_OPTIONS": preload, "TEST_SECRET": "fixture-value-not-retained"}
+            for command, status in (([str(entry)], 0), ([str(entry)], 0), ([str(entry), "fail"], 1),
+                                    ([str(ignored)], 0)):
+                result = subprocess.run(["node", *command], env=env, timeout=10, capture_output=True)
+                self.assertEqual(result.returncode, status)
+                self.assertEqual(result.stderr, b"")
+                self.assertEqual(result.stdout, b"ignored\n" if command[0] == str(ignored) else b"yes\n")
+            self.assertEqual(len(list(out.glob("*.json"))), 3)
+
+            def drain():
+                return subprocess.run(["node", "--input-type=module", "-e", relocated(CHILD_DRAIN)],
+                                      env=env, timeout=10, capture_output=True)
+
+            batch = drain()
+            self.assertEqual(batch.returncode, 0)
+            self.assertNotIn(env["TEST_SECRET"].encode(), batch.stdout)
+            expected = expected_scripts(root)
+            data = normalize_children(batch.stdout, expected, root.as_uri() + "/")
+            self.assertEqual(data["captureCount"], 3)
+            self.assertEqual(sorted(len(group["captures"]) for group in data["groups"]), [1, 2])
+            self.assertEqual({group["exitCode"] for group in data["groups"]}, {0, 1})
+            for group in data["groups"]:
+                self.assertEqual(set(group["scripts"]), {"apps/worker/dist/claim.js", "packages/core/dist/probe.js"})
+                ranges = [r for fn in group["scripts"]["packages/core/dist/probe.js"]["functions"] for r in fn["ranges"]]
+                self.assertTrue(any(r["count"] == 0 for r in ranges))
+                self.assertTrue(any(r["count"] > 0 for r in ranges))
+            self.assertEqual(drain().stdout, b"")
+            with self.assertRaises(ValueError):
+                normalize_children(batch.stdout + batch.stdout, expected, root.as_uri() + "/")
+            row = json.loads(batch.stdout.splitlines()[0])
+            row["result"][0]["url"] = root.as_uri() + "/node_modules/foreign.js"
+            with self.assertRaises(ValueError):
+                normalize_children(json.dumps(row).encode(), expected, root.as_uri() + "/")
+            (out / "unexpected.json").write_text("{}")
+            result = drain()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, b"")
 
 
 if __name__ == "__main__":

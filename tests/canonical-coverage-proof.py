@@ -48,7 +48,7 @@ class CanonicalEvidence(unittest.TestCase):
             for suite in ("system", "access"):
                 for phase in ("before-rotation", "before-restore", "final"):
                     scripts = {name: {}} if suite == "system" and phase == "final" else {}
-                    write(f"runtime-coverage-{suite}-{phase}.json", {"services": {"api": {"scripts": scripts}}})
+                    write(f"runtime-coverage-{suite}-{phase}.json", {"services": {"api": {"scripts": scripts}}, "children": {"groups": []}})
             write("coverage-runtime-canonical.json", report)
             check_runtime_canonical(folder)
             for change in (
@@ -67,7 +67,7 @@ class CanonicalEvidence(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_runtime_canonical(folder)
             # A valid raw observation inventory cannot give an unobserved source credit.
-            write("runtime-coverage-system-final.json", {"services": {"api": {"scripts": {}}}})
+            write("runtime-coverage-system-final.json", {"services": {"api": {"scripts": {}}}, "children": {"groups": []}})
             report["files"][path]["observations"] = []
             write("coverage-runtime-canonical.json", report)
             with self.assertRaises(ValueError):

@@ -230,31 +230,98 @@ async function main(folder) {
     });
   }
   const reconciliations = [];
+  const cachedMaps = new Map();
+  const observedChildren = new Set();
+  const childEntries = new Set(
+    ["claim", "finish", "heartbeat", "runner-status", "health"].map(
+      (name) => `apps/worker/dist/${name}.js`,
+    ),
+  );
+  const seenChildEntries = { system: new Set(), access: new Set() };
+  async function mergeBackend(snapshot, service, path, record, observation, child = null) {
+    const build = builds.get(path);
+    assert.ok(build);
+    assert.equal(record.sha256, inventory[path]);
+    // Reuse identical raw range maps only; never approximate or combine counts.
+    const key = `${path}:${hash(JSON.stringify(record.functions))}`;
+    let mapped = cachedMaps.get(key);
+    if (!mapped) {
+      mapped = await remap(path, build, record.functions);
+      cachedMaps.set(key, mapped);
+    }
+    const original = sourcePath(mapped.path);
+    canonical.observe(original, mapped, observation);
+    assert.equal(unitInventory[original].sha256, build.sourceSha256, "Source hash drift");
+    const unitFile = report.get(original);
+    assert.ok(unitFile);
+    const lineFile = lines.get(original);
+    unionLines(lineFile.runtime, sourceLines(mapped, lineFile.maxLine));
+    const result = mergeExact(unitFile, mapped);
+    reconciliations.push({
+      suite: snapshot.suite,
+      service,
+      phase: snapshot.phase,
+      source: original,
+      ...(child ? { child } : {}),
+      ...result,
+    });
+  }
   for (const snapshot of snapshots) {
     assert.deepEqual(snapshot.compiledInventory, inventory);
-    for (const [service, result] of Object.entries(snapshot.services)) {
-      for (const [path, record] of Object.entries(result.scripts)) {
-        const build = builds.get(path);
-        assert.ok(build);
-        assert.equal(record.sha256, inventory[path]);
-        const mapped = await remap(path, build, record.functions);
-        const original = sourcePath(mapped.path);
-        canonical.observe(original, mapped, `${snapshot.suite}:${snapshot.phase}:${service}`);
-        assert.equal(unitInventory[original].sha256, build.sourceSha256, "Source hash drift");
-        const unitFile = report.get(original);
-        assert.ok(unitFile);
-        const lineFile = lines.get(original);
-        unionLines(lineFile.runtime, sourceLines(mapped, lineFile.maxLine));
-        const result = mergeExact(unitFile, mapped);
-        reconciliations.push({
-          suite: snapshot.suite,
+    assert.deepEqual(
+      snapshot.compiledLengths,
+      Object.fromEntries([...builds].map(([path, build]) => [path, build.code.length])),
+    );
+    for (const [service, result] of Object.entries(snapshot.services))
+      for (const [path, record] of Object.entries(result.scripts))
+        await mergeBackend(
+          snapshot,
           service,
-          phase: snapshot.phase,
-          source: original,
-          ...result,
-        });
+          path,
+          record,
+          `${snapshot.suite}:${snapshot.phase}:${service}`,
+        );
+    const children = snapshot.children;
+    assert.ok(
+      children && Number.isSafeInteger(children.captureCount) && children.captureCount >= 0,
+    );
+    let count = 0;
+    for (const group of children.groups) {
+      assert.ok(
+        group.captures.length &&
+          childEntries.has(group.entrypoint) &&
+          group.scripts[group.entrypoint],
+      );
+      seenChildEntries[snapshot.suite].add(group.entrypoint);
+      for (const id of group.captures) {
+        assert.ok(
+          /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id) &&
+            !observedChildren.has(id),
+        );
+        observedChildren.add(id);
+        count++;
       }
+      const observation = `${snapshot.suite}:${snapshot.phase}:child:${group.captures[0]}`;
+      for (const [path, record] of Object.entries(group.scripts))
+        await mergeBackend(snapshot, "worker-child", path, record, observation, {
+          entrypoint: group.entrypoint,
+          capture: group.captures[0],
+          occurrences: group.captures.length,
+        });
     }
+    assert.equal(count, children.captureCount);
+  }
+  for (const suite of ["system", "access"]) {
+    const required = [
+      "claim",
+      "finish",
+      "health",
+      suite === "system" ? "runner-status" : "heartbeat",
+    ];
+    assert.ok(
+      required.every((name) => seenChildEntries[suite].has(`apps/worker/dist/${name}.js`)),
+      "Missing actual worker child entrypoint",
+    );
   }
   const browserSnapshots = ["system", "access"].map((suite) => {
     const snapshot = json(join(folder, `browser-coverage-${suite}.json`));
@@ -433,7 +500,7 @@ async function main(folder) {
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",
           "isolated evaluator",
-          "one-off services",
+          "unmeasured one-off services (bootstrap, provisioning, recovery verifier)",
           "Python and shell",
           "decision edges",
           "mutation qualification",

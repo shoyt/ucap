@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTAINER = "/opt/ucap/"
@@ -19,6 +20,12 @@ COMPOSE = "compose.yaml:tests/runtime-coverage.compose.yaml"
 PROJECT = re.compile(r"ucap-(ci|access)-[0-9a-f-]{36}")
 COVERAGE_FILE = re.compile(r"coverage-[0-9]+-[0-9]+-[0-9]+\.json")
 MAX_BYTES = 16 * 1024 * 1024
+
+CHILD_ENTRIES = {f"apps/worker/dist/{name}.js" for name in ("claim", "finish", "heartbeat", "runner-status", "health")}
+CHILD_ID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
+CHILD_PRELOAD = "tests/worker-child-coverage-preload.mjs"
+CHILD_DRAIN = "tests/worker-child-coverage-drain.mjs"
+CHILD_OVERRIDE = "tests/runtime-coverage.compose.yaml"
 
 
 class CoverageError(ValueError):
@@ -117,6 +124,50 @@ def capture(service, expected, first):
     return {"entrypoint": entry, "scripts": records, "observedScripts": len(records)}
 
 
+def child_materials(root):
+    files = {path: (root / path).read_bytes() for path in (CHILD_PRELOAD, CHILD_DRAIN, CHILD_OVERRIDE)}
+    directive = "--import=data:text/javascript," + quote(files[CHILD_PRELOAD].decode("utf8"), safe="")
+    require(files[CHILD_OVERRIDE].decode("utf8").count(f'NODE_OPTIONS: "{directive}"') == 1,
+            "Child preload does not match exact Compose override")
+    return {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
+
+
+def normalize_children(blob, expected, prefix="file:///opt/ucap/"):
+    require(isinstance(blob, bytes) and len(blob) <= MAX_BYTES, "Excessive child trace batch")
+    groups = {}
+    seen = set()
+    rows = blob.splitlines()
+    require(len(rows) <= 1024, "Excessive child trace count")
+    for row in rows:
+        require(0 < len(row) <= 262144, "Excessive child trace record")
+        data = json.loads(row)
+        require(set(data) == {"id", "entrypoint", "exitCode", "result"}
+                and isinstance(data["id"], str) and CHILD_ID.fullmatch(data["id"])
+                and data["id"] not in seen and data["entrypoint"] in CHILD_ENTRIES
+                and type(data["exitCode"]) is int and 0 <= data["exitCode"] <= 255,
+                "Malformed child process identity")
+        seen.add(data["id"])
+        scripts = normalize(data, expected, prefix)
+        require(len(scripts) == len(data["result"]) and data["entrypoint"] in scripts
+                and any(r["count"] > 0 for fn in scripts[data["entrypoint"]]["functions"] for r in fn["ranges"]),
+                "Missing or unexpected child process source")
+        record = {"entrypoint": data["entrypoint"], "exitCode": data["exitCode"], "scripts": scripts}
+        key = json.dumps(record, sort_keys=True, separators=(",", ":"))
+        groups.setdefault(key, {**record, "captures": []})["captures"].append(data["id"])
+    # Only byte-identical normalized range data is grouped. All actual capture
+    # identities remain, and no counts are combined or synthesized here.
+    for record in groups.values():
+        record["captures"].sort()
+    return {"captureCount": len(seen), "groups": sorted(groups.values(), key=lambda item: item["captures"][0])}
+
+
+def capture_children(expected):
+    materials = child_materials(ROOT)
+    blob = command("exec", "-T", "worker", "node", "--input-type=module", "-e",
+                   (ROOT / CHILD_DRAIN).read_text())
+    return {"materials": materials, **normalize_children(blob, expected)}
+
+
 def main(output, phase):
     project = os.environ.get("COMPOSE_PROJECT_NAME", "")
     require(PROJECT.fullmatch(project) and os.environ.get("COMPOSE_FILE") == COMPOSE
@@ -124,11 +175,14 @@ def main(output, phase):
     require(phase in ("before-rotation", "before-restore", "final"), "Invalid collection phase")
     expected = expected_scripts(ROOT)
     services = {name: capture(name, expected, phase == "before-rotation") for name in ("api", "worker")}
+    children = capture_children(expected)
     output.write_text(json.dumps({"scope": "disposable-real-process-raw-v8",
                                   "qualifies": False, "phase": phase,
                                   "compiledInventory": {p: value[0] for p, value in expected.items()},
-                                  "services": services}, indent=2) + "\n")
-    print("PASS bounded exact-build process coverage captured for API and worker")
+                                  "compiledLengths": {p: value[1] for p, value in expected.items()},
+                                  "services": services, "children": children}, indent=2) + "\n")
+    print("PASS bounded exact-build process coverage captured for API and worker;"
+          f" {children['captureCount']} completed worker child processes")
 
 
 if __name__ == "__main__":

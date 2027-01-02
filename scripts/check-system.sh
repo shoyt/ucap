@@ -18,6 +18,7 @@ npm run build -w @ucap/web
 node tests/browser-coverage-check.mjs
 python3 -I -B tests/browser-coverage-proof.py
 python3 -I -B tests/runtime-coverage.py
+python3 -I -B tests/worker-child-coverage-proof.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
