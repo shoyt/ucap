@@ -102,9 +102,30 @@ def check_runtime_coverage(folder):
                     require(script["sha256"] == inventory[path], "Process coverage build mismatch")
 
 
+def check_runtime_overlay(folder):
+    overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
+    require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
+            and overlay["qualifies"] is False and overlay["reconciliations"], "Missing exact location overlay")
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    for metric in ("lines", "statements", "branches", "functions"):
+        prior = overlay["baseline"][metric]
+        now = overlay["summary"][metric]
+        require(prior["total"] == unit["metrics"][metric]["total"] == now["total"]
+                and prior["covered"] == unit["metrics"][metric]["covered"]
+                and now["total"] >= now["covered"] >= prior["covered"], "Coverage denominator or counts drift")
+    compiled = json.loads((folder / "runtime-coverage-system-final.json").read_text())["compiledInventory"]
+    require({path: data["compiledSha256"] for path, data in overlay["maps"].items()} == compiled,
+            "Mapped code does not match runtime inventory")
+    for data in overlay["maps"].values():
+        require(unit["files"][data["original"]]["sha256"] == data["sourceSha256"],
+                "Source mapping identity drift")
+
+
 def required_outputs(catalog):
     names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
+    names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
+                  "coverage-vitest/coverage-final.json", "coverage-vitest-inventory.json"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
     names.extend(f"{name}.json" for name in catalog)
@@ -118,6 +139,7 @@ def main(folder):
     check_browser(folder)
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
+    check_runtime_overlay(folder)
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name

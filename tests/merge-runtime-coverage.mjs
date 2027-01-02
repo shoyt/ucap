@@ -1,0 +1,244 @@
+// Source reconciliation for trusted disposable runtime reports.
+// Transitive converter/parser versions are pinned by the existing lockfile.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createCoverageMap } from "@vitest/istanbul-lib-coverage";
+import convert from "ast-v8-to-istanbul";
+import { parseAstAsync } from "vite";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+const location = (loc) =>
+  loc ? JSON.stringify([loc.start.line, loc.start.column, loc.end.line, loc.end.column]) : "";
+const sourcePath = (path) => relative(root, resolve(path)).split("\\").join("/");
+const validSource = (path) =>
+  /^(?:apps\/(?:api|worker)|packages\/[a-z-]+)\/src\/[a-zA-Z0-9_-]+\.ts$/.test(path);
+const validBuild = (path) =>
+  /^(?:apps\/(?:api|worker)|packages\/[a-z-]+)\/dist\/[a-zA-Z0-9_-]+\.js$/.test(path);
+
+// Build maps using the *same pinned compiler*. Verify the stripped mapped
+// output is exactly the code identified by the independently captured hash.
+// The mapped build is never deployed or substituted for the normal build.
+export function buildMaps(inventory) {
+  const normal = new Map();
+  for (const [path, digest] of Object.entries(inventory)) {
+    assert.ok(validBuild(path));
+    const original = readFileSync(join(root, path), "utf8");
+    assert.equal(hash(original), digest, "Local compiled inventory drift");
+    normal.set(path, original);
+  }
+  const builds = new Map();
+  const compiler = join(root, "node_modules/.bin/tsc");
+  try {
+    execFileSync(compiler, ["-b", "--force", "--sourceMap"], { cwd: root, stdio: "pipe" });
+    for (const [path, original] of normal) {
+      const full = join(root, path);
+      const mapped = readFileSync(full, "utf8");
+      const code = mapped.replace(/\/\/# sourceMappingURL=[^\r\n]+\r?\n?$/, "");
+      assert.equal(original, code, "Source-mapped build is not byte-identical");
+      const raw = readFileSync(`${full}.map`, "utf8");
+      const map = JSON.parse(raw);
+      assert.equal(map.version, 3);
+      assert.equal(map.sources.length, 1);
+      const source = resolve(dirname(full), map.sourceRoot ?? "", map.sources[0]);
+      assert.ok(validSource(sourcePath(source)));
+      assert.equal(sourcePath(source), path.replace("/dist/", "/src/").replace(/\.js$/, ".ts"));
+      const sourceCode = readFileSync(source, "utf8");
+      map.sources = [pathToFileURL(source).href];
+      map.sourceRoot = "";
+      map.sourcesContent = [sourceCode];
+      builds.set(path, { code, map, source, sourceSha256: hash(sourceCode), mapSha256: hash(raw) });
+    }
+  } finally {
+    execFileSync(compiler, ["-b", "--force"], { cwd: root, stdio: "pipe" });
+    for (const [path, original] of normal)
+      assert.equal(readFileSync(join(root, path), "utf8"), original, "Normal build not restored");
+  }
+  return builds;
+}
+
+export async function remap(path, build, functions) {
+  const coverage = await convert({
+    code: build.code,
+    sourceMap: build.map,
+    ast: await parseAstAsync(build.code),
+    coverage: { url: pathToFileURL(join(root, path)).href, functions },
+  });
+  // No generated, dependency, virtual or unexpected original file is credited.
+  const values = Object.values(coverage);
+  assert.ok(values.length === 1 && resolve(values[0].path) === build.source);
+  return values[0];
+}
+
+function entries(data, metric) {
+  if (metric === "statements")
+    return Object.entries(data.statementMap).map(([id, loc]) => ({
+      key: location(loc),
+      count: data.s[id],
+      update: (count) => {
+        data.s[id] = count;
+      },
+    }));
+  if (metric === "functions")
+    return Object.entries(data.fnMap).map(([id, fn]) => ({
+      key: JSON.stringify([location(fn.decl), location(fn.loc)]),
+      count: data.f[id],
+      update: (count) => {
+        data.f[id] = count;
+      },
+    }));
+  return Object.entries(data.branchMap).flatMap(([id, branch]) =>
+    branch.locations.map((loc, index) => ({
+      key: JSON.stringify([branch.type, location(branch.loc), location(loc)]),
+      count: data.b[id][index],
+      update: (count) => {
+        data.b[id][index] = count;
+      },
+    })),
+  );
+}
+function unique(records) {
+  const map = new Map();
+  for (const record of records) map.set(record.key, map.has(record.key) ? null : record);
+  return map;
+}
+export function mergeExact(unit, runtime) {
+  const outcome = {};
+  for (const metric of ["statements", "functions", "branches"]) {
+    const target = unique(entries(unit, metric));
+    const source = unique(entries(runtime, metric));
+    let credited = 0,
+      unmatched = 0,
+      matched = 0;
+    for (const [key, record] of source) {
+      if (!record || !(record.count > 0)) continue;
+      const hit = target.get(key);
+      if (!hit) {
+        unmatched++;
+        continue;
+      }
+      matched++;
+      if (hit.count === 0) {
+        hit.update(record.count);
+        credited++;
+      }
+    }
+    outcome[metric] = {
+      matched,
+      credited,
+      unmatched,
+      ambiguousRuntime: [...source.values()].filter((item) => item === null).length,
+      ambiguousBaseline: [...target.values()].filter((item) => item === null).length,
+    };
+  }
+  return outcome;
+}
+
+async function main(folder) {
+  const unit = json(join(folder, "coverage-vitest/coverage-final.json"));
+  const unitInventory = json(join(folder, "coverage-vitest-inventory.json")).files;
+  const report = new Map(Object.values(unit).map((data) => [sourcePath(data.path), data]));
+  assert.equal(report.size, Object.keys(unitInventory).length, "Unit inventory mismatch");
+  for (const [path, data] of report) {
+    assert.equal(unitInventory[path]?.sha256, hash(readFileSync(join(root, path))));
+    assert.equal(sourcePath(data.path), path);
+  }
+  const baseline = createCoverageMap(unit).getCoverageSummary().data;
+  const phases = ["before-rotation", "before-restore", "final"];
+  const snapshots = ["system", "access"].flatMap((suite) =>
+    phases.map((phase) => {
+      const snapshot = json(join(folder, `runtime-coverage-${suite}-${phase}.json`));
+      assert.equal(snapshot.scope, "disposable-real-process-raw-v8");
+      assert.equal(snapshot.qualifies, false);
+      assert.equal(snapshot.phase, phase);
+      assert.deepEqual(Object.keys(snapshot.services).sort(), ["api", "worker"]);
+      return { ...snapshot, suite };
+    }),
+  );
+  const inventory = snapshots[0].compiledInventory;
+  const builds = buildMaps(inventory);
+  const reconciliations = [];
+  for (const snapshot of snapshots) {
+    assert.deepEqual(snapshot.compiledInventory, inventory);
+    for (const [service, result] of Object.entries(snapshot.services)) {
+      for (const [path, record] of Object.entries(result.scripts)) {
+        const build = builds.get(path);
+        assert.ok(build);
+        assert.equal(record.sha256, inventory[path]);
+        const mapped = await remap(path, build, record.functions);
+        const original = sourcePath(mapped.path);
+        assert.equal(unitInventory[original].sha256, build.sourceSha256, "Source hash drift");
+        const unitFile = report.get(original);
+        assert.ok(unitFile);
+        const result = mergeExact(unitFile, mapped);
+        reconciliations.push({
+          suite: snapshot.suite,
+          service,
+          phase: snapshot.phase,
+          source: original,
+          ...result,
+        });
+      }
+    }
+  }
+  const merged = Object.fromEntries([...report.values()].map((data) => [data.path, data]));
+  const summary = createCoverageMap(merged).getCoverageSummary().data;
+  for (const metric of ["lines", "statements", "functions", "branches"]) {
+    assert.equal(summary[metric].total, baseline[metric].total, "Denominator drift");
+    assert.ok(summary[metric].covered >= baseline[metric].covered, "Coverage regressed in overlay");
+  }
+  writeFileSync(
+    join(folder, "coverage-runtime-overlay.json"),
+    JSON.stringify(
+      {
+        scope: "exact-location-runtime-overlay-on-vitest-denominator",
+        qualifies: false,
+        baseline,
+        summary,
+        reconciliations,
+        maps: Object.fromEntries(
+          [...builds].map(([path, build]) => [
+            path,
+            {
+              original: sourcePath(build.source),
+              sourceSha256: build.sourceSha256,
+              mapSha256: build.mapSha256,
+              compiledSha256: inventory[path],
+            },
+          ]),
+        ),
+        missing: [
+          "unmatched runtime locations",
+          "browser",
+          "isolated evaluator",
+          "one-off services",
+          "Python and shell",
+          "decision edges",
+          "mutation qualification",
+        ],
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  writeFileSync(
+    join(folder, "coverage-runtime-overlay-istanbul.json"),
+    JSON.stringify(merged) + "\n",
+  );
+  console.log("PASS exact-source runtime overlay; full qualification remains open");
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    assert.equal(process.argv.length, 3);
+    await main(resolve(process.argv[2]));
+  } catch {
+    console.error("Runtime/source coverage reconciliation failed");
+    process.exitCode = 1;
+  }
+}

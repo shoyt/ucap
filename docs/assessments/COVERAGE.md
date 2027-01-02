@@ -85,3 +85,29 @@ still pass on the hosted candidate. These dedicated raw V8 reports are
 location merging with Vitest and actual browser, evaluator, Python and
 shell evidence remain required. Missing or inconsistent snapshots stop
 the verification run rather than inflate coverage.
+
+## Exact-source overlay (conservative reconciliation)
+
+The next verification increment recompiles with source maps using the
+same pinned TypeScript compiler, compares every generated JS file with
+the observed service-image SHA-256 after removing only its final
+source-map URL comment, and restores the original build. Nothing from
+the map-enabled build is deployed. The V8-to-Istanbul converter resolves
+coverage back to the one exact tracked TypeScript source for each
+compiled module. The source digest must match the existing Vitest
+inventory. An independent local calculation compared all 26 compiled
+files byte-for-byte; a real Node helper process also demonstrated both
+covered and uncovered source locations and denial of credit for a
+moved location or duplicate delivery.
+
+Only uniquely identical statement, function and branch-path source
+locations on the Vitest denominator receive additional coverage credit.
+Unmatched locations are reported and receive no credit; repeated
+snapshots cannot multiply covered locations. The retained overlay and
+Istanbul data must preserve the baseline denominator, and the
+verification index binds them to the exact run. This conservative
+overlay is useful progress, not full merged coverage or qualification.
+A source mapping/coverage discrepancy fails the verification rather
+than silently excluding code. The hosted collector and overlay must
+pass together; browser, evaluator, other subprocesses, Python/Bash,
+decision edges and mutations remain open.

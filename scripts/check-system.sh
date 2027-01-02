@@ -20,6 +20,14 @@ bash tests/directory/port-test.sh
 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 UCAP_RUNTIME_COVERAGE=1 bash tests/access.sh | tee "$UCAP_RESULTS/access.txt"
 COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
+# Hosted CI generates this inventory with its disposable PostgreSQL tests.
+# A standalone local verification creates a fresh unit baseline if absent.
+if [[ ! -s "$UCAP_RESULTS/coverage-vitest/coverage-final.json" || ! -s "$UCAP_RESULTS/coverage-vitest-inventory.json" ]]; then
+  node_modules/.bin/vitest run --config vitest.coverage.config.ts --coverage --coverage.reportsDirectory="$UCAP_RESULTS/coverage-vitest"
+  python3 -I -B scripts/coverage_inventory.py "$UCAP_RESULTS/coverage-vitest/coverage-summary.json" > "$UCAP_RESULTS/coverage-vitest-inventory.json"
+fi
+node tests/runtime-source-check.mjs
+node tests/merge-runtime-coverage.mjs "$UCAP_RESULTS"
 python3 -I -B scripts/verify_results.py "$UCAP_RESULTS"
 python3 -I -B scripts/verify-1c.py "$UCAP_RESULTS"
 python3 -I -B tests/proof.py
