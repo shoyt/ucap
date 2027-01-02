@@ -32,6 +32,8 @@ skipped because Docker/PostgreSQL is unavailable locally.
 These are raw counts and percentages computed from counts (not rounded
 threshold passes). After adding the unambiguous API request boundary, the next local source-only measurement included 39 files and 67 passing tests (six database-dependent tests skipped): 296/1694 lines (17.47%), 299/1733 branch paths (17.25%). The new request boundary itself measured 100% line and branch-path coverage, not full mutation/decision-edge qualification.
 
+The next local source-only run after extracting the static evaluator checks and expanding negative and pinned-fixture tests passed 152 tests (six database-dependent skipped). The 40-file inventory measured 368/1695 lines (21.71%) and 383/1734 branch paths (22.08%). Both static evaluator modules measured complete line and branch-path coverage (116/116 lines and 140/140 branch paths combined); the actual sandbox entrypoint remained unmeasured by this unit run. No runtime isolation or mutation claim follows from these unit measurements. The static evaluator now also rejects out-of-range numeric group identities.
+
 The ordinary build and tests also passed; npm audit
 returned zero npm advisories for the resolved package dependency inventory.
 The existing static checker reported 16 descending-specificity warnings
