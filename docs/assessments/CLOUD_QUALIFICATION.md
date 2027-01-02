@@ -59,3 +59,11 @@ credentials, certificate/key custody, independent validation and other
 decisions listed in [OWNER_ACTIONS.md](OWNER_ACTIONS.md). Do not equate
 success in disposable cloud CI with availability of an externally
 deployed service. Record remaining blocker dispositions explicitly.
+
+## Retained exact-candidate checkpoints
+
+- `c44aee06dba2e483c133ed1c77536ecd368d150b`: [hosted run 53226239088](https://github.com/shoyt/ucap/actions/runs/53226239088), full workflow passed; the archived ZIP, 59 indexed results and 13 provenance materials were independently digest-checked. See [coverage](COVERAGE.md) for measured limitations.
+- `0e0ff9ae781338ca116483a6f3523cebd4a6af9d`: [hosted run 53226584551](https://github.com/shoyt/ucap/actions/runs/53226584551), full workflow passed; pinned synthetic smart-HTTPS Git acquisition, not arbitrary external remotes.
+- `e4f42fede0b19c0edcc7e7dc69ffb1ae12868aed`: [hosted run 53227766299](https://github.com/shoyt/ucap/actions/runs/53227766299), all workflow steps completed successfully, including control-plane validation, rootless Docker, local verification, image checks and signing rehearsal. This candidate separately authorizes a synthetic immutable successor revision and independently verifies signed CI receipts and evidence for both revisions. [Artifact 18437806150](https://github.com/shoyt/ucap/actions/runs/53227766299/artifacts/18437806150) has published ZIP SHA-256 `526aca95ad48c53c4813cf6eb834afb0f3e19889d2993dd90a728a536619fa79`; artifact byte-level replay is still pending for this checkpoint.
+
+Every record applies only to its exact commit and disposable synthetic scope. A green workflow is not an overall qualification or release-gate pass. Newer source-line and browser coverage candidates must retain their own results; no previous green result substitutes for final-candidate coverage, mutation evidence, operational qualification or the final 24-hour soak.
