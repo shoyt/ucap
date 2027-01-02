@@ -440,6 +440,33 @@ async function main(folder) {
       await mergeSdk(outcome, path, raw.scripts[path], sdkCiSources, "sdk-ci");
   }
 
+  const evaluator = json(join(folder, "evaluator-coverage.json"));
+  const evaluatorPaths = ["evaluator/config.mjs", "evaluator/evaluate.mjs", "evaluator/static.mjs"];
+  const evaluatorSources = {};
+  assert.equal(evaluator.scope, "disposable-exact-sandbox-evaluator-raw-v8");
+  assert.equal(evaluator.qualifies, false);
+  assert.match(evaluator.image, /^sha256:[a-f0-9]{64}$/);
+  for (const path of evaluatorPaths) {
+    const code = readFileSync(join(root, path), "utf8");
+    const digest = hash(code);
+    assert.equal(unitInventory[path]?.sha256, digest, "Evaluator source identity drift");
+    evaluatorSources[path] = digest;
+    canonical.register(path, await directMap(path, zeroFunctions(code)), {
+      kind: "evaluator",
+      name: path,
+      sha256: digest,
+    });
+  }
+  assert.deepEqual(evaluator.sourceInventory, evaluatorSources);
+  const catalog = json(join(root, "contracts/fixtures.json"));
+  assert.deepEqual(Object.keys(evaluator.fixtures).sort(), Object.keys(catalog).sort());
+  for (const [fixture, record] of Object.entries(evaluator.fixtures)) {
+    assert.equal(record.snapshotDigest, catalog[fixture]);
+    assert.deepEqual(Object.keys(record.scripts).sort(), evaluatorPaths);
+    for (const path of evaluatorPaths)
+      await mergeSdk(fixture, path, record.scripts[path], evaluatorSources, "evaluator");
+  }
+
   async function mergeSdk(command, path, record, sources, service) {
     assert.equal(record.sha256, sources[path]);
     const data = await directMap(path, record.functions);
@@ -496,10 +523,12 @@ async function main(folder) {
         browserMaps: browserMapEvidence(browserBuilds),
         sdkSources,
         sdkCiSources,
+        evaluatorSources,
+        evaluatorImage: evaluator.image,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",
-          "isolated evaluator",
+          "evaluator isolation failures and unobserved evaluator behavior",
           "unmeasured one-off services (bootstrap, provisioning, recovery verifier)",
           "Python and shell",
           "decision edges",

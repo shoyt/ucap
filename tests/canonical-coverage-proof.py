@@ -44,7 +44,8 @@ class CanonicalEvidence(unittest.TestCase):
             write("coverage-vitest-inventory.json", {"files": {path: {"sha256": digest},
                                                              missing: {"sha256": other}}})
             write("coverage-runtime-overlay.json", {"maps": {name: {"original": path, "compiledSha256": "0"*64}},
-                                                    "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}})
+                                                    "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "evaluatorSources": {}})
+            write("evaluator-coverage.json", {"fixtures": {}})
             for suite in ("system", "access"):
                 for phase in ("before-rotation", "before-restore", "final"):
                     scripts = {name: {}} if suite == "system" and phase == "final" else {}

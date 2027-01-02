@@ -26,6 +26,9 @@ bash scripts/start.sh
 python3 -I -B tests/isolation_runtime.py 2>&1 | tee "$UCAP_RESULTS/runtime.txt"
 python3 -I -B tests/isolation.py -v 2>&1 | tee "$UCAP_RESULTS/launcher.txt"
 python3 -I -B tests/isolation_docker.py | tee "$UCAP_RESULTS/isolation.ndjson"
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  python3 -I -B tests/evaluator_coverage.py "$UCAP_RESULTS/evaluator-coverage.json" "$UCAP_RESULTS/isolation.ndjson"
+fi
 echo "PASS documented single-host installer on a fresh project"
 base="http://$(dc port api 3000)/v1"
 secret=$(openssl rand -hex 24)

@@ -426,6 +426,33 @@ def check_sdk_coverage(folder):
     require(report["sourceInventory"] == expected, "SDK inventory drift")
 
 
+EVALUATOR_PATHS = {"evaluator/evaluate.mjs", "evaluator/config.mjs", "evaluator/static.mjs"}
+
+
+def check_evaluator_coverage(folder, catalog):
+    report = json.loads((folder / "evaluator-coverage.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    require(set(report) == {"scope", "qualifies", "image", "preloadSha256", "sourceInventory", "fixtures"}
+            and report["scope"] == "disposable-exact-sandbox-evaluator-raw-v8"
+            and report["qualifies"] is False and set(report["fixtures"]) == set(catalog)
+            and re.fullmatch(r"sha256:[a-f0-9]{64}", report["image"])
+            and report["preloadSha256"] == hashlib.sha256(Path("tests/evaluator-coverage-preload.mjs").read_bytes()).hexdigest(),
+            "Invalid evaluator coverage scope")
+    rows = [json.loads(line) for line in (folder / "isolation.ndjson").read_text().splitlines()]
+    normal = {row["fixture"]: row for row in rows}
+    require(len(rows) == len(normal) and set(normal) == set(catalog), "Evaluator fixture inventory drift")
+    for name, record in report["fixtures"].items():
+        row = normal[name]
+        value = {"version": row["version"], "observations": row["observations"]}
+        digest = hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        require(set(record) == {"snapshotDigest", "observationSha256", "scripts"}
+                and record["snapshotDigest"] == catalog[name] == row["snapshotDigest"]
+                and row["image"] == report["image"] and record["observationSha256"] == digest
+                and set(record["scripts"]) == EVALUATOR_PATHS, "Evaluator result or identity drift")
+        expected = {path: check_sdk_source(path, script, unit) for path, script in record["scripts"].items()}
+        require(report["sourceInventory"] == expected, "Evaluator source inventory drift")
+
+
 def check_runtime_overlay(folder):
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
@@ -466,6 +493,11 @@ def check_runtime_overlay(folder):
                 if row["service"] == "sdk-ci"), "Unexpected CI CLI overlay source")
     require(all(row["source"] in overlay["sdkSources"] for row in overlay["reconciliations"]
                 if row["service"] == "sdk-native"), "Unexpected SDK overlay source")
+    evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
+    require(overlay["evaluatorSources"] == evaluator["sourceInventory"]
+            and overlay["evaluatorImage"] == evaluator["image"], "Evaluator overlay identity drift")
+    require(all(row["source"] in overlay["evaluatorSources"] for row in overlay["reconciliations"]
+                if row["service"] == "evaluator"), "Unexpected evaluator overlay source")
     require(all(row["source"] in mapped_web for row in overlay["reconciliations"] if row["service"] == "browser"),
             "Browser reconciliation includes untrusted source")
 
@@ -504,6 +536,10 @@ def check_runtime_canonical(folder):
         if path in ci:
             observations.extend(f"sdk-ci:{label}" for label in SDK_CI)
         register(path, "sdk", path, unit[path]["sha256"], observations)
+    evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
+    for path, digest in overlay["evaluatorSources"].items():
+        register(path, "evaluator", path, digest,
+                 [f"evaluator:{fixture}" for fixture, data in evaluator["fixtures"].items() if path in data["scripts"]])
     require(set(report["files"]) == set(expected) and expected
             and report["unitOnly"] == {path: data["sha256"] for path, data in unit.items() if path not in expected},
             "Canonical runtime inventory drift")
@@ -606,6 +642,7 @@ def check_runtime_lines(folder):
     mapped.update(path for entry in overlay["browserMaps"].values() for path in entry["firstPartySources"])
     mapped.update(overlay["sdkSources"])
     mapped.update(overlay["sdkCiSources"])
+    mapped.update(overlay["evaluatorSources"])
     summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
     raw_paths = set()
     for path, data in report["files"].items():
@@ -645,6 +682,7 @@ def required_outputs(catalog):
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
+    names.append("evaluator-coverage.json")
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
@@ -669,6 +707,7 @@ def main(folder):
     check_critical_file_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
+    check_evaluator_coverage(folder, catalog)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)
