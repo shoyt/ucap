@@ -35,6 +35,8 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
     let worker: Pool;
     let workerSettings: string;
     let started = false;
+    let connectionErrors = 0;
+    const connectionEnds = new Set<Promise<void>>();
 
     function docker(...args: string[]): string {
       const command =
@@ -95,6 +97,10 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
         "until grep -qx postgres /proc/1/comm && pg_isready -q -U postgres; do sleep 0.2; done",
       );
       function connect(user: string, password: string): Pool {
+        if (!/^[a-f0-9]{64}$/.test(password)) throw Error("Invalid disposable credential");
+        // Mask only this newly generated throwaway credential in hosted diagnostics.
+        if (process.env.GITHUB_ACTIONS === "true")
+          process.stdout.write(`::add-mask::${password}\n`);
         if (user === "ucap_worker")
           workerSettings = JSON.stringify({
             user,
@@ -104,7 +110,7 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
             database: "postgres",
             connectionTimeoutMillis: 3000,
           });
-        return new Pool({
+        const pool = new Pool({
           user,
           password,
           host: "127.0.0.1",
@@ -115,6 +121,18 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
           statement_timeout: 5000,
           application_name: "jobs-test",
         });
+        // pg-pool's end callback can precede the underlying socket's end.
+        // Capture asynchronous errors without serializing the client object.
+        pool.on("error", () => {
+          connectionErrors++;
+        });
+        pool.on("connect", (client) => {
+          connectionEnds.add(new Promise<void>((resolve) => client.once("end", resolve)));
+          client.on("error", () => {
+            connectionErrors++;
+          });
+        });
+        return pool;
       }
       admin = connect("postgres", docker("exec", name, "cat", "/var/run/postgresql/password"));
       async function createRole(role: "ucap_api" | "ucap_worker"): Promise<Pool> {
@@ -135,11 +153,25 @@ describe.runIf(process.env.UCAP_JOB_DB_TEST === "1")(
     }, 90000);
 
     afterAll(async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.all([admin?.end(), api?.end(), worker?.end()]);
+        const closeAll = async () => {
+          const ended = await Promise.allSettled([admin?.end(), api?.end(), worker?.end()]);
+          await Promise.all(connectionEnds);
+          return ended.every((result) => result.status === "fulfilled");
+        };
+        const closed = await Promise.race([
+          closeAll(),
+          new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), 5000);
+          }),
+        ]);
+        expect(closed, "Disposable database connections did not close").toBe(true);
       } finally {
+        clearTimeout(timer);
         if (started) docker("stop", "--time", "3", name);
       }
+      expect(connectionErrors, "Unexpected disposable database connection error").toBe(0);
     }, 20000);
     beforeEach(async () => {
       await admin.query("TRUNCATE job_events, jobs");
