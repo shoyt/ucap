@@ -2610,6 +2610,35 @@
         }
       }
     },
+    "/v1/runner-ready": {
+      "get": {
+        "operationId": "runnerReady",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A resident worker and a recently verified trusted runner are available; busy is not spare capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/session": {
       "post": {
         "operationId": "login",

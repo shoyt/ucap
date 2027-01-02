@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export UCAP_RESULTS=${UCAP_RESULTS:-.local/results}
 mkdir -p "$UCAP_RESULTS"
+python3 -I -B tests/review-manifest.py
+python3 -I -B scripts/review-manifest.py "$(git rev-parse HEAD)" > "$UCAP_RESULTS/review-manifest.json"
 python3 -I -B tests/host.py
 python3 -I -B - < scripts/check-host.py | tee "$UCAP_RESULTS/host.txt"
 bash scripts/check-local-env.sh | tee -a "$UCAP_RESULTS/host.txt"

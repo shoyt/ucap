@@ -17,6 +17,8 @@ jobs:
       - name: Validate the control plane
         run: |
           mkdir -p results
+          python3 -I -B tests/review-manifest.py
+          python3 -I -B scripts/review-manifest.py "$GITHUB_SHA" > results/review-manifest.json
           npm ci --ignore-scripts
           npm run check
           npm audit

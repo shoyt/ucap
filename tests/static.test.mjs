@@ -154,3 +154,15 @@ it("propagates snapshot IO failure instead of creating an assessment result", ()
     }),
   ).toThrow("snapshot IO failed");
 });
+
+it("includes precisely the required evaluator sources in the isolated build context", () => {
+  const recipe = fs.readFileSync(new URL("../evaluator/Dockerfile", import.meta.url), "utf8");
+  const ignore = fs.readFileSync(new URL("../evaluator/.dockerignore", import.meta.url), "utf8");
+  const copied = recipe
+    .split("\n")
+    .find((line) => line.startsWith("COPY "))
+    .split(/\s+/)
+    .slice(1, -1);
+  expect(copied.sort()).toEqual(["config.mjs", "evaluate.mjs", "static.mjs"]);
+  expect(ignore.trim().split("\n").sort()).toEqual(["**", ...copied.map((p) => `!${p}`)].sort());
+});

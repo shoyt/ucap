@@ -71,6 +71,17 @@ for row, expected in zip(trace.values(),["verified","stale","verified","failed"]
     assert row["gate"] == ("pass" if expected=="verified" else "blocked")
 (folder/"ai-drift.json").write_text(json.dumps(trace,indent=2)+"\n")
 PY
+  # Drive the real API through a lost acknowledgement, a new process-state
+  # read, and coalesced missed intervals. Only the two unique jobs may exist.
+  local persistent_before persistent_after
+  persistent_before=$(sql "SELECT count(*) FROM assessments WHERE requested_by='$bot'")
+  UCAP_PORT="$port" python3 -I -B tests/persistent-schedule.py "$aiGoodAsset" "$pin" <<<"$bearer" > "$UCAP_RESULTS/persistent-schedule.json"
+  persistent_after=$(sql "SELECT count(*) FROM assessments WHERE requested_by='$bot'")
+  [[ $((persistent_after - persistent_before)) == 2 ]]
+  bash scripts/assess.sh
+  bash scripts/assess.sh
+  [[ $(sql "SELECT count(*) FROM assessments a JOIN jobs j ON j.id=a.id WHERE a.requested_by='$bot' AND j.status<>'completed'") == 0 ]]
+  echo 'PASS persistent schedule lost acknowledgement, restart, coalesced missed intervals and exactly two completed jobs'
   key=$(cat /proc/sys/kernel/random/uuid)
   request 200 POST "admin/service-accounts/$bot/revocations" '{"version":2}' "$token"
   unset key

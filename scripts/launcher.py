@@ -208,10 +208,10 @@ def docker(*arguments, payload=None, timeout=10):
 
 
 def worker(command, payload=None):
-    require(command in ('claim', 'heartbeat', 'finish'))
+    require(command in ('claim', 'heartbeat', 'finish', 'runner-status'))
     return docker('compose', '-f', 'compose.yaml', 'exec', '-T', 'worker',
                   'node', f'apps/worker/dist/{command}.js', payload=payload,
-                  timeout=5 if command == 'heartbeat' else 15)
+                  timeout=5 if command in ('heartbeat', 'runner-status') else 15)
 
 
 def runtime(*, require_pin=False):
@@ -339,9 +339,15 @@ def evaluate(image, job, directory, heartbeat):
         cleanup(attempt)
 
 
-def dispatch():
+def runner_status(identifier, state):
+    require(decode(worker('runner-status', {'id': identifier, 'state': state})) == {'status': 'ok'})
+
+
+def dispatch(identifier=None):
     image = runtime(require_pin=True)
     with slot() as directory:
+        if identifier is not None:
+            runner_status(identifier, 'ready')
         job = decode(worker('claim'))
         if job is None:
             return False
@@ -351,9 +357,14 @@ def dispatch():
             require(str(uuid.UUID(value)) == value)
 
         def heartbeat():
-            return decode(worker('heartbeat', identity)).get('active') is True
+            active = decode(worker('heartbeat', identity)).get('active') is True
+            if active and identifier is not None:
+                runner_status(identifier, 'busy')
+            return active
 
         try:
+            if identifier is not None:
+                runner_status(identifier, 'busy')
             result = evaluate(image, job, directory, heartbeat)
         except (Exception, KeyboardInterrupt):
             worker('finish', {**identity, 'error': 'SANDBOX_FAILED'})
@@ -364,22 +375,32 @@ def dispatch():
 
 
 def serve():
-    # The database remains the durable queue. Each iteration uses the existing
-    # trusted claim/fence/heartbeat/finish path and both host staging slots.
+    # Each supervised process has a distinct status lease, separate from jobs.
+    # Only an actual local runtime, staging slot and dependency probe renew it.
+    identifier = str(uuid.uuid4())
     delay = 2
     print('Dispatcher started', flush=True)
-    while True:
-        try:
-            processed = dispatch()
-        except Exception:
-            # No untrusted subprocess output, job IDs, credentials or exception text.
-            print('Assessment dispatch unavailable; retrying', file=sys.stderr, flush=True)
-            time.sleep(delay)
-            delay = min(delay * 2, 30)
-        else:
-            delay = 2
-            if not processed:
+    try:
+        while True:
+            try:
+                processed = dispatch(identifier)
+            except Exception:
+                try:
+                    runner_status(identifier, 'unavailable')
+                except Exception:
+                    pass  # A disconnected worker cannot renew the status lease.
+                print('Assessment dispatch unavailable; retrying', file=sys.stderr, flush=True)
                 time.sleep(delay)
+                delay = min(delay * 2, 30)
+            else:
+                delay = 2
+                if not processed:
+                    time.sleep(delay)
+    finally:
+        try:
+            runner_status(identifier, 'stopped')
+        except Exception:
+            pass  # A killed or disconnected process expires instead.
 
 
 if __name__ == '__main__':

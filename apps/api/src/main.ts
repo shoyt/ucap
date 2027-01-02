@@ -86,11 +86,17 @@ class HttpApi {
       const body = await readBody(req, !!route.body);
       if (route.body && !route.body(body)) throw new Problem(400, "INVALID_REQUEST");
       let result: unknown = { status: "ok" };
-      if (operation === "ready") {
+      if (operation === "ready" || operation === "runnerReady") {
         const r = await pool.query(
           "SELECT 1 FROM worker_status WHERE seen_at>now()-interval '12 seconds' LIMIT 1",
         );
         if (!r.rowCount) throw new Problem(503, "NOT_READY");
+        if (operation === "runnerReady") {
+          const runner = await pool.query(
+            "SELECT 1 FROM runner_status WHERE state IN ('ready','busy') AND seen_at>now()-interval '30 seconds' LIMIT 1",
+          );
+          if (!runner.rowCount) throw new Problem(503, "RUNNER_NOT_READY");
+        }
       }
       if (operation === "login") {
         const input = body as { username: string; password: string; provider?: string };
@@ -102,7 +108,8 @@ class HttpApi {
         else if (operation.startsWith("admin"))
           result = await administer(pool, actor, operation, params, body, correlationId);
         else result = await resources.handle(operation, actor, params, body, correlationId);
-      } else if (!["ready", "live"].includes(operation)) throw new Problem(403, "DENIED");
+      } else if (!["ready", "runnerReady", "live"].includes(operation))
+        throw new Problem(403, "DENIED");
       if (!route.response(result)) throw new Problem(500, "CONTRACT_VIOLATION");
       res.status(200).json(result);
     } catch (err) {

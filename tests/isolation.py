@@ -185,12 +185,17 @@ class Operator(unittest.TestCase):
 
     def test_dispatcher_drains_and_backs_off(self):
         failures = [launcher.Refused() for _ in range(6)]
-        with patch.object(launcher, 'dispatch', side_effect=[
+        with patch.object(launcher, 'runner_status') as status, \
+             patch.object(launcher, 'dispatch', side_effect=[
                 False, True, *failures, True, launcher.Refused(), KeyboardInterrupt
         ]) as dispatch, patch.object(launcher.time, 'sleep') as sleep, \
              patch('builtins.print'), self.assertRaises(KeyboardInterrupt):
             launcher.serve()
         self.assertEqual(dispatch.call_count, 11)
+        runner, = dispatch.call_args.args
+        self.assertEqual([call.args for call in status.call_args_list],
+                         [(runner, 'unavailable')] * 7 + [(runner, 'stopped')])
+        self.assertTrue(all(call.args == (runner,) for call in dispatch.call_args_list))
         self.assertEqual([call.args for call in sleep.call_args_list],
                          [(2,), (2,), (4,), (8,), (16,), (30,), (30,), (2,)])
 

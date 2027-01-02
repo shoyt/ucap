@@ -37,6 +37,8 @@ dc exec -T db bash /migrations/migrate.sh
 echo 'PASS bootstrap, second use denied, migration replay preserved user'
 source tests/http.sh
 request 200 GET ready
+request 503 GET runner-ready
+[[ $(field code) == RUNNER_NOT_READY ]]
 bash scripts/diagnose.sh
 request 401 GET session
 request 400 POST session '{}'
@@ -318,7 +320,7 @@ request 200 POST "assets/$goodAsset/assessments" '' "$token"
 refreshed=$(field id)
 unset key
 # Exercise supervised automatic dispatch against the same real durable queue.
-bash scripts/assess.sh --serve > "$UCAP_RESULTS/dispatcher.txt" 2>&1 &
+bash scripts/runner.sh > "$UCAP_RESULTS/dispatcher.txt" 2>&1 &
 dispatcher_pid=$!
 for ((attempt=0; attempt<150; attempt++)); do
   kill -0 "$dispatcher_pid"
@@ -327,13 +329,40 @@ for ((attempt=0; attempt<150; attempt++)); do
   sleep 1
 done
 [[ $(sql "SELECT status FROM jobs WHERE id='$refreshed'") == completed ]]
+request 200 GET runner-ready
 kill -TERM "$dispatcher_pid"
 wait "$dispatcher_pid"
 dispatcher_pid=
 grep -qx 'Dispatcher started' "$UCAP_RESULTS/dispatcher.txt"
 grep -qx 'Assessment submitted' "$UCAP_RESULTS/dispatcher.txt"
 grep -qx 'Dispatcher stopped' "$UCAP_RESULTS/dispatcher.txt"
+request 503 GET runner-ready
 echo 'PASS automatic trusted-host dispatch, durable completion and graceful stop'
+# Kill a real idle runner without cleanup: the readiness lease must expire.
+bash scripts/runner.sh >> "$UCAP_RESULTS/dispatcher.txt" 2>&1 &
+dispatcher_pid=$!
+for ((attempt=0; attempt<60; attempt++)); do
+  kill -0 "$dispatcher_pid"
+  if [[ $(sql "SELECT count(*) FROM runner_status WHERE state='ready' AND seen_at>now()-interval '10 seconds'") != 0 ]]; then break; fi
+  sleep 1
+done
+request 200 GET runner-ready
+kill -KILL "$dispatcher_pid"
+wait "$dispatcher_pid" 2>/dev/null || true
+dispatcher_pid=
+sleep 35
+request 503 GET runner-ready
+bash scripts/runner.sh >> "$UCAP_RESULTS/dispatcher.txt" 2>&1 &
+dispatcher_pid=$!
+for ((attempt=0; attempt<60; attempt++)); do
+  kill -0 "$dispatcher_pid"
+  if [[ $(sql "SELECT count(*) FROM runner_status WHERE state='ready' AND seen_at>now()-interval '10 seconds'") != 0 ]]; then break; fi
+  sleep 1
+done
+request 200 GET runner-ready
+stop_dispatcher
+request 503 GET runner-ready
+echo 'PASS runner readiness expires after ungraceful death and recovers after restart' 
 request 200 GET "assessments/$refreshed" '' "$token"
 fresh=$result
 request 200 GET "assessments/$good" '' "$token"

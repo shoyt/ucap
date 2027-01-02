@@ -50,7 +50,7 @@ Requires=docker.service
 Type=simple
 WorkingDirectory=/opt/ucap
 Environment=COMPOSE_PROJECT_NAME=ucap
-ExecStart=/usr/bin/bash /opt/ucap/scripts/assess.sh --serve
+ExecStart=/usr/bin/bash /opt/ucap/scripts/runner.sh
 Restart=on-failure
 RestartSec=5s
 KillMode=mixed
@@ -60,7 +60,7 @@ TimeoutStopSec=150s
 WantedBy=default.target
 ```
 
-Run only under the trusted operator account, never as root or with production credentials in the unit. Verify the actual project, Docker socket, pin and isolation before enabling any service. Check failures and queue age; starting the process or observing the resident worker heartbeat does not establish work readiness. Persistent reassessment, dispatcher-specific readiness and service supervision on the candidate still require qualification.
+Run only under the trusted operator account, never as root or with production credentials in the unit. Verify the actual project, Docker socket, pin and isolation before enabling any service. Check failures and queue age; starting the process or observing the resident worker heartbeat does not establish work readiness. The runner checks the pinned rootless runtime, private staging slot, active wrapping key availability and evidence directory permissions/free space before claiming. Its status lease is renewed on successful checks and while an active fenced job is running. `GET /v1/runner-ready` requires both a recent resident worker and a ready/busy runner (30-second freshness). Busy indicates ability to process, not spare capacity. A graceful stop removes its status. After an abrupt stop or lost connection it expires; a failed dependency probe does not renew readiness. This is not an end-to-end synthetic canary or a proof of successful storage writes. `GET /v1/ready` remains the control-plane startup check so manual diagnostics are possible. New candidate requires hosted failure/restart verification; actual user-supervisor installation remains a deployment exercise.
 
 ## Observe
 

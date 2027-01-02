@@ -57,7 +57,7 @@ def check_browser(folder):
 
 
 def required_outputs(catalog):
-    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
+    names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)
@@ -75,6 +75,9 @@ def main(folder):
         with file.open("rb") as stream:
             digests[name] = hashlib.file_digest(stream, "sha256").hexdigest()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    source = json.loads((folder / "review-manifest.json").read_text())
+    require(source["commit"] == revision and source["inventoryComplete"] is True
+            and source["trackedEntries"] == len(source["entries"]), "Incomplete exact-source inventory")
     versions = {
         "node": ["node", "--version"], "npm": ["npm", "--version"],
         "python": [sys.executable, "--version"], "docker": ["docker", "version", "--format", "{{.Server.Version}}"],
