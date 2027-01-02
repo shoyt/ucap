@@ -59,6 +59,38 @@ const targets = {
     dependencies: ["packages/identity/src/login-budget.ts"],
     suite: "tests/database-adapters.test.ts",
   },
+  "evaluator/config.mjs": {
+    dependencies: [
+      "tests/fixtures/ai-bad/agent.json",
+      "tests/fixtures/ai-bad/mcp.json",
+      "tests/fixtures/ai-bad/skill.json",
+      "tests/fixtures/ai-good/agent.json",
+      "tests/fixtures/ai-good/mcp.json",
+      "tests/fixtures/ai-good/skill.json",
+    ],
+    suite: "tests/config.test.mjs",
+  },
+  "evaluator/static.mjs": {
+    dependencies: [
+      "evaluator/config.mjs",
+      "evaluator/Dockerfile",
+      "evaluator/.dockerignore",
+      "tests/fixtures/bad/Dockerfile",
+      "tests/fixtures/bad/package-lock.json",
+      "tests/fixtures/bad/package.json",
+      "tests/fixtures/contradictory/Dockerfile",
+      "tests/fixtures/contradictory/package-lock.json",
+      "tests/fixtures/contradictory/package.json",
+      "tests/fixtures/good/Dockerfile",
+      "tests/fixtures/good/package-lock.json",
+      "tests/fixtures/good/package.json",
+      "tests/fixtures/incomplete/package.json",
+      "tests/fixtures/unsupported/Dockerfile",
+      "tests/fixtures/unsupported/package-lock.json",
+      "tests/fixtures/unsupported/package.json",
+    ],
+    suite: "tests/static.test.mjs",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

@@ -166,3 +166,34 @@ it("includes precisely the required evaluator sources in the isolated build cont
   expect(copied.sort()).toEqual(["config.mjs", "evaluate.mjs", "static.mjs"]);
   expect(ignore.trim().split("\n").sort()).toEqual(["**", ...copied.map((p) => `!${p}`)].sort());
 });
+
+it("preserves exact Dockerfile boundaries and reports the final stage line only", () => {
+  expect(user(`FROM scratch\nRUN ${"x".repeat(4092)}\nUSER 1`)).toEqual({
+    procedure: "container-user",
+    outcome: "verified",
+    detail: "Dockerfile line 3 declares final-stage USER 1. Effective runtime identity untested.",
+  });
+  expect(user(`${"#\n".repeat(4094)}FROM scratch\nUSER 1`).outcome).toBe("verified");
+  expect(user("FROM scratch\nUSER 0").outcome).toBe("failed");
+  expect(user("FROM scratch\nUSER root").outcome).toBe("failed");
+  expect(user("FROM scratch\nUSER 2147483647:2147483647").outcome).toBe("verified");
+  expect(user("ARG BASE=scratch\nFROM scratch\nUSER 1").outcome).toBe("verified");
+});
+
+it("accepts the exact supported direct dependency limits and rejects over-limit pins", () => {
+  expect(lock(...valid("dependencies", "a".repeat(214), "999999999.0.0")).outcome).toBe("verified");
+  expect(lock(...valid("dependencies", "a", "1000000000.0.0")).outcome).toBe("unsupported");
+  const dependencies = Object.fromEntries(
+    Array.from({ length: 1024 }, (_, i) => [`p${i}`, "1.0.0"]),
+  );
+  const packages = Object.fromEntries(
+    Object.keys(dependencies).map((name) => [`node_modules/${name}`, { version: "1.0.0" }]),
+  );
+  expect(
+    lock({ dependencies }, { lockfileVersion: 3, packages: { "": { dependencies }, ...packages } }),
+  ).toMatchObject({
+    outcome: "verified",
+    detail:
+      "1024 exact root dependency pins match both lockfile v3 root metadata and node_modules entries. Workspaces and transitive dependencies untested.",
+  });
+});

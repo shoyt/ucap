@@ -32,14 +32,17 @@ sites = {
     paths[6]: [("operator", "!==", "===")],
     paths[7]: [("operator", "!==", "===")],
     paths[8]: [("operator", "!==", "===")],
+    paths[9]: [("operator", "!==", "===")],
+    paths[10]: [("operator", "!==", "===")],
 }
-unit = {"sourceFiles": 9, "files": {}}
+unit = {"sourceFiles": 11, "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 9, "total": 13, "sites": 13, "files": {}}
+             "sourceFiles": 11, "total": 15, "sites": 15, "files": {}}
 reports = {}
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
             "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
+            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
+            "behavior-detected", "behavior-detected")
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -67,8 +70,8 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 13, "selected": 13, "attempted": 12,
-          "completed": 11, "detected": 9, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": 15, "selected": 15, "attempted": 14,
+          "completed": 13, "detected": 11, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
