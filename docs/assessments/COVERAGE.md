@@ -111,3 +111,5 @@ A source mapping/coverage discrepancy fails the verification rather
 than silently excluding code. The hosted collector and overlay must
 pass together; browser, evaluator, other subprocesses, Python/Bash,
 decision edges and mutations remain open.
+
+The first hosted real-process coverage run [53224672438](https://github.com/shoyt/ucap/actions/runs/53224672438) retained two successful snapshots (before worker rotation and before recovery), passed actual Git-backed and signed-event assessments, then failed at the final snapshot guard. The existing CLI test had exported the assigned loopback port rather than the original Compose port declaration of 0. The final collector now restores only that declaration for the disposable project, with safe fixed diagnostic errors. The partial artifact [18434753574](https://github.com/shoyt/ucap/actions/runs/53224672438/artifacts/18434753574) is retained; no full run or overlay pass is claimed for that revision.

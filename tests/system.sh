@@ -468,5 +468,7 @@ if dc logs api worker | grep -Fq -e "$secret" -e "$token" -e "$(result=$sdk_logi
 echo 'PASS no fixture password or bearer token in application logs'
 
 if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
-  python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-system-final.json" final
+  # CLI tests export the assigned loopback port; the original disposable
+  # Compose declaration uses port 0. Restore only for this collector.
+  UCAP_PORT=0 python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-system-final.json" final
 fi

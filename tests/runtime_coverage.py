@@ -21,9 +21,13 @@ COVERAGE_FILE = re.compile(r"coverage-[0-9]+-[0-9]+-[0-9]+\.json")
 MAX_BYTES = 16 * 1024 * 1024
 
 
+class CoverageError(ValueError):
+    """Only fixed, non-secret diagnostic messages are permitted."""
+
+
 def require(condition, message):
     if not condition:
-        raise ValueError(message)
+        raise CoverageError(message)
 
 
 def expected_scripts(root):
@@ -132,5 +136,7 @@ if __name__ == "__main__":
         sys.exit("Usage: runtime_coverage.py OUTPUT PHASE")
     try:
         main(Path(sys.argv[1]), sys.argv[2])
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        sys.exit("Disposable runtime coverage could not be verified")
+    except CoverageError as error:
+        sys.exit(f"Disposable runtime coverage: {error}")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(f"Disposable runtime coverage could not be verified ({type(error).__name__})")
