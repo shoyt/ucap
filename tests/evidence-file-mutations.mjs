@@ -20,6 +20,22 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-resources-adapter.json": {
+    id: "resources-adapter",
+    source: "apps/api/src/resources.ts",
+    dependencies: [
+      "apps/api/src/problem.ts",
+      "packages/core/src/index.ts",
+      "packages/core/src/ci-event.ts",
+      "packages/core/src/profile.ts",
+      "packages/core/src/jobs.ts",
+      "packages/core/src/guidance.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/resources-adapter.test.ts",
+    catalog: "tests/resources-adapter-mutations.json",
+  },
   "critical-mutations-access-adapter.json": {
     id: "access-adapter",
     source: "apps/api/src/access.ts",

@@ -103,6 +103,19 @@ const targets = {
     dependencies: ["apps/api/src/problem.ts"],
     suite: "tests/access-adapter.test.ts",
   },
+  "apps/api/src/resources.ts": {
+    dependencies: [
+      "apps/api/src/problem.ts",
+      "packages/core/src/index.ts",
+      "packages/core/src/ci-event.ts",
+      "packages/core/src/profile.ts",
+      "packages/core/src/jobs.ts",
+      "packages/core/src/guidance.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/resources-adapter.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);
@@ -115,7 +128,10 @@ async function runTarget([source, { dependencies, suite }]) {
   let completed = 0;
   let detected = 0;
   const record = inventory.files[source];
-  assert.ok(record?.mutants.length > 0 && record.mutants.length <= 160);
+  // The larger resource router has its own explicit finite bound. Do not
+  // truncate its inventory or credit unexecuted mutants.
+  const maximum = source === "apps/api/src/resources.ts" ? 256 : 160;
+  assert.ok(record?.mutants.length > 0 && record.mutants.length <= maximum);
   const original = readFileSync(join(root, source), "utf8");
   assert.equal(digest(original), record.sha256);
   const workspace = mkdtempSync(join(tmpdir(), "ucap-general-mutants-"));

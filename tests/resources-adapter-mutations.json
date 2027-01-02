@@ -1,0 +1,320 @@
+[
+  {
+    "id": "registry-bound",
+    "before": "rows.slice(0, 100)",
+    "after": "rows.slice(0, 101)",
+    "expectedTest": "limits registry discovery and binds the live principal to review discovery"
+  },
+  {
+    "id": "registry-truncated",
+    "before": "rows.length > 100",
+    "after": "rows.length >= 100",
+    "expectedTest": "limits registry discovery and binds the live principal to review discovery"
+  },
+  {
+    "id": "review-session-fence",
+    "before": "sess.revoked_at IS NULL AND sess.expires_at>now()",
+    "after": "sess.expires_at>now()",
+    "expectedTest": "limits registry discovery and binds the live principal to review discovery"
+  },
+  {
+    "id": "asset-permission",
+    "before": "      await this.identity.require(actor, \"asset.read\", params.assetId);\n",
+    "after": "",
+    "expectedTest": "enforces asset permission before a scoped resource read"
+  },
+  {
+    "id": "asset-missing",
+    "before": "    if (!asset) throw missing();\n",
+    "after": "",
+    "expectedTest": "enforces asset permission before a scoped resource read"
+  },
+  {
+    "id": "asset-scope",
+    "before": "[actor.organizationId, id]",
+    "after": "[actor.userId, id]",
+    "expectedTest": "enforces asset permission before a scoped resource read"
+  },
+  {
+    "id": "unknown-operation",
+    "before": "    )\n      throw missing();\n    const byEvidence",
+    "after": "    )\n      return {};\n    const byEvidence",
+    "expectedTest": "enforces asset permission before a scoped resource read"
+  },
+  {
+    "id": "register-key",
+    "before": "      if (!key) throw new Problem(400, \"KEY_REQUIRED\");\n",
+    "after": "",
+    "expectedTest": "binds registration intent and returns only the matching idempotent resource"
+  },
+  {
+    "id": "register-snapshot",
+    "before": "      if (!digest) throw new Problem(422, \"UNAPPROVED_SNAPSHOT\");\n",
+    "after": "",
+    "expectedTest": "binds registration intent and returns only the matching idempotent resource"
+  },
+  {
+    "id": "register-intent",
+    "before": "JSON.stringify([operation, assetId, fixture, name, digest])",
+    "after": "JSON.stringify([operation, assetId, fixture, digest])",
+    "expectedTest": "binds registration intent and returns only the matching idempotent resource"
+  },
+  {
+    "id": "register-replay",
+    "before": "          if (!previous.rows[0]) throw new Problem(409, \"IDEMPOTENCY_CONFLICT\");\n",
+    "after": "",
+    "expectedTest": "binds registration intent and returns only the matching idempotent resource"
+  },
+  {
+    "id": "register-actor",
+    "before": "[userId, key, fingerprint, id]",
+    "after": "[organizationId, key, fingerprint, id]",
+    "expectedTest": "binds registration intent and returns only the matching idempotent resource"
+  },
+  {
+    "id": "start-changed",
+    "before": "          if (!added.rowCount) throw new Problem(409, \"SNAPSHOT_CHANGED\");\n",
+    "after": "",
+    "expectedTest": "starts only a pinned snapshot and refuses a changed or saturated queue"
+  },
+  {
+    "id": "start-enqueue",
+    "before": "await enqueue(client, id, organizationId);",
+    "after": "await enqueue(client, id, userId);",
+    "expectedTest": "starts only a pinned snapshot and refuses a changed or saturated queue"
+  },
+  {
+    "id": "start-scope",
+    "before": "registration ? \"asset.register\" : \"assessment.start\",",
+    "after": "registration ? \"asset.register\" : \"asset.read\",",
+    "expectedTest": "starts only a pinned snapshot and refuses a changed or saturated queue"
+  },
+  {
+    "id": "cancel-version",
+    "before": "cancel(c, assessmentId, (input as { version: number }).version)",
+    "after": "cancel(c, assessmentId, job.version)",
+    "expectedTest": "uses the supplied version for cancellation and withholds unfinished evidence"
+  },
+  {
+    "id": "cancel-conflict",
+    "before": "      if (!changed) throw new Problem(409, \"VERSION_OR_STATE_CONFLICT\");\n",
+    "after": "",
+    "expectedTest": "uses the supplied version for cancellation and withholds unfinished evidence"
+  },
+  {
+    "id": "unfinished-evidence",
+    "before": "      if (byEvidence) throw missing();\n",
+    "after": "",
+    "expectedTest": "uses the supplied version for cancellation and withholds unfinished evidence"
+  },
+  {
+    "id": "assessment-missing",
+    "before": "    if (!job) throw missing();\n",
+    "after": "",
+    "expectedTest": "uses the supplied version for cancellation and withholds unfinished evidence"
+  },
+  {
+    "id": "evidence-missing",
+    "before": "    if (!evidenceId) throw new Problem(409, \"EVIDENCE_UNAVAILABLE\");\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "evidence-read-scope",
+    "before": "{ organizationId, assetId, actorId: userId, correlationId },",
+    "after": "{ organizationId, assetId, actorId: requestedBy, correlationId },",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-assessment",
+    "before": "        manifest.assessmentId !== assessmentId ||\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-asset",
+    "before": "        manifest.assetId !== assetId ||\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-profile",
+    "before": "        manifest.profile !== selected ||\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-fixture",
+    "before": "        manifest.fixture !== fixture ||\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-snapshot",
+    "before": "        manifest.snapshotDigest !== snapshotDigest ||\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "manifest-source",
+    "before": "        !validSourceBinding(manifest.fixture, manifest.snapshotDigest, manifest.source)",
+    "after": "        false",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "report-expiry",
+    "before": "evaluateSnapshot(policy, result, stale, manifest)",
+    "after": "evaluateSnapshot(policy, result, false, manifest)",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
+  },
+  {
+    "id": "approval-self",
+    "before": "      if (requestedBy === userId) throw new Problem(403, \"FORBIDDEN\");\n",
+    "after": "",
+    "expectedTest": "permits only current passing independent approval and binds the receipt"
+  },
+  {
+    "id": "approval-version",
+    "before": "job.status !== \"completed\" || (input as { version: number }).version !== job.version",
+    "after": "job.status !== \"completed\"",
+    "expectedTest": "permits only current passing independent approval and binds the receipt"
+  },
+  {
+    "id": "approval-status",
+    "before": "job.status !== \"completed\" || (input as { version: number }).version !== job.version",
+    "after": "(input as { version: number }).version !== job.version",
+    "expectedTest": "permits only current passing independent approval and binds the receipt"
+  },
+  {
+    "id": "approval-gate",
+    "before": "    if (evaluation.gate !== \"pass\") throw new Problem(409, \"GATE_BLOCKED\");\n",
+    "after": "",
+    "expectedTest": "permits only current passing independent approval and binds the receipt"
+  },
+  {
+    "id": "approval-receipt",
+    "before": "        job.version,\n        (input as { ticket: string }).ticket,",
+    "after": "        job.version + 1,\n        (input as { ticket: string }).ticket,",
+    "expectedTest": "permits only current passing independent approval and binds the receipt"
+  },
+  {
+    "id": "govern-current",
+    "before": "      if (finding?.state !== \"failed\") throw new Problem(409, \"FINDING_NOT_CURRENT\");\n",
+    "after": "",
+    "expectedTest": "separates governance reads from independent noncritical current risk acceptance"
+  },
+  {
+    "id": "govern-critical",
+    "before": "finding.critical || requestedBy === userId",
+    "after": "requestedBy === userId",
+    "expectedTest": "separates governance reads from independent noncritical current risk acceptance"
+  },
+  {
+    "id": "govern-self",
+    "before": "finding.critical || requestedBy === userId",
+    "after": "finding.critical",
+    "expectedTest": "separates governance reads from independent noncritical current risk acceptance"
+  },
+  {
+    "id": "govern-risk",
+    "before": "      await this.identity.require(actor, \"risk.accept\", assetId);\n",
+    "after": "",
+    "expectedTest": "separates governance reads from independent noncritical current risk acceptance"
+  },
+  {
+    "id": "govern-read",
+    "before": "operation === \"getGovernance\"\n          ? await this.pool.query",
+    "after": "operation === \"governFinding\"\n          ? await this.pool.query",
+    "expectedTest": "separates governance reads from independent noncritical current risk acceptance"
+  },
+  {
+    "id": "ci-event-key",
+    "before": "      if (params[\"Idempotency-Key\"] !== event.eventId) throw new Problem(400, \"EVENT_KEY_MISMATCH\");\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-source",
+    "before": "        !source ||\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-pinned-digest",
+    "before": "        snapshot(asset.fixture) !== asset.snapshotDigest ||\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-repository",
+    "before": "        event.repositoryId !== source.repositoryId ||\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-commit",
+    "before": "        event.commit !== source.commit ||\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-digest",
+    "before": "        event.snapshotDigest !== asset.snapshotDigest",
+    "after": "        false",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-binding-version",
+    "before": "        binding.version !== event.version ||\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-signature",
+    "before": "        !verifyCiEvent(scope, event, binding.publicKey)",
+    "after": "        false",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-freshness",
+    "before": "      if (!freshCiEvent(event.issuedAt, Math.floor(Date.now() / 1000)))\n        throw new Problem(409, \"STALE_EVENT\");\n",
+    "after": "",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-fingerprint",
+    "before": "            ciFingerprint(scope, event),",
+    "after": "            event.signature,",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-actor",
+    "before": "[organizationId, assetId, userId, params.eventId]",
+    "after": "[organizationId, assetId, sessionId, params.eventId]",
+    "expectedTest": "checks signed CI events against pinned source and current scoped binding"
+  },
+  {
+    "id": "ci-quota",
+    "before": "          if (err.code === \"UQ001\") throw new Problem(429, \"QUEUE_FULL\");\n",
+    "after": "",
+    "expectedTest": "maps bounded SQL errors and preserves unexpected failures"
+  },
+  {
+    "id": "approval-duplicate",
+    "before": "        if (err.code === \"23505\") throw new Problem(409, \"ALREADY_APPROVED\");\n",
+    "after": "",
+    "expectedTest": "maps bounded SQL errors and preserves unexpected failures"
+  },
+  {
+    "id": "govern-not-found",
+    "before": "        if (err.code === \"P0002\") throw missing();\n",
+    "after": "",
+    "expectedTest": "maps bounded SQL errors and preserves unexpected failures"
+  },
+  {
+    "id": "ci-no-receipt",
+    "before": "        if (!accepted) throw new Problem(503, \"UNAVAILABLE\");\n",
+    "after": "",
+    "expectedTest": "maps bounded SQL errors and preserves unexpected failures"
+  }
+]

@@ -250,6 +250,19 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_resources_adapter_mutations(folder):
+    check_critical_catalog(folder, "resources-adapter", "apps/api/src/resources.ts",
+                           "tests/resources-adapter-mutations.json", "tests/resources-adapter.test.ts",
+                           {"apps/api/src/problem.ts",
+                            "packages/core/src/index.ts",
+                            "packages/core/src/ci-event.ts",
+                            "packages/core/src/profile.ts",
+                            "packages/core/src/jobs.ts",
+                            "packages/core/src/guidance.ts",
+                            "contracts/fixtures.json",
+                            "contracts/repository-sources.json"})
+
+
 def check_critical_access_adapter_mutations(folder):
     check_critical_catalog(folder, "access-adapter", "apps/api/src/access.ts",
                            "tests/access-adapter-mutations.json", "tests/access-adapter.test.ts",
@@ -1658,6 +1671,17 @@ GENERAL_TARGETS = {
     "apps/web/src/client.ts": ("tests/web-client.test.ts",),
     "packages/identity/src/credentials.ts": ("tests/credential-invariants.test.ts",),
     "apps/api/src/access.ts": ("apps/api/src/problem.ts", "tests/access-adapter.test.ts"),
+    "apps/api/src/resources.ts": (
+        "apps/api/src/problem.ts",
+        "packages/core/src/index.ts",
+        "packages/core/src/ci-event.ts",
+        "packages/core/src/profile.ts",
+        "packages/core/src/jobs.ts",
+        "packages/core/src/guidance.ts",
+        "contracts/fixtures.json",
+        "contracts/repository-sources.json",
+        "tests/resources-adapter.test.ts",
+    ),
 }
 
 
@@ -1745,7 +1769,8 @@ def check_general_mutations(folder):
                 and len(baseline["tests"]) == len(set(baseline["tests"])) > 0,
                 "General mutation baseline refused")
         remaining = {mutant["id"] for mutant in inventory["files"][path]["mutants"]}
-        require(0 < len(remaining) <= 160, "General mutation execution bound")
+        maximum = 256 if path == "apps/api/src/resources.ts" else 160
+        require(0 < len(remaining) <= maximum, "General mutation execution bound")
         for row in report["outcomes"]:
             require(set(row) == {"id", "result", "exitCode", "failedTests", "assertionFailedTests"}
                     and row["id"] in remaining, "Unexpected general mutant result")
@@ -1856,7 +1881,7 @@ def required_outputs(catalog):
                   "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
                   "critical-mutations-provision.json", "critical-mutations-project-guard.json",
                   "critical-mutations-source-admission.json", "critical-mutations-web-client.json", "critical-mutations-config-parser.json",
-                  "critical-mutations-access-adapter.json"))
+                  "critical-mutations-access-adapter.json", "critical-mutations-resources-adapter.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1881,6 +1906,7 @@ def main(folder):
     check_shell_coverage(folder)
     check_critical_config_parser_mutations(folder)
     check_critical_access_adapter_mutations(folder)
+    check_critical_resources_adapter_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

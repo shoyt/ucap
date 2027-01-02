@@ -9,10 +9,22 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_resources_adapter(self):
+        self.rejection_cases("resources-adapter", "apps/api/src/resources.ts",
+                             "tests/resources-adapter-mutations.json", "tests/resources-adapter.test.ts",
+                             ["apps/api/src/problem.ts",
+                              "packages/core/src/index.ts",
+                              "packages/core/src/ci-event.ts",
+                              "packages/core/src/profile.ts",
+                              "packages/core/src/jobs.ts",
+                              "packages/core/src/guidance.ts",
+                              "contracts/fixtures.json",
+                              "contracts/repository-sources.json"], check_critical_resources_adapter_mutations)
+
     def test_access_adapter(self):
         self.rejection_cases("access-adapter", "apps/api/src/access.ts",
                              "tests/access-adapter-mutations.json", "tests/access-adapter.test.ts",
