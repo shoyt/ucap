@@ -399,6 +399,7 @@ if [[ -n ${UCAP_DECISION_BROWSER_DIR:-} ]]; then
 fi
 request 200 GET "assessments/$ucapRun/approval" '' "$reviewToken"
 [[ $(field ticket) == QA-456 && $(field reviewerId) == "$reviewer" ]]
+[[ $(sql "SELECT count(*) FROM assessment_approvals WHERE assessment_id='$ucapRun'") == 1 ]]
 governance_after_browser
 # The expanded suite intentionally uses the production 180-request/minute source
 # limit. Start a fresh rate window before the additional adversarial sign-offs.

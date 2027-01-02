@@ -210,9 +210,86 @@ try {
   await page.getByText("Evidence source").click();
   await page.getByText(/Snapshot SHA-256/).waitFor();
   await page.screenshot({ path: `${out}/review.png`, fullPage: true });
-  await page.getByLabel("Review ticket").fill("QA-456");
-  await sign.click();
-  await page.getByText(/Signed off · QA-456/).waitFor();
+  // Deliver the real approval to the server, lose its response, then
+  // deliberately present a mismatched receipt on the first actual replay.
+  // The final actual replay must recover the original immutable receipt.
+  const approvalPattern = "**/v1/assessments/*/approval";
+  let approvalPosts = 0;
+  let originalApproval;
+  let approvalCommitted = false;
+  let approvalExact = true;
+  let approvedReceipts = true;
+  let mismatchedDelivered = false;
+  const receiveApproval = async (route) => {
+    try {
+      const request = route.request();
+      if (request.method() !== "POST") return route.continue();
+      approvalPosts++;
+      const raw = request.postData();
+      const key = request.headers()["idempotency-key"];
+      assert.ok(typeof raw === "string" && typeof key === "string");
+      const body = JSON.parse(raw);
+      assert.ok(
+        Object.keys(body).sort().join(",") === "ticket,version" &&
+          body.ticket === "QA-456" &&
+          Number.isSafeInteger(body.version),
+      );
+      const response = await route.fetch({ maxRedirects: 0 });
+      assert.ok(response.status() === 200);
+      const record = await response.json();
+      assert.ok(
+        record.assessmentId === new URL(request.url()).pathname.split("/")[3] &&
+          typeof record.evidenceId === "string" &&
+          record.ticket === body.ticket &&
+          record.jobVersion === body.version &&
+          typeof record.approvedAt === "string",
+      );
+      const receipt = JSON.stringify(record);
+      if (approvalPosts === 1) {
+        originalApproval = { raw, key, receipt };
+        approvalCommitted = true;
+        return route.abort("connectionreset");
+      }
+      approvalExact &&= raw === originalApproval.raw && key === originalApproval.key;
+      approvedReceipts &&= receipt === originalApproval.receipt;
+      assert.ok(approvalExact && approvedReceipts);
+      if (approvalPosts === 2) {
+        mismatchedDelivered = true;
+        return route.fulfill({ status: 200, json: { ...record, ticket: "QA-999" } });
+      }
+      assert.ok(approvalPosts === 3);
+      return route.fulfill({ response });
+    } catch {
+      routeFailure = true;
+      return route.abort("failed").catch(() => undefined);
+    }
+  };
+  const retryApproval = page.getByRole("button", { name: "Retry same approval", exact: true });
+  await page.route(approvalPattern, receiveApproval);
+  try {
+    await page.getByLabel("Review ticket").fill("QA-456");
+    await sign.click();
+    await page.getByText(/previous outcome is uncertain/).waitFor();
+    assert.ok(approvalCommitted && (await page.getByLabel("Review ticket").isDisabled()));
+    assert.equal(await sign.count(), 0);
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" && response.url().endsWith("/approval"),
+      ),
+      retryApproval.click(),
+    ]);
+    await retryApproval.waitFor();
+    assert.ok(mismatchedDelivered && approvalPosts === 2);
+    assert.equal(await page.getByText(/Signed off · QA-(456|999)/).count(), 0);
+    assert.ok(await page.getByLabel("Review ticket").isDisabled());
+    await retryApproval.click();
+    await page.getByText(/Signed off · QA-456/).waitFor();
+    assert.ok(approvalPosts === 3 && approvalExact && approvedReceipts && !routeFailure);
+    assert.equal(await retryApproval.count(), 0);
+  } finally {
+    await page.unroute(approvalPattern, receiveApproval);
+  }
   await page.route("**/v1/reviews", (route) => route.abort("connectionreset"), { times: 1 });
   await button("Refresh reviews").click();
   await page.getByText(/Connection interrupted/).waitFor();
@@ -222,6 +299,19 @@ try {
   await list.getByRole("button", { name: /^ucap.*Signed off/ }).waitFor();
   await page.getByText(/Signed off · QA-456/).waitFor();
   assert.equal(await sign.count(), 0);
+  await writeFile(
+    `${out}/approval-retry.json`,
+    `${JSON.stringify({
+      scope: "disposable-browser-approval-response-loss",
+      posts: approvalPosts,
+      committed: approvalCommitted,
+      exactRetries: approvalExact,
+      originalReceipts: approvedReceipts,
+      mismatchedReceiptRefused: mismatchedDelivered,
+      frozenTicket: true,
+      recoveredRead: true,
+    })}\n`,
+  );
   await button("Toggle color theme").click();
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

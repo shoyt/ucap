@@ -15,7 +15,8 @@ type Item = {
   canGovern: boolean;
   approved: boolean;
 };
-type Approval = { ticket: string; approvedAt: string; reviewerId: string };
+type Approval = { ticket: string; approvedAt: string; reviewerId: string; jobVersion: number };
+type ApprovalIntent = { key: string; body: { ticket: string; version: number } };
 type Assessment = {
   version: number;
   report: {
@@ -56,6 +57,37 @@ function message(error: unknown) {
     return "Access denied. Refresh your review list to check current permissions.";
   return failure(error);
 }
+function approvalReceipt(
+  value: unknown,
+  assessmentId: string,
+  evidenceId: string,
+  intent?: ApprovalIntent["body"],
+): Approval {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid approval receipt");
+  const row = value as Record<string, unknown>;
+  if (
+    row.assessmentId !== assessmentId ||
+    row.evidenceId !== evidenceId ||
+    typeof row.ticket !== "string" ||
+    !/^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}$/.test(row.ticket) ||
+    typeof row.reviewerId !== "string" ||
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(row.reviewerId) ||
+    typeof row.approvedAt !== "string" ||
+    !Number.isFinite(Date.parse(row.approvedAt)) ||
+    typeof row.jobVersion !== "number" ||
+    !Number.isSafeInteger(row.jobVersion) ||
+    row.jobVersion < 1 ||
+    (intent && (row.ticket !== intent.ticket || row.jobVersion !== intent.version))
+  )
+    throw Error("Invalid approval receipt");
+  return {
+    ticket: row.ticket,
+    reviewerId: row.reviewerId,
+    approvedAt: row.approvedAt,
+    jobVersion: row.jobVersion,
+  };
+}
 export function Report({
   item,
   token,
@@ -73,7 +105,8 @@ export function Report({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ticket, setTicket] = useState("");
-  const [key] = useState(() => crypto.randomUUID());
+  const [pending, setPending] = useState<ApprovalIntent>();
+  const [refreshRequired, setRefreshRequired] = useState(false);
   const path = `assessments/${item.assessmentId}`;
   useEffect(() => {
     let active = true;
@@ -81,10 +114,12 @@ export function Report({
     async function load() {
       const assessment = await api<Assessment>(path, token);
       const evidence = await api<Evidence>(`evidence/${assessment.report.evidenceId}`, token);
-      const record = await api<Approval>(`${path}/approval`, token).catch((e) => {
-        if (e instanceof ApiError && e.status === 404) return undefined;
-        throw e;
-      });
+      const record = await api<unknown>(`${path}/approval`, token)
+        .then((value) => approvalReceipt(value, item.assessmentId, assessment.report.evidenceId))
+        .catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return undefined;
+          throw e;
+        });
       if (active) {
         setDetail({ assessment, evidence });
         setApproval(record);
@@ -103,37 +138,63 @@ export function Report({
     return () => {
       active = false;
     };
-  }, [path, token, expired, attempt]);
+  }, [path, token, expired, attempt, item.assessmentId]);
   async function sign(e: FormEvent) {
     e.preventDefault();
     if (
       !detail ||
       busy ||
-      error ||
+      (error && !pending) ||
       approval ||
       !item.canApprove ||
       item.requestedByMe ||
       detail.assessment.report.gate !== "pass"
     )
       return;
+    // Preserve the exact confirmed intent until a receipt or definitive refusal.
+    // No new key, version or ticket can be substituted after uncertain delivery.
+    const request = pending ?? {
+      key: crypto.randomUUID(),
+      body: { ticket, version: detail.assessment.version },
+    };
     setBusy(true);
+    setError("");
     try {
-      const record = await api<Approval>(
+      const record = await api<unknown>(
         `${path}/approval`,
         token,
         "POST",
-        { ticket, version: detail.assessment.version },
-        key,
+        request.body,
+        request.key,
       );
-      setApproval(record);
+      setApproval(
+        approvalReceipt(
+          record,
+          item.assessmentId,
+          detail.assessment.report.evidenceId,
+          request.body,
+        ),
+      );
+      setPending(undefined);
       onApproved?.();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expired();
-      else setError(message(e));
+      else if (!(e instanceof ApiError) || e.status >= 500) {
+        setPending(request);
+        setError(message(e));
+      } else {
+        setPending(undefined);
+        setDetail(undefined);
+        setTicket("");
+        setRefreshRequired(true);
+        setError(message(e));
+      }
     } finally {
       setBusy(false);
     }
   }
+  if (refreshRequired)
+    return <Alert severity="warning">{error} Refresh reviews before continuing.</Alert>;
   if (!detail)
     return error ? (
       <Alert severity="error" action={<Button onClick={() => retry((n) => n + 1)}>Retry</Button>}>
@@ -244,7 +305,7 @@ export function Report({
       ) : (
         pass &&
         item.canApprove &&
-        !error && (
+        (!error || pending) && (
           <form onSubmit={sign}>
             <p>This records your review of the evidence. Release authorization is separate.</p>
             <div className="review-action">
@@ -252,7 +313,7 @@ export function Report({
                 Review ticket
                 <input
                   required
-                  disabled={busy}
+                  disabled={busy || !!pending}
                   placeholder="QA-123"
                   pattern="[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,11}"
                   maxLength={29}
@@ -261,7 +322,7 @@ export function Report({
                 />
               </label>
               <Button type="submit" variant="contained" disabled={busy}>
-                {busy ? "Saving…" : "Approve assessment"}
+                {busy ? "Saving…" : pending ? "Retry same approval" : "Approve assessment"}
               </Button>
             </div>
           </form>
@@ -273,7 +334,14 @@ export function Report({
       {item.canApprove === undefined && !approval && (
         <small>No sign-off recorded. Use Assessment review for decisions.</small>
       )}
-      {error && <Alert severity="error">{error} Refresh before retrying.</Alert>}
+      {pending ? (
+        <Alert severity="warning">
+          {error} The previous outcome is uncertain. Retry the identical approval or refresh
+          reviews before continuing.
+        </Alert>
+      ) : (
+        error && <Alert severity="error">{error} Refresh before retrying.</Alert>
+      )}
     </article>
   );
 }

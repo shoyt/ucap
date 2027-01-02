@@ -67,6 +67,19 @@ def check_browser_session(folder):
             "Incomplete browser session revocation proof")
 
 
+def check_approval_retry(folder):
+    proof = json.loads((folder / "approval-retry.json").read_text())
+    require(proof == {"scope": "disposable-browser-approval-response-loss",
+                      "posts": 3, "committed": True, "exactRetries": True,
+                      "originalReceipts": True, "mismatchedReceiptRefused": True,
+                      "frozenTicket": True, "recoveredRead": True}
+            and type(proof["posts"]) is int
+            and all(proof[key] is True for key in
+                    ("committed", "exactRetries", "originalReceipts", "mismatchedReceiptRefused",
+                     "frozenTicket", "recoveredRead")),
+            "Incomplete real browser approval retry proof")
+
+
 def check_governance_retry(folder):
     proof = json.loads((folder / "governance-retry.json").read_text())
     require(proof == {"scope": "disposable-browser-governance-response-loss",
@@ -125,6 +138,7 @@ def check_browser(folder):
     check_browser_session(folder)
     check_rotation_retry(folder)
     check_governance_retry(folder)
+    check_approval_retry(folder)
     queue = json.loads((folder / "asset-retry.json").read_text())
     require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
                       "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,
@@ -1987,7 +2001,7 @@ def required_outputs(catalog):
                   "decision-service-code.json", "decision-service-trace.json"))
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
     names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json", "rotation-retry.json",
-                  "governance-retry.json"))
+                  "governance-retry.json", "approval-retry.json"))
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
