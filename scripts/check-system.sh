@@ -31,6 +31,7 @@ if [[ ! -s "$UCAP_RESULTS/coverage-vitest/coverage-final.json" || ! -s "$UCAP_RE
   python3 -I -B scripts/coverage_inventory.py "$UCAP_RESULTS/coverage-vitest/coverage-summary.json" > "$UCAP_RESULTS/coverage-vitest-inventory.json"
 fi
 node tests/runtime-source-check.mjs
+python3 -I -B tests/coverage-lines.py
 node tests/merge-runtime-coverage.mjs "$UCAP_RESULTS"
 # The provenance verifier permits only exact top-level artifact names.
 cp "$UCAP_RESULTS/coverage-vitest/coverage-final.json" "$UCAP_RESULTS/coverage-vitest-raw.json"

@@ -7,7 +7,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildMaps, mergeExact, remap } from "./merge-runtime-coverage.mjs";
+import {
+  buildMaps,
+  lineEvidence,
+  mergeExact,
+  remap,
+  sourceLines,
+  unionLines,
+} from "./merge-runtime-coverage.mjs";
 
 const path = "packages/core/dist/ci-event.js";
 const code = readFileSync(path);
@@ -38,11 +45,20 @@ try {
   const first = mergeExact(zero, mapped);
   assert.ok(first.statements.credited > 0);
   assert.equal(mergeExact(zero, mapped).statements.credited, 0);
+  const lineMap = sourceLines(mapped, 1000);
+  const union = unionLines({ 1: 0, 999: 0 }, lineMap);
+  assert.equal(union[999], 0);
+  assert.deepEqual(unionLines({ ...union }, lineMap), union);
+  const report = lineEvidence(
+    new Map([["sample", { unit: { 1: 1, 2: 0 }, runtime: { 2: 1, 3: 0 } }]]),
+  );
+  assert.deepEqual(report.summary, { total: 3, covered: 2, baselineTotal: 2, baselineCovered: 1 });
   const changed = structuredClone(mapped);
   const statement = Object.keys(changed.s).find((key) => changed.s[key] > 0);
   changed.statementMap[statement].start.line += 10000;
   changed.statementMap[statement].end.line += 10000;
   assert.ok(mergeExact(zero, changed).statements.unmatched > 0);
+  assert.throws(() => sourceLines(changed, 1000));
   assert.equal(Object.keys(zero.s).length, Object.keys(mapped.s).length);
   console.log(
     "PASS exact compiled bytes, real process source mapping, no duplicate or unmatched credit",

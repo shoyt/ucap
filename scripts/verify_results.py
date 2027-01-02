@@ -191,11 +191,54 @@ def check_runtime_overlay(folder):
                 "Source mapping identity drift")
 
 
+def check_runtime_lines(folder):
+    report = json.loads((folder / "coverage-runtime-lines.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    raw = json.loads((folder / "coverage-vitest-raw.json").read_text())
+    overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
+    require(report["scope"] == "exact-source-executable-line-union"
+            and report["qualifies"] is False, "Wrong line evidence scope")
+    require(set(report["files"]) == set(unit["files"]), "Line inventory drift")
+    mapped = {entry["original"] for entry in overlay["maps"].values()}
+    summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
+    raw_paths = set()
+    for path, data in report["files"].items():
+        source = Path(path).read_bytes()
+        require(data["sha256"] == unit["files"][path]["sha256"] == hashlib.sha256(source).hexdigest()
+                and data["maxLine"] == source.count(b"\n") + 1, "Line source identity drift")
+        matches = [name for name in raw if name.endswith("/" + path)]
+        require(len(matches) == 1 and matches[0] not in raw_paths, "Raw unit path mismatch")
+        raw_paths.add(matches[0])
+        unit_file = raw[matches[0]]
+        reconstructed = {}
+        for key, loc in unit_file["statementMap"].items():
+            line = str(loc["start"]["line"])
+            reconstructed[line] = max(reconstructed.get(line, 0), unit_file["s"][key])
+        require(data["unit"] == reconstructed, "Raw unit line count drift")
+        require(path in mapped or not data["runtime"], "Unmapped source received runtime credit")
+        for lines in (data["unit"], data["runtime"]):
+            require(all(line.isdecimal() and str(int(line)) == line and 1 <= int(line) <= data["maxLine"]
+                        and type(count) is int and count >= 0 for line, count in lines.items()),
+                    "Invalid source line range")
+        union = dict(data["unit"])
+        for line, count in data["runtime"].items():
+            union[line] = max(union.get(line, 0), count)
+        require(data["union"] == union, "Source line union mismatch")
+        counts = dict(total=len(union), covered=sum(count > 0 for count in union.values()),
+                      baselineTotal=len(data["unit"]), baselineCovered=sum(count > 0 for count in data["unit"].values()))
+        require(all(data[key] == value for key, value in counts.items()), "Line aggregate drift")
+        for key, value in counts.items():
+            summary[key] += value
+    require(raw_paths == set(raw) and report["summary"] == summary
+            and summary["baselineTotal"] == unit["metrics"]["lines"]["total"]
+            and summary["baselineCovered"] == unit["metrics"]["lines"]["covered"], "Line total drift")
+
+
 def required_outputs(catalog):
     names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "git-pack.txt", "git-https.txt", "ci-proof.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
-                  "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
+                  "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
     names.extend(f"{name}.json" for name in catalog)
@@ -210,6 +253,7 @@ def main(folder):
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_runtime_overlay(folder)
+    check_runtime_lines(folder)
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name

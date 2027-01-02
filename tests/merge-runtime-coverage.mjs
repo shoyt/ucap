@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createCoverageMap } from "@vitest/istanbul-lib-coverage";
+import { createCoverageMap, createFileCoverage } from "@vitest/istanbul-lib-coverage";
 import convert from "ast-v8-to-istanbul";
 import { parseAstAsync } from "vite";
 
@@ -139,6 +139,48 @@ export function mergeExact(unit, runtime) {
   return outcome;
 }
 
+// A line is a source statement start, not a branch or a distinct statement.
+// Different transforms can split a statement differently. Compare line numbers
+// only after both reports bind to identical source bytes; retain the union of
+// their executable-line denominators, including newly observed uncovered lines.
+export function sourceLines(data, maxLine) {
+  const result = createFileCoverage(data).getLineCoverage();
+  for (const [line, count] of Object.entries(result)) {
+    assert.ok(Number.isSafeInteger(Number(line)) && Number(line) >= 1 && Number(line) <= maxLine);
+    assert.ok(Number.isSafeInteger(count) && count >= 0);
+  }
+  return result;
+}
+
+export function unionLines(target, source) {
+  for (const [line, count] of Object.entries(source))
+    target[line] = Math.max(target[line] ?? 0, count);
+  return target;
+}
+
+export function lineEvidence(files) {
+  const summary = { total: 0, covered: 0, baselineTotal: 0, baselineCovered: 0 };
+  const evidence = {};
+  for (const [path, file] of files) {
+    const union = unionLines({ ...file.unit }, file.runtime);
+    const total = Object.keys(union).length;
+    const covered = Object.values(union).filter((n) => n > 0).length;
+    const baselineTotal = Object.keys(file.unit).length;
+    const baselineCovered = Object.values(file.unit).filter((n) => n > 0).length;
+    summary.total += total;
+    summary.covered += covered;
+    summary.baselineTotal += baselineTotal;
+    summary.baselineCovered += baselineCovered;
+    evidence[path] = { ...file, union, total, covered, baselineTotal, baselineCovered };
+  }
+  return {
+    scope: "exact-source-executable-line-union",
+    qualifies: false,
+    summary,
+    files: evidence,
+  };
+}
+
 async function main(folder) {
   const unit = json(join(folder, "coverage-vitest/coverage-final.json"));
   const unitInventory = json(join(folder, "coverage-vitest-inventory.json")).files;
@@ -149,6 +191,20 @@ async function main(folder) {
     assert.equal(sourcePath(data.path), path);
   }
   const baseline = createCoverageMap(unit).getCoverageSummary().data;
+  const lines = new Map(
+    [...report].map(([path, data]) => {
+      const maxLine = readFileSync(join(root, path), "utf8").split("\n").length;
+      return [
+        path,
+        {
+          sha256: unitInventory[path].sha256,
+          maxLine,
+          unit: sourceLines(data, maxLine),
+          runtime: {},
+        },
+      ];
+    }),
+  );
   const phases = ["before-rotation", "before-restore", "final"];
   const snapshots = ["system", "access"].flatMap((suite) =>
     phases.map((phase) => {
@@ -175,6 +231,8 @@ async function main(folder) {
         assert.equal(unitInventory[original].sha256, build.sourceSha256, "Source hash drift");
         const unitFile = report.get(original);
         assert.ok(unitFile);
+        const lineFile = lines.get(original);
+        unionLines(lineFile.runtime, sourceLines(mapped, lineFile.maxLine));
         const result = mergeExact(unitFile, mapped);
         reconciliations.push({
           suite: snapshot.suite,
@@ -192,6 +250,13 @@ async function main(folder) {
     assert.equal(summary[metric].total, baseline[metric].total, "Denominator drift");
     assert.ok(summary[metric].covered >= baseline[metric].covered, "Coverage regressed in overlay");
   }
+  const lineReport = lineEvidence(lines);
+  assert.equal(lineReport.summary.baselineTotal, baseline.lines.total);
+  assert.equal(lineReport.summary.baselineCovered, baseline.lines.covered);
+  writeFileSync(
+    join(folder, "coverage-runtime-lines.json"),
+    JSON.stringify(lineReport, null, 2) + "\n",
+  );
   writeFileSync(
     join(folder, "coverage-runtime-overlay.json"),
     JSON.stringify(
