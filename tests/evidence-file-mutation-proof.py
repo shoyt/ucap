@@ -9,10 +9,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations, check_critical_runner_status_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_runner_status(self):
+        self.rejection_cases("runner-status", "apps/worker/src/runner-status.ts",
+                             "tests/runner-status-mutations.json", "tests/runner-status-invariants.test.ts",
+                             [], check_critical_runner_status_mutations)
+
     def test_directory_adapter(self):
         self.rejection_cases("directory-adapter", "packages/identity/src/directory.ts",
                              "tests/directory-adapter-mutations.json", "tests/directory-adapter-invariants.test.ts",

@@ -44,16 +44,17 @@ sites = {
     paths[18]: [("operator", "!==", "===")],
     paths[19]: [("operator", "!==", "===")],
     paths[20]: [("operator", "!==", "===")],
+    paths[21]: [("operator", "!==", "===")],
 }
-unit = {"sourceFiles": 21, "files": {}}
+unit = {"sourceFiles": 22, "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 21, "total": 25, "sites": 25, "files": {}}
+             "sourceFiles": 22, "total": 26, "sites": 26, "files": {}}
 reports = {}
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
             "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
+            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -81,8 +82,8 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 25, "selected": 25, "attempted": 24,
-          "completed": 23, "detected": 21, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": 26, "selected": 26, "attempted": 25,
+          "completed": 24, "detected": 22, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)

@@ -153,6 +153,10 @@ const targets = {
     dependencies: ["packages/identity/src/credentials.ts", "packages/identity/src/login-budget.ts"],
     suite: "tests/directory-adapter-invariants.test.ts",
   },
+  "apps/worker/src/runner-status.ts": {
+    dependencies: [],
+    suite: "tests/runner-status-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

@@ -1,0 +1,206 @@
+[
+  {
+    "id": "bound-inclusive",
+    "before": "size > 1024",
+    "after": "size >= 1024",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "bound-excess",
+    "before": "size > 1024",
+    "after": "size > 1025",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "bound-accumulation",
+    "before": "size += chunk.length",
+    "after": "size = chunk.length",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "fatal-utf8",
+    "before": "{ fatal: true }",
+    "after": "{ fatal: false }",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "exact-fields",
+    "before": "Object.keys(message).length !== 2",
+    "after": "Object.keys(message).length < 2",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "id-type",
+    "before": "typeof message.id !== \"string\"",
+    "after": "false",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "id-format",
+    "before": "!/^[\\da-f]{8}-(?:[\\da-f]{4}-){3}[\\da-f]{12}$/.test(message.id)",
+    "after": "false",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "states",
+    "before": "![\"ready\", \"busy\", \"unavailable\", \"stopped\"].includes(message.state)",
+    "after": "false",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "stop-deletion",
+    "before": "if (state === \"stopped\")",
+    "after": "if (state === \"busy\")",
+    "expectedTest": "records unavailable or stopped without probing dependencies"
+  },
+  {
+    "id": "unavailable-no-probe",
+    "before": "if (state !== \"unavailable\")",
+    "after": "if (state === \"unavailable\")",
+    "expectedTest": "records unavailable or stopped without probing dependencies"
+  },
+  {
+    "id": "active-key-filter",
+    "before": "WHERE active AND uses<1048576",
+    "after": "WHERE uses<1048576",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "key-budget",
+    "before": "uses<1048576",
+    "after": "uses<=1048576",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "ambiguous-key",
+    "before": "rows.length !== 1",
+    "after": "rows.length < 1",
+    "expectedTest": "withholds readiness for absent ambiguous or inaccessible keys"
+  },
+  {
+    "id": "absent-active",
+    "before": "|| !active) throw Error(\"KEY_UNAVAILABLE\");",
+    "after": ") throw Error(\"KEY_UNAVAILABLE\");",
+    "expectedTest": "withholds readiness for absent ambiguous or inaccessible keys"
+  },
+  {
+    "id": "key-mount",
+    "before": "new MountedKeys(\"/run/keys\")",
+    "after": "new MountedKeys(\"/other\")",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "key-version",
+    "before": ".get(active.version)",
+    "after": ".get(1)",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "key-wipe",
+    "before": "key.fill(0);",
+    "after": "key.fill(1);",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "storage-path",
+    "before": "realpath(\"/evidence\")",
+    "after": "realpath(\"/other\")",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "storage-canonical",
+    "before": "root !== \"/evidence\"",
+    "after": "false",
+    "expectedTest": "withholds readiness on unsafe storage identity permissions or capacity"
+  },
+  {
+    "id": "storage-directory",
+    "before": "!info.isDirectory()",
+    "after": "false",
+    "expectedTest": "withholds readiness on unsafe storage identity permissions or capacity"
+  },
+  {
+    "id": "storage-owner",
+    "before": "info.uid !== process.getuid?.()",
+    "after": "false",
+    "expectedTest": "withholds readiness on unsafe storage identity permissions or capacity"
+  },
+  {
+    "id": "storage-mode",
+    "before": "(info.mode & 0o777) !== 0o700",
+    "after": "false",
+    "expectedTest": "withholds readiness on unsafe storage identity permissions or capacity"
+  },
+  {
+    "id": "storage-write-access",
+    "before": "constants.W_OK | constants.X_OK",
+    "after": "constants.X_OK",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "storage-execute-access",
+    "before": "constants.W_OK | constants.X_OK",
+    "after": "constants.W_OK",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "storage-capacity",
+    "before": "capacity.bavail * capacity.bsize < 16777216",
+    "after": "false",
+    "expectedTest": "withholds readiness on unsafe storage identity permissions or capacity"
+  },
+  {
+    "id": "storage-capacity-inclusive",
+    "before": "capacity.bavail * capacity.bsize < 16777216",
+    "after": "capacity.bavail * capacity.bsize <= 16777216",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "stop-scope",
+    "before": "DELETE FROM runner_status WHERE id=$1",
+    "after": "DELETE FROM runner_status",
+    "expectedTest": "records unavailable or stopped without probing dependencies"
+  },
+  {
+    "id": "upsert-identity",
+    "before": "[id, state]",
+    "after": "[\"foreign\", state]",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "upsert-state",
+    "before": "[id, state]",
+    "after": "[id, \"ready\"]",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "upsert-time",
+    "before": "seen_at=clock_timestamp()",
+    "after": "seen_at=excluded.seen_at",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "expiration",
+    "before": "seen_at<now()-interval '1 hour'",
+    "after": "seen_at<now()-interval '2 hour'",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "success",
+    "before": "{ status: \"ok\" }",
+    "after": "{ status: \"unavailable\" }",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  },
+  {
+    "id": "redaction",
+    "before": "process.exitCode = 1;",
+    "after": "process.exitCode = 0;",
+    "expectedTest": "bounds and validates the entire runner status message"
+  },
+  {
+    "id": "closure",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+  }
+]

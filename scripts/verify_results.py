@@ -270,6 +270,11 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_runner_status_mutations(folder):
+    check_critical_catalog(folder, "runner-status", "apps/worker/src/runner-status.ts",
+                           "tests/runner-status-mutations.json", "tests/runner-status-invariants.test.ts", set())
+
+
 def check_critical_directory_adapter_mutations(folder):
     check_critical_catalog(folder, "directory-adapter", "packages/identity/src/directory.ts",
                            "tests/directory-adapter-mutations.json", "tests/directory-adapter-invariants.test.ts",
@@ -1769,6 +1774,7 @@ GENERAL_TARGETS = {
     "packages/identity/src/directory.ts": ("packages/identity/src/credentials.ts",
                                              "packages/identity/src/login-budget.ts",
                                              "tests/directory-adapter-invariants.test.ts"),
+    "apps/worker/src/runner-status.ts": ("tests/runner-status-invariants.test.ts",),
 }
 
 
@@ -1982,7 +1988,8 @@ def required_outputs(catalog):
                   "critical-mutations-access-adapter.json", "critical-mutations-resources-adapter.json",
                   "critical-mutations-authenticator-adapter.json", "critical-mutations-sdk-client.json",
                   "critical-mutations-evidence-store.json", "critical-mutations-worker-dispatch.json",
-                  "critical-mutations-worker-finish.json", "critical-mutations-directory-adapter.json"))
+                  "critical-mutations-worker-finish.json", "critical-mutations-directory-adapter.json",
+                  "critical-mutations-runner-status.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -2014,6 +2021,7 @@ def main(folder):
     check_critical_worker_dispatch_mutations(folder)
     check_critical_worker_finish_mutations(folder)
     check_critical_directory_adapter_mutations(folder)
+    check_critical_runner_status_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)
