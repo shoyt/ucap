@@ -2,7 +2,7 @@
 // No child output is retained, and a hung worker cannot outlive the test.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 // Cancellation is shared across the small, isolated target-worker pool. Every
 // registered process group is refused before the coordinator exits.
