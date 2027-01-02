@@ -323,7 +323,13 @@ const successorAck = await request(
   updatedEvent.eventId,
 );
 const successorClient = new Ucap({ baseUrl, token: successorCredential.token });
-const successorGate = cliGate("blocked", successorAsset, successorCredential.token, updatedEvent, 1);
+const successorGate = cliGate(
+  "blocked",
+  successorAsset,
+  successorCredential.token,
+  updatedEvent,
+  1,
+);
 assert.equal(successorGate.gate, "blocked");
 assert.equal(successorGate.assessmentId, successorAck.id);
 assert.notEqual(successorGate.evidenceId, gate.evidenceId);
