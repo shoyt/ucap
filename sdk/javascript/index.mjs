@@ -12,12 +12,55 @@ export class UcapError extends Error {
   }
 }
 
+const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const bearerPattern = /^[A-Za-z0-9_-]{43}$/;
+const publicCodes = new Set([
+  "ACCOUNT_DISABLED",
+  "ALREADY_APPROVED",
+  "ALREADY_BOOTSTRAPPED",
+  "BAD_JSON",
+  "BAD_PARAMETER",
+  "BAD_REQUEST",
+  "BODY_UNEXPECTED",
+  "CONSOLE_LIMIT",
+  "CONTRACT_VIOLATION",
+  "DENIED",
+  "DUPLICATE",
+  "EVENT_KEY_MISMATCH",
+  "EVIDENCE_UNAVAILABLE",
+  "FINDING_NOT_CURRENT",
+  "FORBIDDEN",
+  "GATE_BLOCKED",
+  "IDEMPOTENCY_CONFLICT",
+  "INVALID_CI_SIGNATURE",
+  "INVALID_REQUEST",
+  "JSON_REQUIRED",
+  "KEY_REQUIRED",
+  "KEY_UNAVAILABLE",
+  "LIMIT",
+  "NOT_FOUND",
+  "NOT_READY",
+  "QUEUE_FULL",
+  "RATE_LIMIT",
+  "RUNNER_NOT_READY",
+  "SCOPE_REQUIRED",
+  "SNAPSHOT_CHANGED",
+  "SOURCE_CHANGED",
+  "STALE_EVENT",
+  "STDIN_REQUIRED",
+  "UNAPPROVED_SNAPSHOT",
+  "UNAUTHORIZED",
+  "UNAVAILABLE",
+  "VERSION_CONFLICT",
+  "VERSION_OR_STATE_CONFLICT",
+]);
+
+function validToken(token) {
+  return typeof token === "string" && bearerPattern.test(token);
+}
+
 function uuid(id) {
-  if (
-    typeof id !== "string" ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)
-  )
-    throw new TypeError("Expected UUID");
+  if (typeof id !== "string" || !uuidPattern.test(id)) throw new TypeError("Expected UUID");
   return id;
 }
 
@@ -51,6 +94,7 @@ export class Ucap {
       throw new TypeError("Expected http://127.0.0.1:PORT/v1");
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000)
       throw new TypeError("Invalid request timeout");
+    if (token !== undefined && !validToken(token)) throw new TypeError("Invalid bearer token");
     this.#base = `${url.origin}/v1`;
     this.#token = token;
     this.#timeout = timeoutMs;
@@ -58,8 +102,7 @@ export class Ucap {
   static async login(options, credentials, signal) {
     const client = new Ucap({ ...options, token: undefined });
     const session = await client.#send("POST", "session", credentials, signal);
-    if (typeof session.token !== "string" || !session.token)
-      throw new UcapError(200, "INVALID_SESSION");
+    if (!validToken(session?.token)) throw new UcapError(200, "INVALID_SESSION");
     client.#token = session.token;
     return client;
   }
@@ -68,9 +111,10 @@ export class Ucap {
       throw new UcapError(401, "NO_SESSION");
     const timeout = AbortSignal.timeout(this.#timeout);
     const bound = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const hasBody = body !== undefined;
     const headers = {
       ...(this.#token ? { Authorization: `Bearer ${this.#token}` } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(hasBody ? { "Content-Type": "application/json" } : {}),
       ...(key !== undefined ? { "Idempotency-Key": uuid(key) } : {}),
     };
     const request = {
@@ -78,18 +122,27 @@ export class Ucap {
       headers,
       signal: bound,
       redirect: "error",
-      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      credentials: "omit",
+      body: hasBody ? JSON.stringify(body) : undefined,
     };
     for (let attempt = 0; ; attempt++) {
       bound.throwIfAborted();
       try {
         const response = await fetch(`${this.#base}/${path}`, request);
         const value = await response.json().catch((error) => {
-          if (error instanceof SyntaxError)
+          if (error instanceof SyntaxError || !response.ok)
             throw new UcapError(response.status, "INVALID_RESPONSE");
           throw error;
         });
-        if (!response.ok) throw new UcapError(response.status, value.code, value.correlationId);
+        if (!response.ok) {
+          const code = publicCodes.has(value?.code) ? value.code : "INVALID_RESPONSE";
+          const reference =
+            typeof value?.correlationId === "string" && uuidPattern.test(value.correlationId)
+              ? value.correlationId
+              : undefined;
+          throw new UcapError(response.status, code, reference);
+        }
         return value;
       } catch (e) {
         bound.throwIfAborted();

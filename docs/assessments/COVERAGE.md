@@ -610,3 +610,22 @@ Direct resources adapter tests now target the actual router with controlled data
 [Run 53289980887](https://github.com/shoyt/ucap/actions/runs/53289980887) measured 708 observed unit edges out of 2,416 total, of which 2,294 were instrumentable, using 252 passing unit tests. The parser/coverage structural controls and full selected general run completed (708/732 detected; 2,375 full inventory; no infrastructure errors). All 365 designated catalog mutations executed and detected. The actual signed CI diagnostic completed but the final verifier refused the historical envelope baseline drift. Artifact 18463442779, 3,643,280 bytes, SHA-256 `38d2fe1e54770f90dc978f2c34646651dcc5573ea80ed324137426c5ad46e773`. No signed success and no assumed merged decision-edge coverage; unsupported optional continuations remain in the denominator.
 
 New direct authenticator adapter tests cover provider and credential rejection, exact account reservation buckets, wrong/disabled/absent accounts, post-verifier session issuance, exact success credit, LDAP routing, independently bounded in-flight work, bearer grammar/digest, scope and revocation. The adapter uses real normalization and native random token/digest, with controlled KDF/directory/database reservation and transaction boundaries. The real Argon2, actual LDAP and PostgreSQL/race tests remain independent. The general inventory now selects the authenticator itself, with 34 explicit designated critical mutations. No detection or coverage credit until hosted execution and result verification.
+
+### Exact hosted synthetic candidate 76a56f8 — signed integrated pass, qualification incomplete
+
+[Run 53290740333](https://github.com/shoyt/ucap/actions/runs/53290740333), exact revision `76a56f8d6a117734a6eba025aaf37cdfebf1b01c`, completed the actual disposable rootless hosted pipeline, scoped access/governance, credentials and lease fence, signed synthetic CI event/commit-lineage checks, browser/system, recovery and independent signed-index replay. The verifier twice reported **130 indexed test results** with valid rehearsal signature. Artifact 18463418714, 3,713,945 bytes, SHA-256 `d4fcc5d0b95964cfdfd1c0652f55db329f3484d74801fa5fcbf6a84b41d5ea47`; the hosted workflow verified it internally, independent retrieval/replay outside that hosted environment is not established. Exact-candidate measurements, not qualification:
+
+| Metric | Covered / total | Percent |
+| --- | ---: | ---: |
+| JS/TS source line union | 1754 / 1928 | 90.98% |
+| Strict exact-location JS/TS branches | 777 / 2002 | 38.81% |
+| Independent unit/browser/service decision edges | 1383 / 2416 | 57.24% |
+| Python lifecycle lines | 2932 / 3049 | 96.16% |
+| Python lifecycle arcs | 710 / 764 | 92.93% |
+| Executed designated critical catalog | 366 / 366 | 100% |
+| General mutation selected | 708 / 732 | 96.72% |
+| General mutation full inventory | 708 / 2375 | 29.81% |
+
+All 732 selected general mutants completed; 1,643 unselected, no infrastructure errors. Unit decision edges 708; browser access 286, browser system 174, API 490, worker 169; 2,294 instrumentable (the full denominator remains 2,416). No 24-hour soak, independently trusted signature, external host, real repository processing, full supported-platform qualification, or claim of every critical invariant. Current head differs; no inheritance of qualification.
+
+SDK ingress now requires the actual 43-character base64url bearer format in session/service token responses and SDK constructor/login. The SDK preserves HTTP status on malformed errors, maps unknown remote codes to a fixed invalid-response code, retains only canonical UUID correlation IDs, and explicitly omits ambient credentials/caching. Invalid placeholders in the packaged native tests are replaced by fixed synthetic grammar-valid tokens; real behavior remains loopback-only. Native and integrated regression execution on the new exact candidate is required. No change to the version-only mutation contract.

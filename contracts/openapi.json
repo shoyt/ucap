@@ -322,6 +322,7 @@
           },
           "token": {
             "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
             "description": "Returned once for a new service credential. Replays omit it."
           }
         }
@@ -614,7 +615,7 @@
         "properties": {
           "token": {
             "type": "string",
-            "minLength": 32
+            "pattern": "^[A-Za-z0-9_-]{43}$"
           },
           "expiresAt": {
             "type": "string",

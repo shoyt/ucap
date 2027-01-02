@@ -4,9 +4,10 @@ import { test } from "node:test";
 import { Ucap, UcapError } from "@ucap/client";
 
 const baseUrl = "http://127.0.0.1:3710/v1";
+const fixtureToken = "A".repeat(43);
 test("loopback only, UUID paths, no token serialization", () => {
-  assert.throws(() => new Ucap({ baseUrl: "https://example.org/v1", token: "private" }));
-  const client = new Ucap({ baseUrl, token: "private" });
+  assert.throws(() => new Ucap({ baseUrl: "https://example.org/v1", token: fixtureToken }));
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.throws(() => client.asset("../admin"));
   assert.equal(JSON.stringify(client), "{}");
 });
@@ -22,7 +23,7 @@ test("transient errors replay the exact mutation key and body once", async (t) =
     if (!stub.mock.callCount()) throw new TypeError("network interrupted");
     return Response.json({ id });
   });
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.deepEqual(await client.register(input, { key }), { id });
   assert.equal(stub.mock.callCount(), 2);
 });
@@ -31,7 +32,7 @@ test("authorization failures retain the reference and are never retried", async 
   const stub = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ code: "FORBIDDEN", correlationId }, { status: 403 }),
   );
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   await assert.rejects(
     client.assets(),
     (e) => e instanceof UcapError && e.status === 403 && e.correlationId === correlationId,
@@ -52,7 +53,7 @@ test("non-JSON proxy errors preserve status, login never retries", async (t) => 
     (e) => e.status === 503 && e.code === "INVALID_RESPONSE",
   );
   assert.equal(stub.mock.callCount(), 1);
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   await assert.rejects(client.assets(), (e) => e.status === 503);
   assert.equal(stub.mock.callCount(), 3);
 });
@@ -73,7 +74,7 @@ test("request timeout stops pending reads", async (t) => {
         );
       }),
   );
-  await assert.rejects(new Ucap({ baseUrl, token: "private", timeoutMs: 20 }).assets(), {
+  await assert.rejects(new Ucap({ baseUrl, token: fixtureToken, timeoutMs: 20 }).assets(), {
     name: "TimeoutError",
   });
 });
@@ -85,7 +86,7 @@ test("cancellation sends only the current version", async (t) => {
     assert.deepEqual(JSON.parse(req.body), { version: 3 });
     return Response.json({ status: "ok" });
   });
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.deepEqual(await client.cancel(id, 3), { status: "ok" });
 });
 
@@ -130,7 +131,7 @@ test("CI delivery uses the event ID as its mutation key and reconciles exact rec
       manifest: Object.fromEntries(Object.entries(manifest).reverse()),
     });
   });
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.deepEqual(await client.submitCiEvent(assetId, event), { id });
   assert.deepEqual(await client.ciGate(assetId, event), {
     eventId: event.eventId,
@@ -178,7 +179,7 @@ test("CI gate never passes failed jobs or mismatched evidence", async (t) => {
       });
     return Response.json({ evidenceId, manifest: { ...manifest, snapshotDigest: "wrong" } });
   });
-  const client = new Ucap({ baseUrl, token: "private" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.equal((await client.ciGate(assetId, event)).gate, "blocked");
   mode = "mismatch";
   await assert.rejects(client.ciGate(assetId, event), (e) => e.code === "CI_EVIDENCE_MISMATCH");
@@ -193,9 +194,9 @@ test("rejects every noncanonical transport URL and invalid deadline", () => {
     "http://127.0.0.1:3710/v1?extra=1",
     "http://127.0.0.1:3710/v1#fragment",
   ])
-    assert.throws(() => new Ucap({ baseUrl: invalid, token: "fixture" }), TypeError);
+    assert.throws(() => new Ucap({ baseUrl: invalid, token: fixtureToken }), TypeError);
   for (const timeoutMs of [0, 120001, 1.5, NaN])
-    assert.throws(() => new Ucap({ baseUrl, token: "fixture", timeoutMs }), TypeError);
+    assert.throws(() => new Ucap({ baseUrl, token: fixtureToken, timeoutMs }), TypeError);
 });
 
 test("login establishes a bearer and unsuccessful logout still clears it", async (t) => {
@@ -204,9 +205,9 @@ test("login establishes a bearer and unsuccessful logout still clears it", async
       assert.equal(url, `${baseUrl}/session`);
       assert.equal(req.headers.Authorization, undefined);
       assert.deepEqual(JSON.parse(req.body), { username: "fixture", password: "not-real" });
-      return Response.json({ token: "fixture-token" });
+      return Response.json({ token: fixtureToken });
     }
-    assert.equal(req.headers.Authorization, "Bearer fixture-token");
+    assert.equal(req.headers.Authorization, `Bearer ${fixtureToken}`);
     if (req.method === "DELETE") {
       assert.equal(url, `${baseUrl}/session`);
       return Response.json({ code: "UNAVAILABLE" }, { status: 503 });
@@ -224,11 +225,11 @@ test("login establishes a bearer and unsuccessful logout still clears it", async
 test("login rejects malformed session tokens without retry", async (t) => {
   let token;
   const stub = t.mock.method(globalThis, "fetch", async () => Response.json({ token }));
-  for (token of [undefined, "", 1])
+  for (token of [undefined, "", 1, "A".repeat(42), "A".repeat(44), "!".repeat(43)])
     await assert.rejects(Ucap.login({ baseUrl }, { username: "fixture", password: "not-real" }), {
       code: "INVALID_SESSION",
     });
-  assert.equal(stub.mock.callCount(), 3);
+  assert.equal(stub.mock.callCount(), 6);
 });
 
 test("asset lookup and assessment submission use bounded UUID paths and mutation keys", async (t) => {
@@ -242,7 +243,7 @@ test("asset lookup and assessment submission use bounded UUID paths and mutation
     }
     return Response.json({ id });
   });
-  const client = new Ucap({ baseUrl, token: "fixture" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   assert.deepEqual(await client.asset(id), { id });
   assert.deepEqual(await client.start(id), { id });
   assert.throws(() => client.asset(null), TypeError);
@@ -253,7 +254,7 @@ test("asset lookup and assessment submission use bounded UUID paths and mutation
 test("wait validates its deadline and stops while an assessment remains queued", async (t) => {
   const id = randomUUID();
   const stub = t.mock.method(globalThis, "fetch", async () => Response.json({ status: "queued" }));
-  const client = new Ucap({ baseUrl, token: "fixture" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   for (const timeoutMs of [0, 3600001, 1.5])
     await assert.rejects(client.wait(id, { timeoutMs }), TypeError);
   assert.equal(stub.mock.callCount(), 0);
@@ -293,7 +294,7 @@ test("CI gate rejects mismatched assessment identity, source, result, and eviden
     if (url.endsWith(`assessments/${id}`)) return Response.json(assessment);
     return Response.json(evidence);
   });
-  const client = new Ucap({ baseUrl, token: "fixture" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   for (const changed of [
     { ...initial, assessmentId: randomUUID() },
     { ...initial, assetId: randomUUID() },
@@ -335,7 +336,7 @@ test("polling and retry backoff preserve caller cancellation reasons", async (t)
       ? Response.json({ status: "queued" })
       : Response.json({ code: "UNAVAILABLE" }, { status: 503 }),
   );
-  const client = new Ucap({ baseUrl, token: "fixture" });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
   for (const operation of ["wait", "retry"]) {
     readStatus = operation === "wait" ? 200 : 503;
     const controller = new AbortController();
@@ -352,4 +353,41 @@ test("polling and retry backoff preserve caller cancellation reasons", async (t)
     }
   }
   assert.equal(stub.mock.callCount(), 2);
+});
+
+
+test("preserves HTTP status for malformed errors without reflecting untrusted fields", async (t) => {
+  let body;
+  const stub = t.mock.method(globalThis, "fetch", async (_url, req) => {
+    assert.equal(req.redirect, "error");
+    assert.equal(req.credentials, "omit");
+    assert.equal(req.cache, "no-store");
+    return Response.json(body, { status: 401 });
+  });
+  const client = new Ucap({ baseUrl, token: fixtureToken });
+  for (body of [
+    null,
+    [],
+    "fixture private error",
+    { code: "PRIVATE_DETAIL", correlationId: "fixture value" },
+    { code: { detail: "fixture value" } },
+  ]) {
+    await assert.rejects(client.assets(), {
+      status: 401,
+      code: "INVALID_RESPONSE",
+      correlationId: undefined,
+    });
+  }
+  body = { code: "UNAUTHORIZED", correlationId: "fixture private reference" };
+  await assert.rejects(client.assets(), {
+    status: 401,
+    code: "UNAUTHORIZED",
+    correlationId: undefined,
+  });
+  assert.equal(stub.mock.callCount(), 6);
+});
+
+test("rejects invalid explicit bearer formats before any fetch", () => {
+  for (const token of [null, "", 1, "A".repeat(42), "A".repeat(44), "!".repeat(43)])
+    assert.throws(() => new Ucap({ baseUrl, token }), TypeError);
 });
