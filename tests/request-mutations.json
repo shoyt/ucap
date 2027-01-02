@@ -37,8 +37,8 @@
   },
   {
     "id": "header-multiplicity",
-    "before": "(req.headersDistinct[name]?.length ?? 0) > 1",
-    "after": "(req.headersDistinct[name]?.length ?? 0) > 2",
+    "before": "length !== undefined && length > 1",
+    "after": "length !== undefined && length > 2",
     "expectedTest": "denies duplicate sensitive headers and query ambiguity"
   },
   {
@@ -61,14 +61,14 @@
   },
   {
     "id": "duplicate-key-registry",
-    "before": "        keys.add(key);\n",
+    "before": "      keys.add(key);\n",
     "after": "",
     "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
   },
   {
     "id": "escaped-key",
-    "before": "const key: string = JSON.parse(source.slice(start, end));",
-    "after": "const key: string = source.slice(start, end);",
+    "before": "const key: string = JSON.parse(previous);",
+    "after": "const key: string = previous;",
     "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
   },
   {
@@ -85,14 +85,14 @@
   },
   {
     "id": "unexpected-transfer",
-    "before": "req.headers[\"transfer-encoding\"] || ",
-    "after": "",
+    "before": "req.headers[\"transfer-encoding\"] !== undefined ||",
+    "after": "false ||",
     "expectedTest": "fails closed on body and media-type limits"
   },
   {
     "id": "unexpected-length",
-    "before": " || Number(req.headers[\"content-length\"] ?? 0) !== 0",
-    "after": "",
+    "before": "(length !== undefined && !/^0+$/.test(length))",
+    "after": "false",
     "expectedTest": "fails closed on body and media-type limits"
   },
   {
@@ -117,6 +117,24 @@
     "id": "body-invalid-grammar",
     "before": "    throw new Problem(400, \"BAD_JSON\");",
     "after": "    return undefined;",
+    "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
+  },
+  {
+    "id": "zero-length-decimal-grammar",
+    "before": "!/^0+$/.test(length)",
+    "after": "Number(length) !== 0",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "transfer-header-presence",
+    "before": "req.headers[\"transfer-encoding\"] !== undefined",
+    "after": "!!req.headers[\"transfer-encoding\"]",
+    "expectedTest": "fails closed on body and media-type limits"
+  },
+  {
+    "id": "native-grammar-before-token-interpretation",
+    "before": "const value: unknown = JSON.parse(source);",
+    "after": "const value: unknown = {};",
     "expectedTest": "rejects duplicate, escaped-equivalent and nested keys and excessive depth"
   }
 ]

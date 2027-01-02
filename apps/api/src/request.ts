@@ -13,39 +13,38 @@ export function checkRequestHeaders(req: Pick<Request, "url" | "headersDistinct"
       "content-type",
       "content-length",
       "transfer-encoding",
-    ].some((name) => (req.headersDistinct[name]?.length ?? 0) > 1)
+    ].some((name) => {
+      const length = req.headersDistinct[name]?.length;
+      return length !== undefined && length > 1;
+    })
   )
     throw new Problem(400, "BAD_REQUEST");
 }
 
-// Native JSON.parse validates grammar. This bounded, non-recursive pass prevents
-// its last-value-wins behavior from making authorization and request intent
-// ambiguous. Decoding each key also catches escaped equivalents.
+// Validate bounded JSON grammar first, then inspect complete string and
+// structural tokens without hand-managed offsets or recursive descent.
+// The parsed value is returned only after duplicate-key and depth checks.
 function unambiguousJson(source: string): unknown {
+  const value: unknown = JSON.parse(source);
   const objects: Set<string>[] = [];
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === "{" || ch === "[") {
+  let previous = "";
+  for (const [token] of source.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}[\]:]/g)) {
+    if (token === "{" || token === "[") {
       if (objects.length >= MAX_DEPTH) throw Error("JSON depth");
       objects.push(new Set());
-    } else if (ch === "}" || ch === "]") {
+    } else if (token === "}" || token === "]") {
       objects.pop();
-    } else if (ch === '"') {
-      const start = i;
-      while (++i < source.length && source[i] !== '"') {
-        if (source[i] === "\\") i++;
-      }
-      const end = i + 1;
-      while (/[ \t\r\n]/.test(source[i + 1] ?? "")) i++;
-      if (source[i + 1] === ":") {
-        const key: string = JSON.parse(source.slice(start, end));
-        const keys = objects.at(-1);
-        if (!keys || keys.has(key)) throw Error("JSON duplicate key");
-        keys.add(key);
-      }
+    } else if (token === ":") {
+      // Valid JSON grammar guarantees that the previous complete token is
+      // the quoted member name; colons within string tokens are not matched.
+      const key: string = JSON.parse(previous);
+      const keys = objects.at(-1);
+      if (!keys || keys.has(key)) throw Error("JSON duplicate key");
+      keys.add(key);
     }
+    previous = token;
   }
-  return JSON.parse(source);
+  return value;
 }
 
 export async function readBody(
@@ -53,7 +52,11 @@ export async function readBody(
   hasBody: boolean,
 ): Promise<unknown> {
   if (!hasBody) {
-    if (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0) !== 0)
+    const length = req.headers["content-length"];
+    if (
+      req.headers["transfer-encoding"] !== undefined ||
+      (length !== undefined && !/^0+$/.test(length))
+    )
       throw new Problem(400, "BODY_UNEXPECTED");
     return;
   }
