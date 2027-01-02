@@ -1,8 +1,10 @@
 // Disposable end-to-end signed event test. Private keys and bearer tokens
 // remain in process memory, never in output or arguments.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Ucap } from "../sdk/javascript/index.mjs";
 
 assert.match(process.env.COMPOSE_PROJECT_NAME ?? "", /^ucap-ci-[a-f0-9-]{36}$/);
@@ -208,9 +210,36 @@ assert.equal(
   ).code,
   "IDEMPOTENCY_CONFLICT",
 );
+// Exercise the public adapter against the actual running API. Its only
+// credential input is stdin, and the coverage variant retains ranges only.
+const cliExits = {};
+function cliGate(label, asset, bearer, signedEvent, exitCode) {
+  const args = [baseUrl, asset, ...(label === "pass" ? [] : ["--reconcile"])];
+  const coverage = process.env.UCAP_RUNTIME_COVERAGE === "1";
+  const command = coverage ? "python3" : process.execPath;
+  const argv = coverage
+    ? [
+        "-I",
+        "-B",
+        "tests/sdk-ci-coverage.py",
+        join(process.env.UCAP_RESULTS, `sdk-ci-coverage-${label}.json`),
+        label,
+        ...args,
+      ]
+    : ["sdk/javascript/ci-gate.mjs", ...args];
+  const result = spawnSync(command, argv, {
+    input: JSON.stringify({ token: bearer, event: signedEvent }),
+    encoding: "utf8",
+    timeout: 150000,
+  });
+  assert.ok(!result.error && result.status === exitCode, "CI adapter exit mismatch");
+  cliExits[label] = result.status;
+  return JSON.parse(result.stdout);
+}
+
 const client = new Ucap({ baseUrl, token });
 assert.equal((await client.ciEvent(assetId, event.eventId)).id, assessmentId);
-const gate = await client.ciGate(assetId, event, { timeoutMs: 120000 });
+const gate = cliGate("pass", assetId, token, event, 0);
 assert.equal(gate.gate, "pass");
 assert.equal(gate.assessmentId, assessmentId);
 // Only public signing material and synthetic receipts/evidence are retained.
@@ -294,9 +323,7 @@ const successorAck = await request(
   updatedEvent.eventId,
 );
 const successorClient = new Ucap({ baseUrl, token: successorCredential.token });
-const successorGate = await successorClient.ciGate(successorAsset, updatedEvent, {
-  timeoutMs: 120000,
-});
+const successorGate = cliGate("blocked", successorAsset, successorCredential.token, updatedEvent, 1);
 assert.equal(successorGate.gate, "blocked");
 assert.equal(successorGate.assessmentId, successorAck.id);
 assert.notEqual(successorGate.evidenceId, gate.evidenceId);
@@ -320,6 +347,10 @@ await request(
   randomUUID(),
 );
 await request(401, "GET", `${changedPath}/${updatedEvent.eventId}`, successorCredential.token);
+assert.deepEqual(
+  cliGate("unavailable", successorAsset, successorCredential.token, updatedEvent, 2),
+  { gate: "blocked", code: "UNAUTHORIZED" },
+);
 // Removing a binding rejects future submissions; past authorized lookup remains.
 assert.equal(
   (
@@ -361,6 +392,7 @@ console.log(
     },
     proof: priorProof,
     identicalDeliveryCount: ids.length,
+    ciCliExits: cliExits,
     successor: {
       eventId: updatedEvent.eventId,
       assetId: successorAsset,

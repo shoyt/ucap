@@ -107,3 +107,5 @@ checks the receipt and manifest lineage against the independently
 collected fixture evidence, and verifies the distinct passing/blocked
 gates. This is independently replayable cryptographic evidence, not an
 assertion that the test-generated signer is an externally trusted signer.
+
+The disposable signed-event system test now invokes the actual documented CLI against the running API for same-event replay with passing evidence (exit 0), a separately authorized blocked successor (exit 1), and revoked service credentials (exit 2). It retains only the public result/proof and the three exit statuses; each child receives its token and signed event over stdin. The coverage-only wrapper separately retains bounded V8 ranges for the exact two SDK source files, never credentials, requests or raw source text. The offline reviewer requires matching source hashes and exit outcomes. Hosted verification of this additional CLI path is required; no arbitrary live CI source or external Git remote is authorized by it.

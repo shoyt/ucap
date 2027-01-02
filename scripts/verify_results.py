@@ -182,6 +182,7 @@ def check_ci_event(folder, catalog):
         require(str(uuid.UUID(successor[key])) == successor[key] and successor[key] != data[key],
                 "Successor identity reused")
     check_ci_proof(successor, other)
+    require(data["ciCliExits"] == {"pass": 0, "blocked": 1, "unavailable": 2}, "Missing actual CI CLI gate exits")
     require(data["proof"]["organizationId"] == successor["proof"]["organizationId"]
             and data["proof"]["actorId"] != successor["proof"]["actorId"]
             and data["proof"]["publicKey"] != successor["proof"]["publicKey"], "Successor enrollment not distinct")
@@ -223,6 +224,45 @@ def check_python_coverage(folder):
             "Python source inventory or coverage drift")
 
 
+SDK_CI = {"pass": 0, "blocked": 1, "unavailable": 2}
+SDK_CI_PATHS = {"sdk/javascript/ci-gate.mjs", "sdk/javascript/index.mjs"}
+
+
+def check_sdk_source(path, script, unit):
+    code = Path(path).read_bytes()
+    digest = hashlib.sha256(code).hexdigest()
+    require(unit["files"][path]["sha256"] == digest, "SDK source bytes mismatch")
+    require(set(script) == {"sha256", "functions"} and script["sha256"] == digest,
+            "SDK source digest mismatch")
+    limit = len(code.decode("utf-8").encode("utf-16-le")) // 2
+    executed = False
+    for fn in script["functions"]:
+        require(set(fn) == {"functionName", "isBlockCoverage", "ranges"}
+                and isinstance(fn["functionName"], str) and len(fn["functionName"]) <= 512
+                and type(fn["isBlockCoverage"]) is bool and fn["ranges"], "Invalid SDK function")
+        for entry in fn["ranges"]:
+            require(set(entry) == {"startOffset", "endOffset", "count"}
+                    and all(type(value) is int for value in entry.values())
+                    and 0 <= entry["startOffset"] < entry["endOffset"] <= limit
+                    and entry["count"] >= 0, "Invalid SDK range")
+            executed = executed or entry["count"] > 0
+    require(executed, "Missing SDK execution")
+    return digest
+
+
+def check_sdk_ci_coverage(folder):
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
+    for label, exit_code in SDK_CI.items():
+        report = json.loads((folder / f"sdk-ci-coverage-{label}.json").read_text())
+        require(set(report) == {"scope", "qualifies", "outcome", "exitCode", "sourceInventory", "scripts"}
+                and report["scope"] == "disposable-sdk-ci-raw-v8" and report["qualifies"] is False
+                and report["outcome"] == label and type(report["exitCode"]) is int
+                and report["exitCode"] == exit_code and set(report["scripts"]) == SDK_CI_PATHS,
+                "Invalid CI CLI execution scope")
+        expected = {path: check_sdk_source(path, data, unit) for path, data in report["scripts"].items()}
+        require(report["sourceInventory"] == expected, "CI CLI source inventory drift")
+
+
 def check_sdk_coverage(folder):
     report = json.loads((folder / "sdk-native-coverage.json").read_text())
     unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())
@@ -231,28 +271,9 @@ def check_sdk_coverage(folder):
             and set(report["commands"]) == set(SDK_NATIVE), "Invalid SDK scope")
     expected = {}
     for command, path in SDK_NATIVE.items():
-        code = Path(path).read_bytes()
-        digest = hashlib.sha256(code).hexdigest()
-        expected[path] = digest
-        require(unit["files"][path]["sha256"] == digest, "SDK source bytes mismatch")
         records = report["commands"][command]
         require(set(records) == {path}, "Unexpected SDK source inventory")
-        script = records[path]
-        require(set(script) == {"sha256", "functions"} and script["sha256"] == digest,
-                "SDK source digest mismatch")
-        limit = len(code.decode("utf-8").encode("utf-16-le")) // 2
-        executed = False
-        for fn in script["functions"]:
-            require(set(fn) == {"functionName", "isBlockCoverage", "ranges"}
-                    and isinstance(fn["functionName"], str) and len(fn["functionName"]) <= 512
-                    and type(fn["isBlockCoverage"]) is bool and fn["ranges"], "Invalid SDK function")
-            for entry in fn["ranges"]:
-                require(set(entry) == {"startOffset", "endOffset", "count"}
-                        and all(type(value) is int for value in entry.values())
-                        and 0 <= entry["startOffset"] < entry["endOffset"] <= limit
-                        and entry["count"] >= 0, "Invalid SDK range")
-                executed = executed or entry["count"] > 0
-        require(executed, "Missing SDK execution")
+        expected[path] = check_sdk_source(path, records[path], unit)
     require(report["sourceInventory"] == expected, "SDK inventory drift")
 
 
@@ -289,6 +310,11 @@ def check_runtime_overlay(folder):
     require(mapped_web, "No first-party browser source mapped")
     sdk = json.loads((folder / "sdk-native-coverage.json").read_text())
     require(overlay["sdkSources"] == sdk["sourceInventory"], "SDK overlay source mismatch")
+    for label in SDK_CI:
+        raw = json.loads((folder / f"sdk-ci-coverage-{label}.json").read_text())
+        require(overlay["sdkCiSources"] == raw["sourceInventory"], "CI CLI overlay source mismatch")
+    require(all(row["source"] in overlay["sdkCiSources"] for row in overlay["reconciliations"]
+                if row["service"] == "sdk-ci"), "Unexpected CI CLI overlay source")
     require(all(row["source"] in overlay["sdkSources"] for row in overlay["reconciliations"]
                 if row["service"] == "sdk-native"), "Unexpected SDK overlay source")
     require(all(row["source"] in mapped_web for row in overlay["reconciliations"] if row["service"] == "browser"),
@@ -307,6 +333,7 @@ def check_runtime_lines(folder):
     mapped = {entry["original"] for entry in overlay["maps"].values()}
     mapped.update(path for entry in overlay["browserMaps"].values() for path in entry["firstPartySources"])
     mapped.update(overlay["sdkSources"])
+    mapped.update(overlay["sdkCiSources"])
     summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
     raw_paths = set()
     for path, data in report["files"].items():
@@ -347,6 +374,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
+    names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
     names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
@@ -363,6 +391,7 @@ def main(folder):
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_sdk_coverage(folder)
+    check_sdk_ci_coverage(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

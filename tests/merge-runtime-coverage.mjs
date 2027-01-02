@@ -295,8 +295,35 @@ async function main(folder) {
     ["native", sdkPaths[1]],
   ]) {
     assert.deepEqual(Object.keys(sdk.commands[command]), [path]);
-    const record = sdk.commands[command][path];
-    assert.equal(record.sha256, sdkSources[path]);
+    await mergeSdk(command, path, sdk.commands[command][path], sdkSources, "sdk-native");
+  }
+
+  const sdkCiPaths = ["sdk/javascript/ci-gate.mjs", "sdk/javascript/index.mjs"];
+  const sdkCiSources = Object.fromEntries(
+    sdkCiPaths.map((path) => {
+      const digest = hash(readFileSync(join(root, path)));
+      assert.equal(unitInventory[path]?.sha256, digest, "CI CLI source identity drift");
+      return [path, digest];
+    }),
+  );
+  for (const [outcome, exitCode] of [
+    ["pass", 0],
+    ["blocked", 1],
+    ["unavailable", 2],
+  ]) {
+    const raw = json(join(folder, `sdk-ci-coverage-${outcome}.json`));
+    assert.equal(raw.scope, "disposable-sdk-ci-raw-v8");
+    assert.equal(raw.qualifies, false);
+    assert.equal(raw.outcome, outcome);
+    assert.equal(raw.exitCode, exitCode);
+    assert.deepEqual(raw.sourceInventory, sdkCiSources);
+    assert.deepEqual(Object.keys(raw.scripts).sort(), sdkCiPaths);
+    for (const path of sdkCiPaths)
+      await mergeSdk(outcome, path, raw.scripts[path], sdkCiSources, "sdk-ci");
+  }
+
+  async function mergeSdk(command, path, record, sources, service) {
+    assert.equal(record.sha256, sources[path]);
     const full = join(root, path);
     const code = readFileSync(full, "utf8");
     const converted = Object.values(
@@ -315,7 +342,7 @@ async function main(folder) {
     unionLines(lineFile.runtime, sourceLines(data, lineFile.maxLine));
     reconciliations.push({
       suite: command,
-      service: "sdk-native",
+      service,
       phase: "final",
       source: path,
       ...mergeExact(unitFile, data),
@@ -356,6 +383,7 @@ async function main(folder) {
         ),
         browserMaps: browserMapEvidence(browserBuilds),
         sdkSources,
+        sdkCiSources,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",
