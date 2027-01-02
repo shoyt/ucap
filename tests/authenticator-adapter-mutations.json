@@ -1,0 +1,206 @@
+[
+  {
+    "id": "provider-denial",
+    "before": "provider !== \"local\" && provider !== \"ldap\"",
+    "after": "provider !== \"local\" && provider === \"ldap\"",
+    "expectedTest": "rejects unknown providers and unbounded credentials before reserving work"
+  },
+  {
+    "id": "directory-config",
+    "before": "    if (provider === \"ldap\" && !url) throw new IdentityError(400, \"INVALID_REQUEST\");\n",
+    "after": "",
+    "expectedTest": "rejects unknown providers and unbounded credentials before reserving work"
+  },
+  {
+    "id": "password-bound",
+    "before": "!boundedSecret(password) || ",
+    "after": "",
+    "expectedTest": "rejects unknown providers and unbounded credentials before reserving work"
+  },
+  {
+    "id": "password-empty",
+    "before": " || !password || ",
+    "after": " || ",
+    "expectedTest": "rejects unknown providers and unbounded credentials before reserving work"
+  },
+  {
+    "id": "directory-null",
+    "before": " || (provider === \"ldap\" && password.includes(\"\\0\"))",
+    "after": "",
+    "expectedTest": "rejects unknown providers and unbounded credentials before reserving work"
+  },
+  {
+    "id": "reservation-denial",
+    "before": "      if (!reservation) throw throttled();\n",
+    "after": "",
+    "expectedTest": "reserves exact provider buckets and rejects exhausted admission"
+  },
+  {
+    "id": "provider-bucket",
+    "before": "provider === \"local\" ? name : `ldap:${name}`",
+    "after": "name",
+    "expectedTest": "reserves exact provider buckets and rejects exhausted admission"
+  },
+  {
+    "id": "wrong-password",
+    "before": "!(await matches(password, account)) || ",
+    "after": "",
+    "expectedTest": "denies wrong absent and disabled local accounts and writes only scoped denial"
+  },
+  {
+    "id": "missing-account",
+    "before": " || !account || ",
+    "after": " || ",
+    "expectedTest": "denies wrong absent and disabled local accounts and writes only scoped denial"
+  },
+  {
+    "id": "disabled-account",
+    "before": " || account.disabled",
+    "after": "",
+    "expectedTest": "denies wrong absent and disabled local accounts and writes only scoped denial"
+  },
+  {
+    "id": "denial-org",
+    "before": "account?.organization_id ?? null",
+    "after": "null",
+    "expectedTest": "denies wrong absent and disabled local accounts and writes only scoped denial"
+  },
+  {
+    "id": "denial-user",
+    "before": "account?.id ?? null",
+    "after": "null",
+    "expectedTest": "denies wrong absent and disabled local accounts and writes only scoped denial"
+  },
+  {
+    "id": "local-key-digest",
+    "before": "const digest = (text: string) => createHash(\"sha256\").update(text).digest();",
+    "after": "const digest = (text: string) => createHash(\"sha512\").update(text).digest();",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "post-verify-hash",
+    "before": "            account.password_hash,\n            account.password_salt,",
+    "after": "            account.password_salt,\n            account.password_hash,",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "post-verify-profile",
+    "before": "            account.password_profile,",
+    "after": "            \"other\",",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "session-recheck",
+    "before": "        if (!session) throw unauthorized();\n",
+    "after": "",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "reservation-credit",
+    "before": "        await creditLogin(client, reservation);\n",
+    "after": "",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "local-token-length",
+    "before": "      const token = randomBytes(32).toString(\"base64url\");\n      const expiresAt",
+    "after": "      const token = randomBytes(31).toString(\"base64url\");\n      const expiresAt",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "local-session-org",
+    "before": "            account.id,\n            account.organization_id,",
+    "after": "            account.organization_id,\n            account.id,",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "directory-provider",
+    "before": "      if (provider === \"ldap\" && url) {",
+    "after": "      if (provider === \"ldap\" || url) {",
+    "expectedTest": "issues a native token after verifier recheck and credits its reservation"
+  },
+  {
+    "id": "directory-token-length",
+    "before": "        const token = randomBytes(32).toString(\"base64url\");",
+    "after": "        const token = randomBytes(31).toString(\"base64url\");",
+    "expectedTest": "binds LDAP token digest and reservation without consulting a local verifier"
+  },
+  {
+    "id": "directory-token-digest",
+    "before": "            digest(token),\n            reservation,",
+    "after": "            digest(password),\n            reservation,",
+    "expectedTest": "binds LDAP token digest and reservation without consulting a local verifier"
+  },
+  {
+    "id": "directory-name",
+    "before": "            name,\n            password,",
+    "after": "            username,\n            password,",
+    "expectedTest": "binds LDAP token digest and reservation without consulting a local verifier"
+  },
+  {
+    "id": "inflight-limit",
+    "before": "inFlight[provider] >= 2",
+    "after": "inFlight[provider] > 2",
+    "expectedTest": "bounds independent local and LDAP work and restores admission after failure"
+  },
+  {
+    "id": "inflight-increment",
+    "before": "    inFlight[provider]++;\n",
+    "after": "",
+    "expectedTest": "bounds independent local and LDAP work and restores admission after failure"
+  },
+  {
+    "id": "inflight-release",
+    "before": "      inFlight[provider]--;\n",
+    "after": "",
+    "expectedTest": "bounds independent local and LDAP work and restores admission after failure"
+  },
+  {
+    "id": "bearer-grammar",
+    "before": "{43})$/i",
+    "after": "{42})$/i",
+    "expectedTest": "accepts exact bearer grammar and binds its digest to active session lookup"
+  },
+  {
+    "id": "bearer-required",
+    "before": "    if (!token) throw unauthorized();\n",
+    "after": "",
+    "expectedTest": "accepts exact bearer grammar and binds its digest to active session lookup"
+  },
+  {
+    "id": "bearer-no-principal",
+    "before": "    if (!principal) throw unauthorized();\n",
+    "after": "",
+    "expectedTest": "accepts exact bearer grammar and binds its digest to active session lookup"
+  },
+  {
+    "id": "bearer-live-session",
+    "before": "s.token_digest=$1 AND s.expires_at>now() AND s.revoked_at IS NULL",
+    "after": "s.token_digest=$1 AND s.expires_at>now()",
+    "expectedTest": "accepts exact bearer grammar and binds its digest to active session lookup"
+  },
+  {
+    "id": "permission-denial",
+    "before": "    if (!result.rowCount) throw new IdentityError(403, \"FORBIDDEN\");\n",
+    "after": "",
+    "expectedTest": "binds permission and revocation to the same exact principal and optional asset"
+  },
+  {
+    "id": "permission-scope",
+    "before": "        principal.sessionId,\n        principal.organizationId,\n        principal.userId,",
+    "after": "        principal.sessionId,\n        principal.userId,\n        principal.organizationId,",
+    "expectedTest": "binds permission and revocation to the same exact principal and optional asset"
+  },
+  {
+    "id": "permission-asset",
+    "before": "assetId ?? null",
+    "after": "null",
+    "expectedTest": "binds permission and revocation to the same exact principal and optional asset"
+  },
+  {
+    "id": "revoke-scope",
+    "before": "[principal.sessionId, principal.organizationId, principal.userId]",
+    "after": "[principal.sessionId, principal.userId, principal.organizationId]",
+    "expectedTest": "binds permission and revocation to the same exact principal and optional asset"
+  }
+]

@@ -116,6 +116,14 @@ const targets = {
     ],
     suite: "tests/resources-adapter.test.ts",
   },
+  "packages/identity/src/index.ts": {
+    dependencies: [
+      "packages/identity/src/credentials.ts",
+      "packages/identity/src/login-budget.ts",
+      "packages/identity/src/directory.ts",
+    ],
+    suite: "tests/authenticator-adapter.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

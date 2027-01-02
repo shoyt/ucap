@@ -9,10 +9,17 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_authenticator_adapter(self):
+        self.rejection_cases("authenticator-adapter", "packages/identity/src/index.ts",
+                             "tests/authenticator-adapter-mutations.json", "tests/authenticator-adapter.test.ts",
+                             ["packages/identity/src/credentials.ts",
+                              "packages/identity/src/login-budget.ts",
+                              "packages/identity/src/directory.ts"], check_critical_authenticator_adapter_mutations)
+
     def test_resources_adapter(self):
         self.rejection_cases("resources-adapter", "apps/api/src/resources.ts",
                              "tests/resources-adapter-mutations.json", "tests/resources-adapter.test.ts",

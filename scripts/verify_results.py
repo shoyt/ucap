@@ -250,6 +250,14 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_authenticator_adapter_mutations(folder):
+    check_critical_catalog(folder, "authenticator-adapter", "packages/identity/src/index.ts",
+                           "tests/authenticator-adapter-mutations.json", "tests/authenticator-adapter.test.ts",
+                           {"packages/identity/src/credentials.ts",
+                            "packages/identity/src/login-budget.ts",
+                            "packages/identity/src/directory.ts"})
+
+
 def check_critical_resources_adapter_mutations(folder):
     check_critical_catalog(folder, "resources-adapter", "apps/api/src/resources.ts",
                            "tests/resources-adapter-mutations.json", "tests/resources-adapter.test.ts",
@@ -1682,6 +1690,12 @@ GENERAL_TARGETS = {
         "contracts/repository-sources.json",
         "tests/resources-adapter.test.ts",
     ),
+    "packages/identity/src/index.ts": (
+        "packages/identity/src/credentials.ts",
+        "packages/identity/src/login-budget.ts",
+        "packages/identity/src/directory.ts",
+        "tests/authenticator-adapter.test.ts",
+    ),
 }
 
 
@@ -1881,7 +1895,8 @@ def required_outputs(catalog):
                   "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
                   "critical-mutations-provision.json", "critical-mutations-project-guard.json",
                   "critical-mutations-source-admission.json", "critical-mutations-web-client.json", "critical-mutations-config-parser.json",
-                  "critical-mutations-access-adapter.json", "critical-mutations-resources-adapter.json"))
+                  "critical-mutations-access-adapter.json", "critical-mutations-resources-adapter.json",
+                  "critical-mutations-authenticator-adapter.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1907,6 +1922,7 @@ def main(folder):
     check_critical_config_parser_mutations(folder)
     check_critical_access_adapter_mutations(folder)
     check_critical_resources_adapter_mutations(folder)
+    check_critical_authenticator_adapter_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)
