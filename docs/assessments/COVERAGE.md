@@ -275,3 +275,5 @@ Guidance now refuses fixture names outside the approved pinned catalog rather th
 
 
 The SDK quickstart candidate `4811dec08665a0067d0d5d34383294b2e29abac0` [run 53244641346](https://github.com/shoyt/ucap/actions/runs/53244641346) also reached reconciliation and failed the same database source-location verifier. Failed artifact 18444966368 ZIP SHA-256 `6226abac755acaca2fb214a38837decab6ff424e1beb57f2e5ada6e20d3200ef`. It is not passing evidence. The successor `aff98cd1454611457d794e7b4fb0729982c9c88c` [run 53246503881](https://github.com/shoyt/ucap/actions/runs/53246503881) passed the control-plane stage and is undergoing integrated verification of the source-location correction plus actual offline guidance measurement.
+
+The guidance-invariant candidate `590b449bccadb937466842b9b9129d551cf7c30a` [run 53247062452](https://github.com/shoyt/ucap/actions/runs/53247062452) stopped on a single Biome formatting error in its test suite. The follow-up applies the exact formatter diagnostic; no behavioral verification or mutation detections are claimed yet.

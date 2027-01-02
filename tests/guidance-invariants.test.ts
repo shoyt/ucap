@@ -104,7 +104,10 @@ it("accepts only the exact two output choices and bounded labels", async () => {
     0,
     null,
   ]) {
-    const result = await guidance(report, local(async () => value as unknown as string));
+    const result = await guidance(
+      report,
+      local(async () => value as unknown as string),
+    );
     expect(result.recommendations.map((r) => r.decision)).toEqual(["invalid", "invalid"]);
     expect(result.recommendations.every((r) => r.source === "deterministic")).toBe(true);
   }
