@@ -166,5 +166,29 @@
     "before": "if (state === \"failed\") return actions[control][0];",
     "after": "if (state === \"failed\") return actions[control][1];",
     "expectedTest": "keeps provider failures unavailable and deterministic without disclosing details"
+  },
+  {
+    "id": "control-state-cross-binding",
+    "before": "f.controlId === control",
+    "after": "f.controlId !== control",
+    "expectedTest": "binds mixed states and actions to their own controls after reordering"
+  },
+  {
+    "id": "deadline-early",
+    "before": "setTimeout(() => controller.abort(), 500)",
+    "after": "setTimeout(() => controller.abort(), 499)",
+    "expectedTest": "aborts at the stated 500 ms deadline and never uses a late recommendation"
+  },
+  {
+    "id": "deadline-late",
+    "before": "setTimeout(() => controller.abort(), 500)",
+    "after": "setTimeout(() => controller.abort(), 501)",
+    "expectedTest": "aborts at the stated 500 ms deadline and never uses a late recommendation"
+  },
+  {
+    "id": "missing-finding-domain-failure",
+    "before": "!finding || !states.has(finding.state)",
+    "after": "!finding && !states.has(finding.state)",
+    "expectedTest": "rejects missing required findings with the defined domain error"
   }
 ]

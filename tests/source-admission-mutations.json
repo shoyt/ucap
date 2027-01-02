@@ -100,5 +100,11 @@
     "before": "current[lane]++;",
     "after": "",
     "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "fresh-peer-missing-window",
+    "before": "if (!current || current.end <= now)",
+    "after": "if (current && current.end <= now)",
+    "expectedTest": "admits a fresh peer without throwing and retains exactly the configured capacity"
   }
 ]
