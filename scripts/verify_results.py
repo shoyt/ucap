@@ -83,9 +83,30 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_runtime_coverage(folder):
+    first = None
+    for suite in ("system", "access"):
+        for phase in ("before-rotation", "before-restore", "final"):
+            result = json.loads((folder / f"runtime-coverage-{suite}-{phase}.json").read_text())
+            require(result["scope"] == "disposable-real-process-raw-v8"
+                    and result["qualifies"] is False and result["phase"] == phase, "Wrong process coverage scope")
+            inventory = result["compiledInventory"]
+            require(inventory and (first is None or first == inventory), "Inconsistent image builds")
+            first = inventory
+            require(set(result["services"]) == {"api", "worker"}, "Missing service coverage")
+            for name, service in result["services"].items():
+                scripts = service["scripts"]
+                require(service["entrypoint"] == f"apps/{name}/dist/main.js" and service["entrypoint"] in scripts
+                        and len(scripts) == service["observedScripts"], "Missing process entrypoint")
+                for path, script in scripts.items():
+                    require(script["sha256"] == inventory[path], "Process coverage build mismatch")
+
+
 def required_outputs(catalog):
     names = ["restore-system.json", "restore-access.json", "throughput.json", "metrics.json", "ai-advice.json", "ai-drift.json", "mcp.json", "reassessment.json", "persistent-schedule.json", "dispatcher.txt", "review-manifest.json", "git-source.txt", "ci-event.json", "host.txt", "runtime.txt", "launcher.txt", "isolation.ndjson", "evidence-tests.json",
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
+    names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
+                 for phase in ("before-rotation", "before-restore", "final"))
     names.extend(f"{name}.json" for name in catalog)
     names.extend(f"{name}.png" for name in SCREENS)
     return names
@@ -96,6 +117,7 @@ def main(folder):
     compare_reports(folder, catalog)
     check_browser(folder)
     check_ci_event(folder, catalog)
+    check_runtime_coverage(folder)
     digests = {}
     for name in required_outputs(catalog):
         file = folder / name

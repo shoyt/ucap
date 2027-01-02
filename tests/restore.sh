@@ -55,6 +55,11 @@ assert all(row["source"]=="deterministic" and row["decision"]=="disabled" and ro
   fi
   clock_ms() { python3 -I -B -c 'import time; print(time.monotonic_ns() // 1000000)'; }
   local snapshot_start snapshot_end recovery_start checked reads_done rotation_done
+  if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+    local coverage_suite=system
+    if [[ $COMPOSE_PROJECT_NAME == ucap-access-* ]]; then coverage_suite=access; fi
+    python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-$coverage_suite-before-restore.json" before-restore
+  fi
   dc stop api worker
   snapshot_start=$(clock_ms)
   local inventory="SELECT row_to_json(t)::text FROM (

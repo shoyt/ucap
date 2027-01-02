@@ -1,0 +1,17 @@
+# Explicitly selected by the disposable system and access verification suites.
+# Neither the default services nor the sandbox gain a mount, port or privilege.
+services:
+  api:
+    command:
+      - env
+      - NODE_V8_COVERAGE=/tmp/ucap-v8
+      - node
+      - '--import=data:text/javascript,import%20%7BtakeCoverage%7D%20from%22node%3Av8%22%3Bprocess.on(%22SIGUSR2%22%2CtakeCoverage)'
+      - apps/api/dist/main.js
+  worker:
+    command:
+      - env
+      - NODE_V8_COVERAGE=/tmp/ucap-v8
+      - node
+      - '--import=data:text/javascript,import%20%7BtakeCoverage%7D%20from%22node%3Av8%22%3Bprocess.on(%22SIGUSR2%22%2CtakeCoverage)'
+      - apps/worker/dist/main.js

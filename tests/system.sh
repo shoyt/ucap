@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="ucap-ci-$(cat /proc/sys/kernel/random/uuid)"
 export UCAP_PORT=0
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  export COMPOSE_FILE=compose.yaml:tests/runtime-coverage.compose.yaml
+fi
 dispatcher_pid=
 stop_dispatcher() {
   if [[ -n $dispatcher_pid ]]; then
@@ -463,3 +466,7 @@ request 401 GET session '' "$expired"
 echo 'PASS session expiration, revocation and login throttle'
 if dc logs api worker | grep -Fq -e "$secret" -e "$token" -e "$(result=$sdk_login field password)"; then echo 'Sensitive logs' >&2; exit 1; fi
 echo 'PASS no fixture password or bearer token in application logs'
+
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-system-final.json" final
+fi

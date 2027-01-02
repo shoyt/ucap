@@ -62,3 +62,26 @@ Measure mutation detection on retained non-equivalent mutants. Enforce
 the permanent 95% line, 90% branch/basic-block and 90% decision-edge
 minimums, critical invariant/mutation and general mutation thresholds
 before qualification. No threshold is waived by these initial reports.
+
+## Real service process collection (raw evidence stage)
+
+The full disposable system and access verification suites opt in to
+`tests/runtime-coverage.compose.yaml`. The normal Compose services and
+sandbox remain unchanged. Only the two service commands receive a
+coverage-specific Node preload and V8 output directory in their existing
+private tmpfs. No instrumentation port, Docker socket, new volume or
+privilege is introduced. The trusted test host first compares the exact
+compiled JS SHA-256 inventory in each container to its local pinned build,
+requests a live V8 snapshot by signal, then copies only the bounded
+coverage snapshot through the existing control channel. The retained
+report contains only validated first-party execution ranges and code
+digests; it does not retain environment, arbitrary paths, credentials,
+source-map cache or third-party code. Each suite emits a snapshot before rotation stops the worker, before recovery stops both services, and at suite completion. The verified snapshot is removed from the disposable tmpfs before further collections. The six reports are bound to the run by the existing verification index. The separate restored destination and one-off worker processes are not yet captured.
+
+The local regression exercises a real Node subprocess and observes
+both executed and unexecuted ranges. Rootless Docker integration must
+still pass on the hosted candidate. These dedicated raw V8 reports are
+**not** a source percentage: generated-to-source mapping and exact
+location merging with Vitest and actual browser, evaluator, Python and
+shell evidence remain required. Missing or inconsistent snapshots stop
+the verification run rather than inflate coverage.

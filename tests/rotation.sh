@@ -11,6 +11,11 @@ rotation_cases() {
   if dc run --no-deps --rm -T provision node deploy/provision.mjs stage 2 >/dev/null 2>&1; then
     echo 'FAIL key overwrite allowed'; exit 1
   fi
+  if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+    local coverage_suite=system
+    if [[ $COMPOSE_PROJECT_NAME == ucap-access-* ]]; then coverage_suite=access; fi
+    python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-$coverage_suite-before-rotation.json" before-rotation
+  fi
   dc stop worker
   if diagnosis=$(bash scripts/diagnose.sh); then echo "FAIL stopped worker reported healthy"; exit 1; fi
   [[ $diagnosis == *"worker unavailable"* && $diagnosis == *"health ok"* ]]

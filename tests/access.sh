@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="ucap-access-$(cat /proc/sys/kernel/random/uuid)"
 export UCAP_PORT=0
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  export COMPOSE_FILE=compose.yaml:tests/runtime-coverage.compose.yaml
+fi
 dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
 cleanup() { dc down --volumes --timeout 5; }
@@ -236,3 +239,7 @@ if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]
   runner='/mnt/c/Program Files/nodejs/node.exe'
 fi
 printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"
+
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-access-final.json" final
+fi
