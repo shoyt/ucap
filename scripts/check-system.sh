@@ -13,6 +13,7 @@ python3 -I -B tests/recover-host.py
 python3 -I -B tests/ci-proof.py 2>&1 | tee "$UCAP_RESULTS/ci-proof.txt"
 python3 -I -B scripts/review-manifest.py "$(git rev-parse HEAD)" > "$UCAP_RESULTS/review-manifest.json"
 python3 -I -B tests/host.py
+python3 -I -B tests/cli.py
 python3 -I -B - < scripts/check-host.py | tee "$UCAP_RESULTS/host.txt"
 bash scripts/check-local-env.sh | tee -a "$UCAP_RESULTS/host.txt"
 npm run build

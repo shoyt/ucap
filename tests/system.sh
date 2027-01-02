@@ -473,11 +473,21 @@ PY
 export UCAP_PORT=${base#http://127.0.0.1:}
 export UCAP_PORT=${UCAP_PORT%/v1}
 cli() { printf %s "$credentials" | python3 -I -B scripts/ucap.py "$@"; }
-result=$(cli submit good --authorize-read-only)
+cliRequest=$(cat /proc/sys/kernel/random/uuid)
+result=$(cli submit good --authorize-read-only --request-id "$cliRequest")
+[[ $(cli submit good --authorize-read-only --request-id "$cliRequest") == "$result" ]]
 run=$(field assessmentId)
 bash scripts/assess.sh
 cli show "$run" | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["assessment"]["report"]["gate"]=="pass" and r["evidence"]["result"]["version"]==1'
-echo 'PASS CLI registration, operation status, finding and evidence retrieval'
+result=$(cli submit incomplete --authorize-read-only)
+cliCanceled=$(field assessmentId)
+if cliError=$(cli cancel "$cliCanceled" 9 2>&1); then
+  echo 'FAIL CLI accepted stale version' >&2; exit 1
+fi
+[[ $cliError == *VERSION_CONFLICT* ]]
+cli cancel "$cliCanceled" 1 | python3 -I -B -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok"}'
+cli show "$cliCanceled" | python3 -I -B -c 'import json,sys; r=json.load(sys.stdin); assert r["assessment"]["status"]=="canceled" and "evidence" not in r'
+echo 'PASS CLI registration, exact replay, evidence retrieval, stale version denial and cancellation'
 # The SDK has a dedicated non-administrative test identity and its own login window.
 key=$(cat /proc/sys/kernel/random/uuid)
 request 200 POST admin/roles '{"name":"SDK operators","permissions":["asset.register","asset.read","assessment.start","assessment.read","evidence.read"]}' "$token"

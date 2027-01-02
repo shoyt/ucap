@@ -160,7 +160,8 @@ it("keeps provider failures unavailable and deterministic without disclosing det
 it("binds mixed states and actions to their own controls after reordering", async () => {
   const suggest = vi.fn(async () => '{"choice":1}');
   const mixed = { ...report, findings: [{ ...second, state: "stale" }, first] };
-  await expect(guidance(mixed, local(suggest))).resolves.toMatchObject({
+  const outcome = await guidance(mixed, local(suggest)).catch(() => null);
+  expect(outcome).toMatchObject({
     recommendations: [
       {
         control: "LOCAL-01",
@@ -221,4 +222,11 @@ it("aborts at the stated 500 ms deadline and never uses a late recommendation", 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("rejects missing required findings with the defined domain error", async () => {
+  const outcome = await guidance({ ...report, findings: [first, first] }).catch((error: unknown) =>
+    error instanceof Error ? error.message : null,
+  );
+  expect(outcome).toBe("Unsupported finding");
 });
