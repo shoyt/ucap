@@ -1174,6 +1174,62 @@ def check_decision_inventory(folder):
                                           for key, value in totals.items()), "Decision totals mismatch")
 
 
+
+def check_decision_trace(folder):
+    root = Path(__file__).resolve().parents[1]
+    raw = (folder / "decision-inventory.json").read_bytes()
+    inventory = json.loads(raw)
+    trace = json.loads((folder / "decision-trace.json").read_text())
+    require(set(trace) == {"scope", "qualifies", "inventorySha256", "passed", "edgeCount",
+                           "instrumentableEdges", "observedEdges", "suites"}
+            and trace["scope"] == "separate-instrumented-unit-decision-trace"
+            and trace["qualifies"] is False and trace["inventorySha256"] == hashlib.sha256(raw).hexdigest()
+            and all(type(trace[k]) is int for k in ("passed", "edgeCount", "instrumentableEdges", "observedEdges"))
+            and trace["edgeCount"] == inventory["edgeCount"]
+            and trace["instrumentableEdges"] == inventory["instrumentableEdges"]
+            and 0 < trace["observedEdges"] <= trace["instrumentableEdges"] <= trace["edgeCount"]
+            and isinstance(trace["suites"], list) and trace["passed"] > 0, "Invalid actual decision trace")
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "tests"], cwd=root).decode().split("\0")
+    expected = {name for name in tracked if re.fullmatch(r"tests/[a-zA-Z0-9_./-]+\.test\.(ts|tsx|mjs|js)", name)}
+    indexed = {(path, row["id"]): row for path, data in inventory["files"].items()
+               for row in data["decisions"] if row["mode"] is not None}
+    remaining = set(expected)
+    observed = set()
+    passed = 0
+    for suite in trace["suites"]:
+        require(set(suite) == {"suite", "sourceSha256", "passed", "skipped", "trace"}
+                and suite["suite"] in remaining
+                and type(suite["passed"]) is int and suite["passed"] >= 0
+                and type(suite["skipped"]) is int and suite["skipped"] >= 0
+                and suite["passed"] + suite["skipped"] > 0, "Unexpected decision trace suite")
+        remaining.remove(suite["suite"])
+        source = root / suite["suite"]
+        require(source.is_file() and not source.is_symlink()
+                and hashlib.sha256(source.read_bytes()).hexdigest() == suite["sourceSha256"],
+                "Decision trace test source changed")
+        passed += suite["passed"]
+        rows = suite["trace"]
+        if rows is None:
+            require(suite["passed"] == 0, "Missing execution trace for passing suite")
+            continue
+        require(isinstance(rows, list) and len(rows) <= len(indexed), "Invalid decision trace rows")
+        seen = set()
+        for row in rows:
+            require(set(row) == {"path", "id", "counts"}, "Unexpected decision trace fields")
+            key = (row["path"], row["id"])
+            require(key in indexed and key not in seen
+                    and set(row["counts"]) == set(indexed[key]["edges"])
+                    and all(type(count) is int and 0 <= count < 2**53 for count in row["counts"].values())
+                    and 0 < sum(row["counts"].values()) < 2**53, "Unsupported or invalid observed decision edge")
+            seen.add(key)
+            observed.update((*key, edge) for edge, count in row["counts"].items() if count)
+    require(not remaining and passed == trace["passed"] and len(observed) == trace["observedEdges"],
+            "Decision trace scope or edge totals mismatch")
+    print("Instrumented unit decision edges (not qualification):", json.dumps({
+        "observed": len(observed), "instrumentable": trace["instrumentableEdges"],
+        "total": trace["edgeCount"], "passingTests": passed}, sort_keys=True))
+
+
 def check_source_pressure(folder):
     report = json.loads((folder / "source-pressure.json").read_text())
     expected = {"scope": "disposable-source-pressure", "qualifies": False,
@@ -1216,6 +1272,7 @@ def required_outputs(catalog):
     names.append("identity-race.json")
     names.append("source-pressure.json")
     names.append("decision-inventory.json")
+    names.append("decision-trace.json")
     names.append("editor-retry.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
@@ -1274,6 +1331,7 @@ def main(folder):
     check_identity_race(folder)
     check_source_pressure(folder)
     check_decision_inventory(folder)
+    check_decision_trace(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

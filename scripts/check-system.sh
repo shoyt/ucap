@@ -57,6 +57,10 @@ fi
 node tests/decision-inventory-check.mjs
 python3 -I -B tests/decision-inventory-proof.py
 node tests/decision-inventory.mjs "$UCAP_RESULTS/coverage-vitest-inventory.json" > "$UCAP_RESULTS/decision-inventory.json"
+python3 -I -B tests/decision-trace-proof.py
+if [[ ! -s "$UCAP_RESULTS/decision-trace.json" ]]; then
+  bash scripts/check-decision-trace.sh
+fi
 if [[ ! -s "$UCAP_RESULTS/python-coverage-raw.json" || ! -s "$UCAP_RESULTS/python-coverage-inventory.json" ]]; then
   bash scripts/check-python-coverage.sh
 fi

@@ -33,6 +33,8 @@ jobs:
           node tests/decision-inventory-check.mjs
           python3 -I -B tests/decision-inventory-proof.py
           node tests/decision-inventory.mjs results/coverage-vitest-inventory.json > results/decision-inventory.json
+          python3 -I -B tests/decision-trace-proof.py
+          UCAP_RESULTS=results bash scripts/check-decision-trace.sh
           python3 -I -B tests/isolation.py
           python3 -I -B tests/git-source.py
           python3 -I -B tests/shell-coverage-proof.py
