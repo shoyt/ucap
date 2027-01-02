@@ -84,13 +84,15 @@ try {
       await dialog.getByText(/The outcome is unknown/).waitFor();
       assert.ok(committed && originalKey && originalBody);
       assert(
-        await dialog.locator("fieldset").evaluate(
-          (el) =>
-            el.disabled &&
-            [...el.querySelectorAll("input, select, textarea, button")].every((control) =>
-              control.matches(":disabled"),
-            ),
-        ),
+        await dialog
+          .locator("fieldset")
+          .evaluate(
+            (el) =>
+              el.disabled &&
+              [...el.querySelectorAll("input, select, textarea, button")].every((control) =>
+                control.matches(":disabled"),
+              ),
+          ),
       );
       await click("Retry original request");
       await dialog.waitFor({ state: "hidden" });
