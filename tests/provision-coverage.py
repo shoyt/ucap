@@ -9,10 +9,11 @@ import sys
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runtime_coverage import ROOT, COMPOSE, normalize, require
+from runtime_coverage import ROOT, COMPOSE, CoverageError, normalize, require
 
 SOURCE = "deploy/provision.mjs"
 CHILD = "tests/provision-coverage-child.mjs"
+STAGE = "admission"
 MOUNTS = {"db-secret": "/run/db", "api-secret": "/run/api", "worker-secret": "/run/worker",
           "bootstrap-secret": "/run/bootstrap", "keys": "/run/keys"}
 SCENARIOS = {
@@ -59,6 +60,7 @@ def empty_project(env):
 
 
 def main(output):
+    global STAGE
     require(output.name == "provision-coverage.json" and not output.exists()
             and os.getenv("UCAP_RUNTIME_COVERAGE") == "1"
             and os.getenv("COMPOSE_FILE") == COMPOSE and os.getenv("UCAP_PORT") == "0"
@@ -68,7 +70,9 @@ def main(output):
     require(command(["context", "show"], env).strip() == b"rootless", "Not a rootless test context")
     env["COMPOSE_PROJECT_NAME"] = "ucap-provision-" + str(uuid.uuid4())
     project = env["COMPOSE_PROJECT_NAME"]
+    STAGE = "empty-project"
     require(empty_project(env), "Provision test project is not empty")
+    STAGE = "effective-config"
     config = json.loads(command(["compose", "config", "--format", "json"], env))
     definition = config["services"]["provision"]
     require(definition["command"] == ["node", SOURCE] and definition["image"] == "ucap-local:1a"
@@ -89,6 +93,7 @@ def main(output):
                 "Provision volume is not independently owned")
     require(all(network["name"] == project + "_" + name and not network.get("external")
                 for name, network in config["networks"].items()), "Unexpected network ownership")
+    STAGE = "image-identity"
     image = command(["image", "inspect", "--format", "{{.Id}}", "ucap-local:1a"], env).decode().strip()
     require(re.fullmatch(r"sha256:[a-f0-9]{64}", image)
             and command(["image", "inspect", "--format", "{{.Config.User}}", "ucap-local:1a"], env).strip() == b"1000",
@@ -98,8 +103,26 @@ def main(output):
     length = len(sources[SOURCE].decode("utf-8").encode("utf-16-le")) // 2
     expected = {SOURCE: (source_digest, length)}
     try:
-        blob = command(["compose", "run", "--no-deps", "--rm", "-T", "provision",
-                        "node", "--input-type=module", "-e", sources[CHILD].decode("utf-8")], env, timeout=120)
+        STAGE = "actual-provision-container"
+        try:
+            blob = command(["compose", "run", "--no-deps", "--rm", "-T", "provision",
+                            "node", "--input-type=module", "-e", sources[CHILD].decode("utf-8")], env, timeout=120)
+        except subprocess.CalledProcessError as error:
+            # Never print subprocess output. Only accept an exact bounded,
+            # closed diagnostic from the fixed fixture.
+            diagnostic = None
+            if isinstance(error.stdout, bytes) and 0 < len(error.stdout) <= 256:
+                try:
+                    diagnostic = json.loads(error.stdout)
+                except ValueError:
+                    pass
+            if (isinstance(diagnostic, dict) and set(diagnostic) == {"failure", "phase"}
+                    and isinstance(diagnostic["failure"], str) and isinstance(diagnostic["phase"], str)
+                    and diagnostic["failure"] in set(SCENARIOS) | {"preflight"}
+                    and diagnostic["phase"] in {"setup", "spawn", "exit", "outcome", "coverage", "postcondition"}):
+                raise CoverageError(f"Provision fixture {diagnostic['failure']}: {diagnostic['phase']} refused") from None
+            raise CoverageError("Provision fixture command failed") from None
+        STAGE = "capture-validation"
         require(0 < len(blob) <= 1024 * 1024, "Missing bounded provision capture")
         raw = json.loads(blob)
         require(set(raw) == {"sourceSha256", "cases"} and raw["sourceSha256"] == source_digest
@@ -120,13 +143,17 @@ def main(output):
                 "Provision source or image changed")
     finally:
         # The project name is generated here and checked empty before any creation.
+        previous_stage = STAGE
+        STAGE = "fixture-cleanup"
         command(["compose", "down", "--volumes", "--timeout", "5"], env, timeout=45)
         require(empty_project(env), "Provision project cleanup not confirmed")
+        STAGE = previous_stage
     materials = {path: hashlib.sha256(data).hexdigest() for path, data in sources.items()}
     materials["tests/provision-coverage.py"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     report = {"scope": "disposable-provision-native-v8", "qualifies": False, "project": project,
               "image": image, "sourceInventory": {SOURCE: source_digest}, "sourceLengths": {SOURCE: length},
               "materials": materials, "scenarios": cases, "cleanupVerified": True}
+    STAGE = "proof-write"
     with output.open("x") as file:
         json.dump(report, file, sort_keys=True, separators=(",", ":"))
         file.write("\n")
@@ -137,5 +164,9 @@ if __name__ == "__main__":
     try:
         require(len(sys.argv) == 2, "Expected provision output path")
         main(Path(sys.argv[1]))
+    except CoverageError as error:
+        # CoverageError is raised only with fixed, non-secret messages or the
+        # closed diagnostic above. All other exception contents remain hidden.
+        sys.exit(f"Disposable provision verification refused: {error}")
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        sys.exit("Disposable provision verification refused")
+        sys.exit(f"Disposable provision verification refused at {STAGE}")

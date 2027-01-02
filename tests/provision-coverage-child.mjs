@@ -30,6 +30,8 @@ const all = [...initial, second, max];
 const cases = {};
 const sha = () => createHash("sha256").update(readFileSync(source)).digest("hex");
 const material = sha();
+let activeScenario = "preflight";
+let phase = "setup";
 
 function snapshot() {
   return Object.fromEntries(
@@ -58,6 +60,8 @@ function inspect(path, size, mode) {
 }
 
 function run(label, args, exitCode, observation, message) {
+  activeScenario = label;
+  phase = "spawn";
   assert.ok(!Object.hasOwn(cases, label));
   const directory = mkdtempSync(join(tmpdir(), "ucap-provision-v8-"));
   try {
@@ -68,7 +72,9 @@ function run(label, args, exitCode, observation, message) {
       timeout: 15000,
       maxBuffer: 65536,
     });
+    phase = "exit";
     assert.ok(!result.error && !result.signal && result.status === exitCode);
+    phase = "outcome";
     if (exitCode === 0) {
       assert.equal(result.stderr.length, 0);
       assert.equal(result.stdout.toString("utf8"), message);
@@ -78,6 +84,7 @@ function run(label, args, exitCode, observation, message) {
     }
     result.stdout.fill(0);
     result.stderr.fill(0);
+    phase = "coverage";
     const paths = readdirSync(directory);
     assert.ok(paths.length === 1 && /^coverage-[0-9]+-[0-9]+-[0-9]+\.json$/.test(paths[0]));
     const file = join(directory, paths[0]);
@@ -92,6 +99,7 @@ function run(label, args, exitCode, observation, message) {
       observation,
       result: scripts.map(({ url, functions }) => ({ url, functions })),
     };
+    phase = "postcondition";
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -277,6 +285,8 @@ try {
   assert.ok(Buffer.byteLength(report) <= 1024 * 1024);
   process.stdout.write(report);
 } catch {
-  console.error("Disposable provisioning behavior or coverage refused");
+  // Only fixed fixture labels and fixed stages; no exception, stdout/stderr or
+  // secret values are exported, even if an assertion inspected secret bytes.
+  process.stdout.write(JSON.stringify({ failure: activeScenario, phase }));
   process.exitCode = 2;
 }

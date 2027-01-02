@@ -127,5 +127,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (GuardError, launcher.Refused, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+    except GuardError as error:
+        sys.exit(f"Project preparation refused: {error}")
+    except (launcher.Refused, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         sys.exit("Project preparation refused. Preserve original volumes and inspect authorized recovery prerequisites.")

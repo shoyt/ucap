@@ -110,5 +110,7 @@ if __name__ == "__main__":
     try:
         guard.require(len(sys.argv) == 2, "Expected output path")
         main(Path(sys.argv[1]))
+    except guard.GuardError as error:
+        sys.exit(f"Disposable project guard verification refused: {error}")
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, guard.launcher.Refused):
         sys.exit("Disposable project guard verification refused")
