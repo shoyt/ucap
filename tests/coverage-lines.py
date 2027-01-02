@@ -32,7 +32,8 @@ class LineEvidence(unittest.TestCase):
             write("coverage-vitest-raw.json", {"/mock/" + path: {
                 "statementMap": {"0": {"start": {"line": 1}}, "1": {"start": {"line": 2}}},
                 "s": {"0": 1, "1": 0}}})
-            write("coverage-runtime-overlay.json", {"maps": {"mock": {"original": path}}, "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "evaluatorSources": {}})
+            write("coverage-runtime-overlay.json", {"maps": {"mock": {"original": path}}, "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "evaluatorSources": {}, "evidenceDbSources": {}})
+            write("evidence-db-coverage.json", {"coverage": {}})
 
             def verify():
                 write("coverage-runtime-lines.json", report)

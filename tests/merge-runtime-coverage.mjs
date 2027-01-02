@@ -502,6 +502,32 @@ async function main(folder) {
       ...mergeExact(unitFile, data),
     });
   }
+  const evidenceDb = json(join(folder, "evidence-db-coverage.json"));
+  assert.equal(evidenceDb.scope, "disposable-postgresql-evidence-source-v8");
+  assert.equal(evidenceDb.qualifies, false);
+  const evidenceDbSources = Object.fromEntries(
+    Object.entries(unitInventory)
+      .filter(([path]) => /^packages\/(?:core|evidence)\/src\/[a-zA-Z0-9_-]+\.ts$/.test(path))
+      .map(([path, value]) => [path, value.sha256]),
+  );
+  assert.deepEqual(evidenceDb.sources, evidenceDbSources);
+  assert.deepEqual(Object.keys(evidenceDb.coverage).sort(), Object.keys(evidenceDbSources).sort());
+  for (const [path, data] of Object.entries(evidenceDb.coverage)) {
+    assert.equal(data.path, `/work/${path}`);
+    const unitFile = report.get(path);
+    assert.ok(unitFile);
+    const lineFile = lines.get(path);
+    unionLines(lineFile.runtime, sourceLines(data, lineFile.maxLine));
+    reconciliations.push({
+      suite: "evidence-db",
+      service: "evidence-db",
+      phase: "final",
+      source: path,
+      ...mergeExact(unitFile, data),
+    });
+  }
+  // This is source coverage from a real DB suite, not compiled-runtime map
+  // evidence. Keep the independent canonical runtime diagnostic unchanged.
   writeFileSync(
     join(folder, "coverage-runtime-canonical.json"),
     JSON.stringify(canonical.report()) + "\n",
@@ -544,6 +570,7 @@ async function main(folder) {
         sdkCiSources,
         evaluatorSources,
         evaluatorImage: evaluator.image,
+        evidenceDbSources,
         missing: [
           "unmatched runtime locations",
           "unmatched browser locations and unobserved client behavior",

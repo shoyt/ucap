@@ -498,6 +498,70 @@ def check_evaluator_coverage(folder, catalog):
         require(report["sourceInventory"] == expected, "Evaluator source inventory drift")
 
 
+EVIDENCE_DB_MATERIALS = ("package-lock.json", "vitest.coverage.config.ts", "tests/evidence-db-coverage-export.mjs",
+                         "tests/evidence.test.ts", "tests/evidence-pg.test.ts", "scripts/check-evidence.sh")
+
+
+def check_evidence_db_coverage(folder):
+    root = Path(__file__).resolve().parents[1]
+    report = json.loads((folder / "evidence-db-coverage.json").read_text())
+    unit = json.loads((folder / "coverage-vitest-inventory.json").read_text())["files"]
+    expected = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                for package in ("core", "evidence") for path in (root / "packages" / package / "src").glob("*.ts")}
+    require(expected and set(report) == {"scope", "qualifies", "materials", "sources", "tests", "coverage"}
+            and report["scope"] == "disposable-postgresql-evidence-source-v8" and report["qualifies"] is False
+            and report["materials"] == {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
+                                         for path in EVIDENCE_DB_MATERIALS}
+            and report["sources"] == expected and set(report["coverage"]) == set(expected),
+            "Evidence database coverage identity drift")
+    prior = json.loads((folder / "evidence-tests.json").read_text())
+    tests = {}
+    for file in prior["testResults"]:
+        require(file["name"] not in tests and all(test["status"] == "passed" for test in file["assertionResults"]),
+                "Evidence database baseline test failure")
+        titles = sorted(test["title"] for test in file["assertionResults"])
+        require(titles and len(set(titles)) == len(titles), "Ambiguous evidence test identities")
+        tests[file["name"]] = titles
+    require(prior["success"] is True and set(tests) == {"tests/evidence-pg.test.ts", "tests/evidence.test.ts"}
+            and prior["numTotalTests"] == prior["numPassedTests"] == sum(map(len, tests.values()))
+            and report["tests"] == tests, "Evidence source run did not execute the same test suite")
+    for path, digest in expected.items():
+        require(unit[path]["sha256"] == digest, "Evidence coverage source differs from unit baseline")
+        source = (root / path).read_text().split("\n")
+        data = report["coverage"][path]
+        require(data["path"] == "/work/" + path, "Evidence coverage path drift")
+
+        def location(loc):
+            for edge in ("start", "end"):
+                pos = loc[edge]
+                require(type(pos["line"]) is int and 1 <= pos["line"] <= len(source)
+                        and type(pos["column"]) is int and 0 <= pos["column"] <=
+                        len(source[pos["line"]-1].encode("utf-16-le")) // 2, "Invalid evidence source location")
+            require((loc["start"]["line"], loc["start"]["column"]) <=
+                    (loc["end"]["line"], loc["end"]["column"]), "Reversed evidence source location")
+
+        for mapping, counts in (("statementMap", "s"), ("fnMap", "f"), ("branchMap", "b")):
+            require(isinstance(data[mapping], dict) and isinstance(data[counts], dict)
+                    and set(data[mapping]) == set(data[counts]), "Evidence coverage counter inventory drift")
+            for key, loc in data[mapping].items():
+                hits = data[counts][key]
+                if mapping == "statementMap":
+                    location(loc)
+                elif mapping == "fnMap":
+                    location(loc["decl"])
+                    location(loc["loc"])
+                else:
+                    require(isinstance(hits, list) and len(hits) == len(loc["locations"]) and hits,
+                            "Evidence coverage branch mismatch")
+                    location(loc["loc"])
+                    for part in loc["locations"]:
+                        location(part)
+                counts_list = hits if mapping == "branchMap" else [hits]
+                require(all(type(count) is int and count >= 0 for count in counts_list), "Invalid evidence coverage count")
+    require(any(n > 0 for n in report["coverage"]["packages/evidence/src/index.ts"]["s"].values()),
+            "Missing actual evidence store source execution")
+
+
 def check_runtime_overlay(folder):
     overlay = json.loads((folder / "coverage-runtime-overlay.json").read_text())
     require(overlay["scope"] == "exact-location-runtime-overlay-on-vitest-denominator"
@@ -538,6 +602,10 @@ def check_runtime_overlay(folder):
                 if row["service"] == "sdk-ci"), "Unexpected CI CLI overlay source")
     require(all(row["source"] in overlay["sdkSources"] for row in overlay["reconciliations"]
                 if row["service"] == "sdk-native"), "Unexpected SDK overlay source")
+    evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
+    require(overlay["evidenceDbSources"] == evidence_db["sources"]
+            and {row["source"] for row in overlay["reconciliations"] if row["service"] == "evidence-db"}
+            == set(evidence_db["sources"]), "Evidence database overlay identity drift")
     evaluator = json.loads((folder / "evaluator-coverage.json").read_text())
     require(overlay["evaluatorSources"] == evaluator["sourceInventory"]
             and overlay["evaluatorImage"] == evaluator["image"], "Evaluator overlay identity drift")
@@ -692,6 +760,13 @@ def check_runtime_lines(folder):
     mapped.update(overlay["sdkSources"])
     mapped.update(overlay["sdkCiSources"])
     mapped.update(overlay["evaluatorSources"])
+    mapped.update(overlay["evidenceDbSources"])
+    evidence_db = json.loads((folder / "evidence-db-coverage.json").read_text())
+    for path, data in evidence_db["coverage"].items():
+        merged = report["files"][path]["runtime"]
+        for key, loc in data["statementMap"].items():
+            require(merged.get(str(loc["start"]["line"]), -1) >= data["s"][key],
+                    "Evidence source execution lost in line union")
     summary = dict(total=0, covered=0, baselineTotal=0, baselineCovered=0)
     raw_paths = set()
     for path, data in report["files"].items():
@@ -732,6 +807,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
+    names.append("evidence-db-coverage.json")
     names.extend(f"directory-coverage-{phase}.json" for phase in DIRECTORY_PHASES)
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
@@ -764,6 +840,7 @@ def main(folder):
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_evaluator_coverage(folder, catalog)
+    check_evidence_db_coverage(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

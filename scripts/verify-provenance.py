@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from alpine_review import vendor_summary
 from image_review import release_summary, require_current
 from readiness import check_self, check_load, check_restore
-from verify_results import required_outputs, compare_reports, check_browser, check_browser_coverage, check_ci_event, check_runtime_coverage, check_directory_coverage, check_shell_coverage, check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_sdk_coverage, check_sdk_ci_coverage, check_evaluator_coverage, check_python_coverage, check_runtime_overlay, check_runtime_lines, check_runtime_canonical
+from verify_results import required_outputs, compare_reports, check_browser, check_browser_coverage, check_ci_event, check_runtime_coverage, check_directory_coverage, check_shell_coverage, check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_sdk_coverage, check_sdk_ci_coverage, check_evaluator_coverage, check_evidence_db_coverage, check_python_coverage, check_runtime_overlay, check_runtime_lines, check_runtime_canonical
 
 
 def require(valid, message):
@@ -82,6 +82,7 @@ def check(folder, current=False, review_key=None, review_signature=None):
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_evaluator_coverage(folder, catalog)
+    check_evidence_db_coverage(folder)
     require(load("evaluator-coverage.json")["image"] == provenance["images"]["ucap-evaluator:1a"]["id"], "Evaluator coverage image mismatch")
     check_python_coverage(folder)
     check_runtime_overlay(folder)
