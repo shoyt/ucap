@@ -1,14 +1,30 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   type Binding,
   decrypt,
   type Envelope,
   encrypt,
+  MAX_BYTES,
   requireId,
   rewrap,
   validateContext,
 } from "../packages/evidence/src/envelope.js";
+
+function outcome<T>(operation: () => T) {
+  try {
+    return { ok: true as const, value: operation() };
+  } catch (error) {
+    return { ok: false as const, error };
+  }
+}
+
+function successful<T>(operation: () => T): T {
+  const result = outcome(operation);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw Error("Expected synthetic cryptographic success");
+  return result.value;
+}
 
 const plaintext = Buffer.from("synthetic evidence invariant proof");
 const sha = (value: Uint8Array) => createHash("sha256").update(value).digest("hex");
@@ -119,7 +135,7 @@ function independentlySealed(
 it("matches the independent authenticated format for content and wrapped keys", () => {
   const b = binding();
   const kek = key();
-  const { row, data } = encrypt(b, plaintext, kek);
+  const { row, data } = successful(() => encrypt(b, plaintext, kek));
   const envelope = row.envelope;
   expect(row.ciphertextDigest).toBe(sha(data));
   expect(envelope).toMatchObject({
@@ -148,7 +164,7 @@ it("matches the independent authenticated format for content and wrapped keys", 
     expect(decrypt(independent.row, independent.data, independent.kek.key)).toEqual(plaintext),
   ).not.toThrow();
   const next = { ...key(), version: 2 };
-  const changed = { ...row, envelope: rewrap(row, kek.key, next), keyVersion: 2 };
+  const changed = { ...row, envelope: successful(() => rewrap(row, kek.key, next)), keyVersion: 2 };
   expect(changed.envelope.content).toEqual(envelope.content);
   expect(changed.envelope.dekId).toEqual(envelope.dekId);
   expect(() => expect(decrypt(changed, data, next.key)).toEqual(plaintext)).not.toThrow();
@@ -225,4 +241,61 @@ it("rejects malformed identifiers and unbounded or ambiguous evidence context", 
     expect(() => validateContext({ ...context, purpose })).toThrow();
   for (const snapshotDigest of ["a".repeat(63), "G".repeat(64), "A".repeat(64)])
     expect(() => validateContext({ ...context, snapshotDigest })).toThrow();
+});
+
+it("fixes the evidence size limit and rejects nonstring envelope fields", () => {
+  expect(MAX_BYTES).toBe(16_777_216);
+  for (const field of ["nonce", "tag", "wrappedKey"] as const) {
+    const { row, data, kek } = independentlySealed();
+    for (const invalid of [null, 7, {}, []]) {
+      const changed = structuredClone(row);
+      Object.assign(changed.envelope.wrap, { [field]: invalid });
+      expect(() => decrypt(changed, data, kek.key)).toThrow("Invalid envelope");
+    }
+  }
+});
+
+// Spy on the real Buffer.fill calls only during the synchronous synthetic
+// operation. Native authenticated encryption/decryption is not replaced.
+function verifyClearing<T>(operation: () => T, lengths: number[]) {
+  const spy = vi.spyOn(Buffer.prototype, "fill");
+  const result = outcome(operation);
+  const calls = spy.mock.calls.map((args, index) => ({
+    zero: args[0] === 0,
+    value: spy.mock.contexts[index],
+  }));
+  spy.mockRestore();
+  expect(calls).toHaveLength(lengths.length);
+  expect(calls.map(({ value }) => (Buffer.isBuffer(value) ? value.length : -1))).toEqual(lengths);
+  for (const { zero, value } of calls) {
+    expect(zero).toBe(true);
+    expect(Buffer.isBuffer(value)).toBe(true);
+    if (!Buffer.isBuffer(value)) throw Error("Expected owned cryptographic buffer");
+    expect(value.every((byte) => byte === 0)).toBe(true);
+  }
+  return result;
+}
+
+it("clears owned cryptographic buffers on success and authenticated-content denial", () => {
+  const b = binding();
+  const kek = key();
+  const encrypted = verifyClearing(() => encrypt(b, plaintext, kek), [32]);
+  expect(encrypted.ok).toBe(true);
+  if (!encrypted.ok) throw Error("Expected ciphertext");
+  const { row, data } = encrypted.value;
+  const decoded = verifyClearing(() => decrypt(row, data, kek.key), [32, plaintext.length, 32]);
+  expect(decoded).toEqual({ ok: true, value: plaintext });
+  const next = { ...key(), version: 2 };
+  const wrapped = verifyClearing(() => rewrap(row, kek.key, next), [32, 32, 32, 32]);
+  expect(wrapped.ok).toBe(true);
+  if (!wrapped.ok) throw Error("Expected rewrapped envelope");
+  expect(
+    successful(() => decrypt({ ...row, envelope: wrapped.value, keyVersion: 2 }, data, next.key)),
+  ).toEqual(plaintext);
+  const invalid = independentlySealed({ contentDigest: "b".repeat(64) });
+  const refused = verifyClearing(
+    () => decrypt(invalid.row, invalid.data, invalid.kek.key),
+    [32, plaintext.length, plaintext.length, 32],
+  );
+  expect(refused).toMatchObject({ ok: false, error: { message: "Invalid content" } });
 });

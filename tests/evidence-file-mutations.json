@@ -70,5 +70,29 @@
     "before": "      bytes.fill(0);\n",
     "after": "",
     "expectedTest": "returns fresh key buffers and clears the fingerprint working buffer"
+  },
+  {
+    "id": "object-partial-read-accounting",
+    "before": "const { bytesRead } = await file.read(data, pos, size - pos, null);",
+    "after": "const { bytesRead } = await file.read(data, pos, size + pos, null);",
+    "expectedTest": "reads partial chunks and detects truncation or append after stat"
+  },
+  {
+    "id": "object-short-read-refusal",
+    "before": "if (bytesRead === 0) throw Error(\"Incomplete object\");",
+    "after": "if (bytesRead === -1) throw Error(\"Incomplete object\");",
+    "expectedTest": "reads partial chunks and detects truncation or append after stat"
+  },
+  {
+    "id": "object-extra-byte-refusal",
+    "before": "if ((await file.read(Buffer.alloc(1))).bytesRead !== 0) throw Error(\"Object changed\");",
+    "after": "if ((await file.read(Buffer.alloc(0))).bytesRead !== 0) throw Error(\"Object changed\");",
+    "expectedTest": "reads partial chunks and detects truncation or append after stat"
+  },
+  {
+    "id": "object-inclusive-size-boundary",
+    "before": "if (data.length > MAX_BYTES) throw Error(\"Object too large\");",
+    "after": "if (data.length >= MAX_BYTES) throw Error(\"Object too large\");",
+    "expectedTest": "accepts the independently specified inclusive ciphertext size boundary"
   }
 ]

@@ -238,5 +238,41 @@
     "before": " || !/^[A-Za-z0-9._:-]{1,80}$/.test(c.purpose)",
     "after": "",
     "expectedTest": "rejects malformed identifiers and unbounded or ambiguous evidence context"
+  },
+  {
+    "id": "zeroize-decrypt-fragment",
+    "before": "    first.fill(0);\n",
+    "after": "    first.fill(1);\n",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "zeroize-encrypt-dek",
+    "before": "    return { row, data };\n  } finally {\n    dek.fill(0);\n  }\n}",
+    "after": "    return { row, data };\n  } finally {\n    dek.fill(1);\n  }\n}",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "zeroize-invalid-content",
+    "before": "      bytes.fill(0);\n      throw Error(\"Invalid content\");",
+    "after": "      bytes.fill(1);\n      throw Error(\"Invalid content\");",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "zeroize-decrypt-dek",
+    "before": "    return bytes;\n  } finally {\n    dek.fill(0);\n  }\n}",
+    "after": "    return bytes;\n  } finally {\n    dek.fill(1);\n  }\n}",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "zeroize-rewrap-check",
+    "before": "      check.fill(0);\n",
+    "after": "      check.fill(1);\n",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "zeroize-rewrap-dek",
+    "before": "    return envelope;\n  } finally {\n    dek.fill(0);\n  }\n}",
+    "after": "    return envelope;\n  } finally {\n    dek.fill(1);\n  }\n}",
+    "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
   }
 ]

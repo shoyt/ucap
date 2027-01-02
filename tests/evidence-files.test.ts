@@ -1,13 +1,16 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+  appendFile,
   chmod,
   link,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   rm,
   stat,
   symlink,
+  truncate,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,6 +18,15 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_BYTES } from "../packages/evidence/src/envelope.js";
 import { LocalStorage, MountedKeys } from "../packages/evidence/src/files.js";
+
+// A rejected promised-success operation is itself a behavioral failure. Keep
+// infrastructure and unexpected exceptions out of the mutation kill count.
+async function successful<T>(pending: Promise<T>): Promise<T> {
+  const [result] = await Promise.allSettled([pending]);
+  expect(result.status).toBe("fulfilled");
+  if (result.status !== "fulfilled") throw Error("Expected synthetic success");
+  return result.value;
+}
 
 let root: string;
 let dir: string;
@@ -33,24 +45,24 @@ afterEach(async () => {
 describe("local ciphertext custody", () => {
   it("publishes a private, durable, non-overwriting object and supports idempotent removal", async () => {
     const id = randomUUID();
-    await storage.publish(id, bytes);
-    expect(await storage.read(id, bytes.length)).toEqual(bytes);
+    await successful(storage.publish(id, bytes));
+    expect(await successful(storage.read(id, bytes.length))).toEqual(bytes);
     const path = join(dir, id);
     const info = await stat(path);
     expect(info.mode & 0o777).toBe(0o600);
     expect(info.nlink).toBe(1);
-    expect(await Array.fromAsync(storage.inventory())).toEqual([id]);
+    expect(await successful(Array.fromAsync(storage.inventory()))).toEqual([id]);
     await expect(storage.publish(id, Buffer.from("substituted"))).rejects.toMatchObject({
       code: "EEXIST",
     });
-    expect(await storage.read(id, bytes.length)).toEqual(bytes);
-    expect((await Array.fromAsync(storage.inventory())).sort()).toEqual(
+    expect(await successful(storage.read(id, bytes.length))).toEqual(bytes);
+    expect((await successful(Array.fromAsync(storage.inventory()))).sort()).toEqual(
       [id, `${id}.pending`].sort(),
     );
-    await storage.remove(id);
-    await storage.remove(id);
+    await successful(storage.remove(id));
+    await successful(storage.remove(id));
     await expect(storage.read(id, bytes.length)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(await Array.fromAsync(storage.inventory())).toEqual([`${id}.pending`]);
+    expect(await successful(Array.fromAsync(storage.inventory()))).toEqual([`${id}.pending`]);
   });
 
   it("refuses a pending-path link without touching its target", async () => {
@@ -79,10 +91,10 @@ describe("local ciphertext custody", () => {
     await expect(storage.publish(randomUUID(), Buffer.alloc(MAX_BYTES + 1))).rejects.toThrow(
       "Object too large",
     );
-    expect(await Array.fromAsync(storage.inventory())).toEqual([]);
+    expect(await successful(Array.fromAsync(storage.inventory()))).toEqual([]);
     const id = randomUUID();
-    await storage.publish(id, Buffer.alloc(0));
-    expect(await storage.read(id, 0)).toEqual(Buffer.alloc(0));
+    await successful(storage.publish(id, Buffer.alloc(0)));
+    expect(await successful(storage.read(id, 0))).toEqual(Buffer.alloc(0));
     for (const size of [-1, 0.5, NaN, MAX_BYTES + 1]) {
       await expect(storage.read(id, size)).rejects.toThrow("Invalid object size");
     }
@@ -96,20 +108,86 @@ describe("local ciphertext custody", () => {
     await writeFile(target, bytes, { mode: 0o600 });
     await symlink(target, path);
     await expect(storage.read(id, bytes.length)).rejects.toMatchObject({ code: "ELOOP" });
-    await storage.remove(id);
+    await successful(storage.remove(id));
     expect(await readFile(target)).toEqual(bytes);
     await link(target, path);
     await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
-    await storage.remove(id);
+    await successful(storage.remove(id));
     await writeFile(path, bytes, { mode: 0o644 });
     await chmod(path, 0o644);
     await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
     await chmod(path, 0o600);
     await expect(storage.read(id, bytes.length - 1)).rejects.toThrow("Invalid private file");
-    await storage.remove(id);
+    await successful(storage.remove(id));
     await mkdir(path, { mode: 0o700 });
     await expect(storage.read(id, bytes.length)).rejects.toThrow("Invalid private file");
     await expect(storage.remove(id)).rejects.toMatchObject({ code: "EISDIR" });
+  });
+
+  it("accepts the independently specified inclusive ciphertext size boundary", async () => {
+    const id = randomUUID();
+    const limit = 16_777_216;
+    const value = Buffer.alloc(limit, 0x5a);
+    await successful(storage.publish(id, value));
+    const captured = await successful(storage.read(id, limit));
+    expect(captured.length).toBe(limit);
+    expect(createHash("sha256").update(captured).digest()).toEqual(
+      createHash("sha256").update(value).digest(),
+    );
+    await successful(storage.remove(id));
+  });
+
+  it("reads partial chunks and detects truncation or append after stat", async () => {
+    const id = randomUUID();
+    const path = join(dir, id);
+    await successful(storage.publish(id, bytes));
+
+    // Obtain the actual FileHandle prototype from the filesystem. Observe
+    // offsets/lengths and induce a real short read, truncate, or append race.
+    const handle = await open(path, "r");
+    const prototype = Object.getPrototypeOf(handle);
+    const original = handle.read;
+    await handle.close();
+    const reads: number[][] = [];
+    let mode = "partial";
+    const spy = vi.spyOn(prototype, "read").mockImplementation(async function (
+      this: typeof handle,
+      ...args: unknown[]
+    ) {
+      const [buffer, offset, length] = args;
+      if (!Buffer.isBuffer(buffer)) throw Error("Expected bounded synthetic read buffer");
+      reads.push([buffer.length, Number(offset ?? 0), Number(length ?? buffer.length)]);
+      if (reads.length > 4) throw Error("Unexpected repeated synthetic read");
+      if (reads.length === 1) {
+        if (mode === "partial") args[2] = 1;
+        if (mode === "truncate") await truncate(path, 0);
+      }
+      const observed = await Reflect.apply(original, this, args);
+      if (mode === "append" && reads.length === 1) await appendFile(path, Buffer.from("x"));
+      return observed;
+    });
+    try {
+      expect(await successful(storage.read(id, bytes.length))).toEqual(bytes);
+      expect(reads).toEqual([
+        [bytes.length, 0, bytes.length],
+        [bytes.length, 1, bytes.length - 1],
+        [1, 0, 1],
+      ]);
+      reads.length = 0;
+      mode = "truncate";
+      await expect(storage.read(id, bytes.length)).rejects.toThrow("Incomplete object");
+      expect(reads).toHaveLength(1);
+      await writeFile(path, bytes);
+      reads.length = 0;
+      mode = "append";
+      await expect(storage.read(id, bytes.length)).rejects.toThrow("Object changed");
+      expect(reads).toEqual([
+        [bytes.length, 0, bytes.length],
+        [1, 0, 1],
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("refuses unsafe root modes, aliases and non-directory roots", async () => {
@@ -132,7 +210,7 @@ describe("local ciphertext custody", () => {
     await expect(new LocalStorage(file).read(id, bytes.length)).rejects.toThrow(
       "Insecure evidence directory",
     );
-    expect(await Array.fromAsync(storage.inventory())).toEqual([]);
+    expect(await successful(Array.fromAsync(storage.inventory()))).toEqual([]);
   });
 });
 
@@ -141,17 +219,18 @@ describe("mounted key custody", () => {
     const key = randomBytes(32);
     await writeFile(join(dir, "local.1.key"), key, { mode: 0o600 });
     const keys = new MountedKeys(dir);
-    const first = await keys.get(1);
+    const first = await successful(keys.get(1));
     expect(first).toEqual(key);
     first.fill(0);
-    expect(await keys.get(1)).toEqual(key);
-    const owned = await keys.get(1);
+    expect(await successful(keys.get(1))).toEqual(key);
+    const owned = await successful(keys.get(1));
     const get = vi.spyOn(keys, "get").mockResolvedValueOnce(owned);
-    expect(await keys.fingerprint(1)).toBe(createHash("sha256").update(key).digest("hex"));
+    const fingerprint = await successful(keys.fingerprint(1));
+    expect(fingerprint).toBe(createHash("sha256").update(key).digest("hex"));
     expect(get).toHaveBeenCalledWith(1);
     expect(owned).toEqual(Buffer.alloc(32));
     get.mockRestore();
-    expect(await keys.get(1)).toEqual(key);
+    expect(await successful(keys.get(1))).toEqual(key);
   });
 
   it("rejects invalid versions, missing keys, unsafe path, mode, length and links", async () => {
@@ -185,6 +264,6 @@ describe("mounted key custody", () => {
     await writeFile(path, key.subarray(0, 31));
     await expect(keys.get(1)).rejects.toThrow("Invalid private file");
     await writeFile(path, key);
-    expect(await keys.get(1)).toEqual(key);
+    expect(await successful(keys.get(1))).toEqual(key);
   });
 });
