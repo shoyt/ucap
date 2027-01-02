@@ -1632,6 +1632,7 @@ GENERAL_TARGETS = {
         "tests/static.test.mjs",
     ),
     "apps/web/src/client.ts": ("tests/web-client.test.ts",),
+    "packages/identity/src/credentials.ts": ("tests/credential-invariants.test.ts",),
 }
 
 

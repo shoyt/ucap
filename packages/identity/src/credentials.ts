@@ -64,11 +64,15 @@ const dummy: Verifier = {
 export async function matches(password: string, verifier: Verifier | undefined): Promise<boolean> {
   const saved = verifier ?? dummy;
   const actual = await derive(password, saved.password_salt);
-  return (
-    timingSafeEqual(saved.password_hash, actual) &&
-    saved.password_profile === "argon2id-v1" &&
-    verifier !== undefined
-  );
+  try {
+    return (
+      timingSafeEqual(saved.password_hash, actual) &&
+      saved.password_profile === "argon2id-v1" &&
+      verifier !== undefined
+    );
+  } finally {
+    actual.fill(0);
+  }
 }
 
 export async function createVerifier(input: unknown) {
@@ -98,5 +102,5 @@ export async function bootstrap(pool: Pool, input: unknown): Promise<void> {
     "SELECT bootstrap_local($1, $2, $3) AS created",
     [name, salt, hash],
   );
-  if (!rows[0]?.created) throw new IdentityError(409, "ALREADY_BOOTSTRAPPED");
+  if (rows[0]?.created !== true) throw new IdentityError(409, "ALREADY_BOOTSTRAPPED");
 }

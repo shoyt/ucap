@@ -123,8 +123,17 @@ it("uses the exact Argon2id parameters and clears temporary password bytes", asy
       (err, tag) => (err ? reject(err) : resolve(tag)),
     );
   });
-  expect(await derive(input.password, salt)).toEqual(expected);
-  const message = vi.mocked(argon2).mock.calls.at(-1)?.[1].message;
+  const [derived] = await Promise.allSettled([derive(input.password, salt)]);
+  expect(derived).toEqual({ status: "fulfilled", value: expected });
+  const parameters = vi.mocked(argon2).mock.calls.at(-1)?.[1];
+  expect(parameters).toMatchObject({
+    nonce: salt,
+    parallelism: 4,
+    memory: 65536,
+    passes: 3,
+    tagLength: 32,
+  });
+  const message = parameters?.message;
   expect(Buffer.isBuffer(message)).toBe(true);
   if (!Buffer.isBuffer(message)) throw Error("Expected owned password bytes");
   expect(message).toEqual(Buffer.alloc(message.length));
@@ -150,6 +159,9 @@ it("denies wrong passwords unsupported profiles and absent accounts", async () =
   expect(await Promise.allSettled([matches(input.password, saved)])).toEqual([
     { status: "fulfilled", value: true },
   ]);
+  const derived = vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1];
+  expect(derived).toEqual(Buffer.alloc(32));
+  expect(hash).not.toEqual(Buffer.alloc(32));
   for (const [password, verifier] of [
     ["different synthetic password", saved],
     [input.password, { ...saved, password_profile: "unknown" }],
@@ -158,6 +170,7 @@ it("denies wrong passwords unsupported profiles and absent accounts", async () =
     expect(await Promise.allSettled([matches(password, verifier)])).toEqual([
       { status: "fulfilled", value: false },
     ]);
+    expect(vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1]).toEqual(Buffer.alloc(32));
   }
   // A controlled comparison outcome proves that even a dummy equality
   // cannot authenticate an absent account. Other checks use real crypto.
@@ -165,6 +178,12 @@ it("denies wrong passwords unsupported profiles and absent accounts", async () =
   expect(await Promise.allSettled([matches(input.password, undefined)])).toEqual([
     { status: "fulfilled", value: false },
   ]);
+  expect(vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1]).toEqual(Buffer.alloc(32));
+  const malformed = await Promise.allSettled([
+    matches(input.password, { ...saved, password_hash: Buffer.alloc(31) }),
+  ]);
+  expect(malformed[0]?.status).toBe("rejected");
+  expect(vi.mocked(timingSafeEqual).mock.calls.at(-1)?.[1]).toEqual(Buffer.alloc(32));
 });
 
 it("passes only normalized verifier material to one-time bootstrap", async () => {
@@ -172,11 +191,18 @@ it("passes only normalized verifier material to one-time bootstrap", async () =>
     .fn()
     .mockResolvedValueOnce({ rows: [{ created: true }] })
     .mockResolvedValueOnce({ rows: [{ created: false }] })
-    .mockResolvedValueOnce({ rows: [] });
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ created: "true" }] })
+    .mockResolvedValueOnce({ rows: [{ created: 1 }] });
   const pool = { query } as unknown as Pool;
-  await expect(bootstrap(pool, input)).resolves.toBeUndefined();
-  await expect(bootstrap(pool, input)).rejects.toThrow("ALREADY_BOOTSTRAPPED");
-  await expect(bootstrap(pool, input)).rejects.toThrow("ALREADY_BOOTSTRAPPED");
+  expect(await Promise.allSettled([bootstrap(pool, input)])).toEqual([
+    { status: "fulfilled", value: undefined },
+  ]);
+  for (let index = 0; index < 4; index++) {
+    expect(await Promise.allSettled([bootstrap(pool, input)])).toMatchObject([
+      { status: "rejected", reason: { statusCode: 409, code: "ALREADY_BOOTSTRAPPED" } },
+    ]);
+  }
   const [sql, bindings] = query.mock.calls[0] ?? [];
   expect(sql).toBe("SELECT bootstrap_local($1, $2, $3) AS created");
   expect(bindings).toEqual(["fixture.admin", expect.any(Buffer), expect.any(Buffer)]);

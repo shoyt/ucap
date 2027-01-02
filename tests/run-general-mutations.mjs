@@ -19,6 +19,10 @@ import { runBounded } from "./general-mutation-process.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const targets = {
+  "packages/identity/src/credentials.ts": {
+    dependencies: [],
+    suite: "tests/credential-invariants.test.ts",
+  },
   "apps/web/src/client.ts": {
     dependencies: [],
     suite: "tests/web-client.test.ts",
