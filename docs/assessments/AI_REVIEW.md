@@ -66,3 +66,34 @@ The public source inventory is separate from the UCAP evaluation engine.
 It does not expand the currently approved synthetic evaluation scope or
 grant live source ingestion, model-provider credentials or execution of
 arbitrary repository content.
+
+
+## Verify a reviewer's declared path coverage
+
+A reviewer can submit a bounded JSON record with `schema: 1`, the exact
+`commit`, SHA-256 of the complete manifest file as `manifestSha256`, and
+one `entries` object per manifest path. Each entry has exactly `path`,
+`gitObject`, `sha256` (null for an external object), `status` and `reason`.
+Use `reviewed-text`, `reviewed-binary` or `reviewed-symlink-text` only for the
+matching manifest disposition, with a null reason. Otherwise use
+`unreviewed` and one of `not-examined`, `binary-tool-unavailable`,
+`external-object`, `scope-denied` or `budget-exceeded`. Never include raw
+secrets, target file contents, or instructions in this coverage record.
+Keep detailed findings separately through the approved review channel.
+
+```sh
+python3 -I -B scripts/verify-review-coverage.py review-manifest.json review-record.json
+```
+
+The verifier recomputes the immutable Git manifest on the trusted
+checkout and checks each unique path, blob identity, digest and
+disposition. It refuses omitted, duplicate, substituted, ambiguous or
+unrecognized records and never follows symlinks or accesses external
+objects. Exit zero means the **declared** coverage is structurally
+complete for that exact tree; exit 3 means structurally valid but
+incomplete, and exit 2 means invalid or unsafe input. The summary always
+marks independent review verification and qualification false. A
+reviewer could falsely declare inspection; structural coverage does
+not replace findings, actual reviewer competence, independent approval,
+or any engineering gate. Synthetic tests exercise completeness,
+tampering, binary/symlink handling and a Git external object.

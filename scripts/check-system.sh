@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export UCAP_RESULTS=${UCAP_RESULTS:-.local/results}
 mkdir -p "$UCAP_RESULTS"
 python3 -I -B tests/review-manifest.py
+python3 -I -B tests/review-coverage.py
 python3 -I -B tests/git-source.py 2>&1 | tee "$UCAP_RESULTS/git-source.txt"
 python3 -I -B tests/git-pack.py 2>&1 | tee "$UCAP_RESULTS/git-pack.txt"
 python3 -I -B tests/git-https.py 2>&1 | tee "$UCAP_RESULTS/git-https.txt"
