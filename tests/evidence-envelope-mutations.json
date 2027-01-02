@@ -274,5 +274,11 @@
     "before": "    return envelope;\n  } finally {\n    dek.fill(0);\n  }\n}",
     "after": "    return envelope;\n  } finally {\n    dek.fill(1);\n  }\n}",
     "expectedTest": "clears owned cryptographic buffers on success and authenticated-content denial"
+  },
+  {
+    "id": "evidence-size-limit",
+    "before": "export const MAX_BYTES = 16 * 1024 * 1024;",
+    "after": "export const MAX_BYTES = 17 * 1024 * 1024;",
+    "expectedTest": "fixes the evidence size limit and rejects nonstring envelope fields"
   }
 ]
