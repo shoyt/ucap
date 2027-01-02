@@ -140,6 +140,15 @@ const targets = {
     ],
     suite: "tests/worker-dispatch-invariants.test.ts",
   },
+  "apps/worker/src/finish.ts": {
+    dependencies: [
+      "apps/worker/src/dispatch.ts",
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/worker-finish-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

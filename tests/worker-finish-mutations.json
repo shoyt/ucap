@@ -1,0 +1,206 @@
+[
+  {
+    "id": "store-directory",
+    "before": "directory: \"/evidence\"",
+    "after": "directory: \"/other\"",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "store-key-mount",
+    "before": "new MountedKeys(\"/run/keys\")",
+    "after": "new MountedKeys(\"/other\")",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "profile-policy",
+    "before": "const policy = await rules(pool, profile);",
+    "after": "const policy = await rules(pool, \"foreign\");",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "findings-current",
+    "before": "evaluate(policy, result, false, profile)",
+    "after": "evaluate(policy, result, true, profile)",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-source",
+    "before": "...(source ? { source } : {}),",
+    "after": "...(source ? {} : {}),",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-image",
+    "before": "imageId: job.imageId,",
+    "after": "imageId: \"foreign\",",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-profile",
+    "before": "      profile,\n      fixture:",
+    "after": "      profile: \"foreign\",\n      fixture:",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-fixture",
+    "before": "fixture: scope.fixture,",
+    "after": "fixture: \"foreign\",",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-pin",
+    "before": "snapshotDigest: scope.snapshotDigest,",
+    "after": "snapshotDigest: \"foreign\",",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-classification",
+    "before": "scope.fixture === \"ucap\" ?",
+    "after": "scope.fixture !== \"ucap\" ?",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-constraint-network",
+    "before": "network: \"none\"",
+    "after": "network: \"other\"",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-constraint-cpu",
+    "before": "cpu: 0.5",
+    "after": "cpu: 1",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-constraint-memory",
+    "before": "memoryMiB: 256",
+    "after": "memoryMiB: 257",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-constraint-processes",
+    "before": "processes: 64",
+    "after": "processes: 65",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-constraint-deadline",
+    "before": "deadlineSeconds: 120",
+    "after": "deadlineSeconds: 121",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-authorization",
+    "before": "collectionAuthorization: scope.actorId",
+    "after": "collectionAuthorization: scope.assetId",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-assessment",
+    "before": "assessmentId: jobId,\n      assetId",
+    "after": "assessmentId: fence,\n      assetId",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "manifest-asset",
+    "before": "assetId: scope.assetId,",
+    "after": "assetId: scope.actorId,",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "prepare-purpose",
+    "before": "purpose: \"static.v1\"",
+    "after": "purpose: \"other\"",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "prepare-clear",
+    "before": ".finally(() => bytes.fill(0))",
+    "after": ".finally(() => {})",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "publication-lock",
+    "before": "      await completionTarget(job, scope.organizationId, client);\n",
+    "after": "",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "publication-org",
+    "before": "completionTarget(job, scope.organizationId, client)",
+    "after": "completionTarget(job, scope.assetId, client)",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "publication-report-scope",
+    "before": "[jobId, id, manifest, JSON.stringify(findings)]",
+    "after": "[fence, id, manifest, JSON.stringify(findings)]",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "publication-report-receipt",
+    "before": "[jobId, id, manifest, JSON.stringify(findings)]",
+    "after": "[jobId, fence, manifest, JSON.stringify(findings)]",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "publication-lease",
+    "before": "await complete(client, jobId, fence);",
+    "after": "await complete(client, jobId, jobId);",
+    "expectedTest": "publishes approved profile and source lineage through the fenced transaction"
+  },
+  {
+    "id": "sandbox-denial",
+    "before": "    if (job.error !== undefined) throw Error(\"SANDBOX_FAILED\");\n",
+    "after": "",
+    "expectedTest": "rejects revoked sandbox and malformed admissions before preparing evidence"
+  },
+  {
+    "id": "early-result-admission",
+    "before": "    validateResult(result, profile);\n",
+    "after": "",
+    "expectedTest": "rejects revoked sandbox and malformed admissions before preparing evidence"
+  },
+  {
+    "id": "image-string",
+    "before": "typeof job.imageId !== \"string\" || ",
+    "after": "",
+    "expectedTest": "rejects revoked sandbox and malformed admissions before preparing evidence"
+  },
+  {
+    "id": "image-digest",
+    "before": "!/^sha256:[0-9a-f]{64}$/.test(job.imageId)",
+    "after": "false",
+    "expectedTest": "rejects revoked sandbox and malformed admissions before preparing evidence"
+  },
+  {
+    "id": "pre-publication-scope",
+    "before": "    await target(job);\n    await transaction",
+    "after": "    await transaction",
+    "expectedTest": "fails closed across preparation authorization commit report and lease failures"
+  },
+  {
+    "id": "safe-failure-code",
+    "before": "err instanceof Error && safe.includes(err.message) ? err.message : \"STORAGE_ERROR\"",
+    "after": "err instanceof Error ? err.message : \"STORAGE_ERROR\"",
+    "expectedTest": "fails closed across preparation authorization commit report and lease failures"
+  },
+  {
+    "id": "failure-attempt-binding",
+    "before": "await fail(pool, jobId, fence, code);",
+    "after": "await fail(pool, jobId, jobId, code);",
+    "expectedTest": "fails closed across preparation authorization commit report and lease failures"
+  },
+  {
+    "id": "unidentified-input-exit",
+    "before": "} catch {\n  process.exitCode = 1;\n} finally {",
+    "after": "} catch {\n  process.exitCode = 0;\n} finally {",
+    "expectedTest": "closes the pool without exposing input or unexpected failure contents"
+  },
+  {
+    "id": "pool-closure",
+    "before": "  await pool.end();",
+    "after": "  // intentionally omitted",
+    "expectedTest": "closes the pool without exposing input or unexpected failure contents"
+  }
+]

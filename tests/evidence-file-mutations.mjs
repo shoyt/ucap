@@ -20,6 +20,18 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-worker-finish.json": {
+    id: "worker-finish",
+    source: "apps/worker/src/finish.ts",
+    dependencies: [
+      "apps/worker/src/dispatch.ts",
+      "packages/core/src/profile.ts",
+      "contracts/fixtures.json",
+      "contracts/repository-sources.json",
+    ],
+    suite: "tests/worker-finish-invariants.test.ts",
+    catalog: "tests/worker-finish-mutations.json",
+  },
   "critical-mutations-worker-dispatch.json": {
     id: "worker-dispatch",
     source: "apps/worker/src/dispatch.ts",

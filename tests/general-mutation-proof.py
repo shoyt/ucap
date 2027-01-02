@@ -42,16 +42,17 @@ sites = {
     paths[16]: [("operator", "!==", "===")],
     paths[17]: [("operator", "!==", "===")],
     paths[18]: [("operator", "!==", "===")],
+    paths[19]: [("operator", "!==", "===")],
 }
-unit = {"sourceFiles": 19, "files": {}}
+unit = {"sourceFiles": 20, "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 19, "total": 23, "sites": 23, "files": {}}
+             "sourceFiles": 20, "total": 24, "sites": 24, "files": {}}
 reports = {}
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
             "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
+            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -79,8 +80,8 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 23, "selected": 23, "attempted": 22,
-          "completed": 21, "detected": 19, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": 24, "selected": 24, "attempted": 23,
+          "completed": 22, "detected": 20, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
