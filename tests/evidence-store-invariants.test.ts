@@ -1,15 +1,17 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { expect, it, vi } from "vitest";
-import { decrypt, digest, encrypt } from "../packages/evidence/src/envelope.js";
+import { afterEach, expect, it, vi } from "vitest";
+import * as envelope from "../packages/evidence/src/envelope.js";
 import {
   EvidenceStore,
   EvidenceUnavailable,
   type PreparedEvidence,
 } from "../packages/evidence/src/index.js";
 
+const { digest, encrypt } = envelope;
 const transaction = vi.hoisted(() => vi.fn());
 vi.mock("@ucap/core", () => ({ transaction }));
+afterEach(() => vi.restoreAllMocks());
 
 const context = {
   organizationId: randomUUID(),
@@ -117,6 +119,7 @@ function database(maxBytes = 1024) {
 }
 
 it("requires bounded evidence capacity and charges a nonce before using an owned key", async () => {
+  expect(() => database()).not.toThrow();
   const db = database();
   const options = { directory: "/fixture", storage: db.storage, keys: { get: db.get } };
   for (const maxBytes of [0, 1.5, 16777217])
@@ -142,6 +145,7 @@ it("requires bounded evidence capacity and charges a nonce before using an owned
   db.query.mockResolvedValueOnce({});
   const supplied = Buffer.from(plain);
   const copySpy = vi.spyOn(Buffer, "from");
+  const verified = vi.spyOn(envelope, "decrypt");
   let handle: PreparedEvidence;
   try {
     handle = await successful(db.store.prepare(context, supplied));
@@ -150,7 +154,9 @@ it("requires bounded evidence capacity and charges a nonce before using an owned
     const copied = copySpy.mock.results[index]?.value;
     expect(Buffer.isBuffer(copied)).toBe(true);
     expect(copied.every((byte: number) => byte === 0)).toBe(true);
+    expect(verified.mock.results[0]?.value.every((byte: number) => byte === 0)).toBe(true);
   } finally {
+    verified.mockRestore();
     copySpy.mockRestore();
   }
   expect(supplied).toEqual(plain);
@@ -286,16 +292,22 @@ it("returns evidence only after exact scoped verified revision and audit admissi
     undefined,
   ]);
   expect(db.get).not.toHaveBeenCalled();
+  const verified = vi.spyOn(envelope, "decrypt");
   for (const rowCount of [0, 2, 1]) {
+    verified.mockClear();
     db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rowCount });
     const pending = db.store.read(context, row.evidenceId);
     if (rowCount === 1) expect(await successful(pending)).toEqual(plain);
-    else await unavailable(pending);
+    else {
+      await unavailable(pending);
+      expect(verified.mock.results[0]?.value.every((byte: number) => byte === 0)).toBe(true);
+    }
     expect(db.query).toHaveBeenLastCalledWith(
       expect.stringContaining("state='verified' AND revision=$4"),
       [row.evidenceId, organizationId, assetId, row.revision, actorId, correlationId],
     );
   }
+  verified.mockRestore();
   expect(db.storage.read).toHaveBeenCalledWith(row.objectId, row.size);
   db.cleared();
 });
@@ -346,22 +358,31 @@ it("gives stream consumers owned chunks and clears plaintext on closure", async 
     const stream = db.store.readStream(context, fixtureId);
     const first = await successful(stream.next());
     expect(first.done).toBe(false);
-    expect(first.value).toEqual(Buffer.alloc(65536, 7));
+    expect(first.value?.length).toBe(65536);
+    expect(first.value?.every((byte) => byte === 7)).toBe(true);
     if (early) await successful(stream.return(undefined));
     else {
       expect(await successful(stream.next())).toEqual({ done: false, value: Buffer.alloc(1, 7) });
       expect((await successful(stream.next())).done).toBe(true);
     }
-    expect(first.value).toEqual(Buffer.alloc(65536, 7));
+    expect(first.value?.length).toBe(65536);
+    expect(first.value?.every((byte) => byte === 7)).toBe(true);
     expect(owned.every((byte) => byte === 0)).toBe(true);
     expect(read).toHaveBeenCalledWith(context, fixtureId);
+    read.mockRestore();
+  }
+  for (const length of [0, 65536]) {
+    const read = vi.spyOn(db.store, "read").mockResolvedValueOnce(Buffer.alloc(length, 7));
+    const stream = db.store.readStream(context, fixtureId);
+    if (length) expect((await successful(stream.next())).value?.length).toBe(length);
+    expect((await successful(stream.next())).done).toBe(true);
     read.mockRestore();
   }
 });
 
 it("rejects reused keys and calls authorization before valid activation", async () => {
   const db = database();
-  for (const version of [0, 1, 1.5])
+  for (const version of [0, 1, 1.5, 2.5, Number.MAX_SAFE_INTEGER + 1])
     expect(await rejected(db.store.activate(context, version))).toMatchObject({
       message: "Invalid key version",
     });
@@ -417,6 +438,9 @@ it("rewraps only current active revision without content change or lost-race cre
   db.query.mockResolvedValueOnce({ rows: [] });
   expect(await successful(db.store.rewrapBatch(context))).toBe(0);
   expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining("ORDER BY id LIMIT $1"), [16]);
+  db.query.mockResolvedValueOnce({ rows: [] });
+  expect(await successful(db.store.rewrapBatch(context, 100))).toBe(0);
+  expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining("ORDER BY id LIMIT $1"), [100]);
   const item = fixture();
   for (const mode of [
     "inactive",
@@ -453,7 +477,11 @@ it("rewraps only current active revision without content change or lost-race cre
     const [sql, values] = db.txQuery.mock.calls[3];
     expect(sql).toContain("id=$3 AND state='verified' AND revision=$4 AND key_version=$5");
     expect(values.slice(1)).toEqual([2, item.row.evidenceId, item.row.revision, 1]);
-    const clear = decrypt({ ...item.row, keyVersion: 2, envelope: values[0] }, item.data, nextKey);
+    const clear = envelope.decrypt(
+      { ...item.row, keyVersion: 2, envelope: values[0] },
+      item.data,
+      nextKey,
+    );
     expect(clear).toEqual(plain);
     clear.fill(0);
     if (mode === "changed")
@@ -477,11 +505,14 @@ it("reconciles pending quarantined verified and orphaned inventory within bounds
   db.objects.set(orphan, Buffer.alloc(1));
   db.query.mockResolvedValueOnce({ rows: [pending, quarantined, verified, corrupt] });
   db.txQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({});
+  const verifiedBytes = vi.spyOn(envelope, "decrypt");
   expect(await successful(db.store.reconcile(context))).toEqual({
     pending: [pending.evidenceId],
     quarantined: [quarantined.evidenceId, corrupt.evidenceId],
     unreferenced: [orphan],
   });
+  expect(verifiedBytes.mock.results[0]?.value.every((byte: number) => byte === 0)).toBe(true);
+  verifiedBytes.mockRestore();
   expect(db.storage.read).toHaveBeenCalledTimes(2);
   expect(db.txQuery).toHaveBeenNthCalledWith(1, "SELECT quarantine_evidence($1,$2,$3,$4)", [
     corrupt.evidenceId,

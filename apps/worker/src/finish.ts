@@ -8,7 +8,7 @@ import {
   validateResult,
 } from "@ucap/core";
 import { EvidenceStore, MountedKeys } from "@ucap/evidence";
-import { pool, readAttempt, target } from "./dispatch.js";
+import { completionTarget, pool, readAttempt, target } from "./dispatch.js";
 
 const store = new EvidenceStore(pool, {
   directory: "/evidence",
@@ -53,18 +53,18 @@ async function finish() {
       retention: "synthetic-local",
       limitations: "Declarations only. No runtime or full-framework conclusion.",
     };
-    const prepared = await store.prepare(
-      { ...scope, assessmentId: jobId, purpose: "static.v1" },
-      Buffer.from(JSON.stringify({ manifest, result })),
-    );
+    const bytes = Buffer.from(JSON.stringify({ manifest, result }));
+    const prepared = await store
+      .prepare({ ...scope, assessmentId: jobId, purpose: "static.v1" }, bytes)
+      .finally(() => bytes.fill(0));
     await target(job);
     await transaction(pool, async (client) => {
+      await completionTarget(job, scope.organizationId, client);
       const id = await store.commit(client, prepared);
       await client.query(
         "INSERT INTO reports(assessment_id,evidence_id,manifest,outcomes) VALUES($1,$2,$3,$4)",
         [jobId, id, manifest, JSON.stringify(findings)],
       );
-      await target(job, client);
       await complete(client, jobId, fence);
     });
   } catch (err) {

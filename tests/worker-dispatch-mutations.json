@@ -109,7 +109,7 @@
   },
   {
     "id": "attempt-field-allowlist",
-    "before": "\n    Object.keys(message).some((key) => ![\"jobId\", \"fence\", \"imageId\", \"result\", \"error\"].includes(key))",
+    "before": "\n    Object.keys(message).some(\n      (key) => ![\"jobId\", \"fence\", \"imageId\", \"result\", \"error\"].includes(key),\n    )",
     "after": "\n    false",
     "expectedTest": "requires strict UUID string fields and only admitted launcher message properties"
   },
@@ -172,5 +172,29 @@
     "before": "  } catch {\n    throw Error(\"INVALID_RESULT\");\n  }",
     "after": "  } catch {\n    throw Error(\"other\");\n  }",
     "expectedTest": "rejects malformed encodings and enforces the exact aggregate byte limit"
+  },
+  {
+    "id": "completion-lock",
+    "before": "  await db.query(\"SELECT pg_advisory_xact_lock(hashtextextended($1::text,812))\", [organizationId]);\n",
+    "after": "",
+    "expectedTest": "fences completion with the same organization lock before live scope recheck"
+  },
+  {
+    "id": "completion-org-lock-key",
+    "before": "hashtextextended($1::text,812)",
+    "after": "hashtextextended($1::text,813)",
+    "expectedTest": "fences completion with the same organization lock before live scope recheck"
+  },
+  {
+    "id": "completion-org-binding",
+    "before": "[organizationId]);\n  const scope",
+    "after": "[job.jobId]);\n  const scope",
+    "expectedTest": "fences completion with the same organization lock before live scope recheck"
+  },
+  {
+    "id": "completion-live-org",
+    "before": "  if (scope.organizationId !== organizationId) throw Error(\"SCOPE_REVOKED\");\n",
+    "after": "",
+    "expectedTest": "fences completion with the same organization lock before live scope recheck"
   }
 ]

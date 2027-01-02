@@ -1,4 +1,5 @@
 import { createPool, profileFor, snapshot } from "@ucap/core";
+import type { PoolClient } from "pg";
 export const pool = createPool();
 export type Attempt = { jobId: string; fence: string };
 type Target = {
@@ -34,6 +35,15 @@ export async function target(job: Attempt, db: Pick<typeof pool, "query"> = pool
     throw Error("SCOPE_REVOKED");
   return scope;
 }
+// The caller is inside the short report publication transaction. Use the same
+// organization lock as access and team changes, then recheck live scope in a
+// separate statement so READ COMMITTED observes a revocation that won the lock.
+export async function completionTarget(job: Attempt, organizationId: string, db: PoolClient) {
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,812))", [organizationId]);
+  const scope = await target(job, db);
+  if (scope.organizationId !== organizationId) throw Error("SCOPE_REVOKED");
+  return scope;
+}
 export async function readAttempt(
   input: AsyncIterable<Buffer> = process.stdin,
 ): Promise<Attempt & { imageId?: unknown; result?: unknown; error?: unknown }> {
@@ -47,9 +57,7 @@ export async function readAttempt(
   }
   let message: unknown;
   try {
-    message = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(buffers)),
-    );
+    message = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(buffers)));
   } catch {
     throw Error("INVALID_RESULT");
   }
@@ -58,7 +66,9 @@ export async function readAttempt(
     !message ||
     typeof message !== "object" ||
     Array.isArray(message) ||
-    Object.keys(message).some((key) => !["jobId", "fence", "imageId", "result", "error"].includes(key))
+    Object.keys(message).some(
+      (key) => !["jobId", "fence", "imageId", "result", "error"].includes(key),
+    )
   )
     throw Error("INVALID_ATTEMPT");
   const attempt = message as Record<string, unknown>;

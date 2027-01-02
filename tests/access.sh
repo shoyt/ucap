@@ -157,8 +157,18 @@ request 403 POST "assessments/$job/approval" '{"ticket":"QA-12","version":1}' "$
 request 404 GET "assessments/$job/approval" '' "$reader_token"
 [[ $(sql 'SELECT count(*) FROM assessment_approvals') == 0 ]]
 echo 'PASS requester with explicit approval permission cannot approve own queued job'
-attempt=$(dc exec -T worker node apps/worker/dist/claim.js)
-[[ $(result=$attempt field jobId) == "$job" ]]
+claimed=$(dc exec -T worker node apps/worker/dist/claim.js)
+[[ $(result=$claimed field jobId) == "$job" ]]
+# Only the launcher identity crosses the worker command boundary; fixture and
+# digest are claim response metadata, never attempt request properties.
+attempt=$(python3 -c 'import json,sys; j=json.load(sys.stdin); print(json.dumps({k:j[k] for k in ("jobId","fence")}))' <<<"$claimed")
+org=$(sql "SELECT organization_id FROM assessments WHERE id='$job'")
+mkdir -p "${UCAP_RESULTS:-.local/console}"
+completion_probe() {
+  printf %s "$attempt" | dc exec -T worker node --input-type=module -e "$(cat tests/worker-completion-fence.mjs)" "$1" "$org" \
+    > "${UCAP_RESULTS:-.local/console}/worker-completion-$1.json"
+}
+completion_probe active
 heartbeat() { printf %s "$attempt" | dc exec -T worker node apps/worker/dist/heartbeat.js; }
 [[ $(heartbeat) == '{"active":true}' ]]
 key=$(uuid)
@@ -169,6 +179,8 @@ request 200 PUT "admin/teams/$team" "$update" "$admin"
 [[ $(field replayed) == True && $(field version) == 2 ]]
 [[ $(sql "SELECT count(*) FROM access_changes WHERE actor='$actor' AND request_key='$key' AND details ? 'expectedVersion'") == 1 ]]
 [[ $(heartbeat) == '{"active":false}' ]]
+completion_probe revoked
+echo 'PASS real PostgreSQL completion authorization lock excludes concurrent grant mutation until commit; committed revocation denied'
 failure=$(python3 -c 'import json,sys; print(json.dumps(dict(json.load(sys.stdin),error="SANDBOX_FAILED")))' <<<"$attempt")
 if printf %s "$failure" | dc exec -T worker node apps/worker/dist/finish.js; then exit 1; fi
 [[ $(sql "SELECT status||':'||error_code FROM jobs WHERE id='$job'") == failed:SCOPE_REVOKED ]]

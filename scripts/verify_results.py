@@ -1873,6 +1873,16 @@ def check_review_queue_race(folder):
             "Incomplete review queue session fence proof")
 
 
+def check_worker_completion_fence(folder):
+    for mode, proof in (("active", "exclusiveUntilCommit"), ("revoked", "committedRevocationDenied")):
+        report = json.loads((folder / f"worker-completion-{mode}.json").read_text())
+        expected = {"scope": "disposable-worker-completion-fence", "qualifies": False,
+                    "mode": mode, proof: True, "released": True}
+        require(report == expected and report["qualifies"] is False
+                and report[proof] is True and report["released"] is True,
+                "Incomplete worker completion fence proof")
+
+
 def check_identity_race(folder):
     report = json.loads((folder / "identity-race.json").read_text())
     expected = {
@@ -1902,6 +1912,7 @@ def required_outputs(catalog):
     names.append("project-guard.json")
     names.append("identity-race.json")
     names.append("review-queue-race.json")
+    names.extend(("worker-completion-active.json", "worker-completion-revoked.json"))
     names.append("source-pressure.json")
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
@@ -1979,6 +1990,7 @@ def main(folder):
     check_project_guard(folder)
     check_identity_race(folder)
     check_review_queue_race(folder)
+    check_worker_completion_fence(folder)
     check_source_pressure(folder)
     check_decision_inventory(folder)
     check_decision_trace(folder)

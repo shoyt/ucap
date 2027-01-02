@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { expect, it, vi } from "vitest";
-import { readAttempt, target } from "../apps/worker/src/dispatch.js";
+import { completionTarget, readAttempt, target } from "../apps/worker/src/dispatch.js";
 import { profileFor, snapshot } from "../packages/core/src/profile.js";
 
 const query = vi.hoisted(() => vi.fn());
@@ -82,6 +82,28 @@ it("binds the target to one live lease authorized actor and approved snapshot", 
   query.mockReset().mockResolvedValueOnce({ rows: [scopeFor("bad")] });
   expect(await successful(target(attempt))).toEqual(scopeFor("bad"));
   expect(query).toHaveBeenCalledTimes(1);
+});
+
+it("fences completion with the same organization lock before live scope recheck", async () => {
+  const scopedQuery = vi.fn();
+  const db = { query: scopedQuery } as unknown as PoolClient;
+  const row = scopeFor("good");
+  scopedQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({ rows: [row] });
+  expect(await successful(completionTarget(attempt, base.organizationId, db))).toEqual(row);
+  expect(scopedQuery).toHaveBeenNthCalledWith(
+    1,
+    "SELECT pg_advisory_xact_lock(hashtextextended($1::text,812))",
+    [base.organizationId],
+  );
+  expect(scopedQuery).toHaveBeenNthCalledWith(
+    2,
+    expect.stringContaining("j.lease_until>clock_timestamp()"),
+    [attempt.jobId, attempt.fence],
+  );
+  scopedQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({ rows: [] });
+  await denied(completionTarget(attempt, base.organizationId, db), "SCOPE_REVOKED");
+  scopedQuery.mockResolvedValueOnce({}).mockResolvedValueOnce({ rows: [row] });
+  await denied(completionTarget(attempt, randomUUID(), db), "SCOPE_REVOKED");
 });
 
 it("requires strict UUID string fields and only admitted launcher message properties", async () => {

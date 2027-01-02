@@ -400,5 +400,29 @@
     "before": "if (result.rowCount) await audit(db, scope, \"deleted\", scope, id);",
     "after": "await audit(db, scope, \"deleted\", scope, id);",
     "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  },
+  {
+    "id": "prepare-readback-clear",
+    "before": "    checked.fill(0);\n",
+    "after": "",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "read-denial-clear",
+    "before": "    } catch (err) {\n      bytes.fill(0);\n      throw err;\n    }",
+    "after": "    } catch (err) {\n      throw err;\n    }",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "reconcile-verified-clear",
+    "before": "          (await this.verify(row)).fill(0);",
+    "after": "          await this.verify(row);",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "stream-exact-end",
+    "before": "i < bytes.length; i += 65536",
+    "after": "i <= bytes.length; i += 65536",
+    "expectedTest": "gives stream consumers owned chunks and clears plaintext on closure"
   }
 ]
