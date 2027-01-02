@@ -75,6 +75,12 @@ def check_browser(folder):
                     and all(case[key] is True for key in
                             ("committed", "replayed", "fieldsFrozen", "tokenWithheld"))
                     for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
+    logout = json.loads((folder / "browser-session.json").read_text())
+    require(logout == {"scope": "disposable-browser-logout-response-loss",
+                       "actualServerRevocation": True, "warningVisible": True, "clientStateCleared": True}
+            and all(type(logout[key]) is bool for key in
+                    ("actualServerRevocation", "warningVisible", "clientStateCleared")),
+            "Incomplete browser session revocation proof")
 
 
 
@@ -1410,7 +1416,7 @@ def required_outputs(catalog):
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
-    names.append("editor-retry.json")
+    names.extend(("editor-retry.json", "browser-session.json"))
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)

@@ -19,7 +19,7 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Assets } from "./Assets";
 import { type Access, type Account, ApiError, api, failure, type Login, labels } from "./client";
@@ -66,7 +66,8 @@ function Credentials({
   notice: string;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(notice);
+  const [error, setError] = useState("");
+  const [dismissedNotice, setDismissedNotice] = useState<string>();
   const [workspace, setWorkspace] = useState("admin");
   const review = workspace === "review";
   const registry = workspace === "assets";
@@ -74,6 +75,7 @@ function Credentials({
     e.preventDefault();
     setBusy(true);
     setError("");
+    setDismissedNotice(notice);
     let session: Login | undefined;
     try {
       const data = new FormData(e.currentTarget);
@@ -86,7 +88,13 @@ function Credentials({
       start(session, access, registry);
     } catch (e) {
       setError(failure(e));
-      if (session) await api("session", session.token, "DELETE").catch(() => undefined);
+      if (session) {
+        await api("session", session.token, "DELETE").catch((revocation) => {
+          if (!(revocation instanceof ApiError && revocation.status === 401)) {
+            setError(`${failure(e)} Server revocation could not be confirmed.`);
+          }
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -122,6 +130,7 @@ function Credentials({
             onChange={(e) => {
               setWorkspace(e.target.value);
               setError("");
+              setDismissedNotice(notice);
             }}
           >
             <option value="admin">Access administration</option>
@@ -129,6 +138,9 @@ function Credentials({
             <option value="review">Assessment review</option>
           </select>
         </label>
+        {notice && notice !== dismissedNotice && (
+          <Alert severity={notice.includes("revocation") ? "warning" : "info"}>{notice}</Alert>
+        )}
         {error && <Alert severity="error">{error}</Alert>}
         <label>
           Username
@@ -600,6 +612,7 @@ function App() {
     registry: boolean;
   }>();
   const [notice, setNotice] = useState("");
+  const sessionEpoch = useRef(0);
   const [dark, setDark] = useState(false);
   const theme = useMemo(
     () =>
@@ -616,12 +629,16 @@ function App() {
   );
   const exit = useCallback(
     (reason: string) => {
+      const epoch = ++sessionEpoch.current;
       setNotice(reason);
       setSession(undefined);
-      if (session)
-        void api("session", session.login.token, "DELETE").catch(() =>
-          setNotice("Signed out here. Server revocation could not be confirmed."),
-        );
+      if (session) {
+        void api("session", session.login.token, "DELETE").catch((e) => {
+          if (sessionEpoch.current === epoch && !(e instanceof ApiError && e.status === 401)) {
+            setNotice("Signed out here. Server revocation could not be confirmed.");
+          }
+        });
+      }
     },
     [session],
   );
@@ -632,6 +649,7 @@ function App() {
     if (!session) return;
     const timeout = window.setTimeout(
       () => {
+        sessionEpoch.current++;
         setSession(undefined);
         setNotice("Session expired. Sign in again.");
       },
@@ -668,6 +686,7 @@ function App() {
         <Credentials
           notice={notice}
           start={(login, access, registry) => {
+            sessionEpoch.current++;
             setNotice("");
             setSession({ login, access, registry });
           }}

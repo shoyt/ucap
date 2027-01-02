@@ -248,8 +248,37 @@ try {
   await page.getByText("queued", { exact: true }).waitFor();
   await page.screenshot({ path: `${out}/assets-mobile.png`, fullPage: true });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // Commit the real server revocation, then deliberately lose its response.
+  // No bearer, body or response is retained in the trace.
+  let revocationCommitted = false;
+  await page.route(
+    "**/v1/session",
+    async (route) => {
+      assert.equal(route.request().method(), "DELETE");
+      const response = await route.fetch({ maxRedirects: 0 });
+      revocationCommitted = response.status() === 200;
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
   await click("Sign out");
   await page.getByLabel("Workspace").waitFor();
+  await page.getByText("Signed out here. Server revocation could not be confirmed.").waitFor();
+  assert.ok(revocationCommitted);
+  assert.equal(await button("Sign out").count(), 0);
+  assert(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length].every((n) => n === 0)),
+  );
+  await writeFile(
+    `${out}/browser-session.json`,
+    JSON.stringify({
+      scope: "disposable-browser-logout-response-loss",
+      actualServerRevocation: true,
+      warningVisible: true,
+      clientStateCleared: true,
+    }) + "\n",
+  );
+  console.log("PASS lost revocation response, visible warning and no retained client session");
   console.log(
     "PASS asset search, read-only controls, confirmed submission and persistent queued history",
   );
