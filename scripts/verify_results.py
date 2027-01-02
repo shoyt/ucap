@@ -238,6 +238,11 @@ def check_critical_credential_input_mutations(folder):
                            {"packages/identity/src/credentials.ts"})
 
 
+def check_critical_provision_mutations(folder):
+    check_critical_catalog(folder, "provision", "deploy/provision.mjs",
+                           "tests/provision-mutations.json", "tests/provision-invariants.test.mjs", set())
+
+
 def check_critical_recover_host_mutations(folder):
     check_critical_catalog(folder, "recover-host", "scripts/recover.py",
                            "tests/recover-host-mutations.json", "tests/recover-host.py",
@@ -1065,7 +1070,8 @@ def required_outputs(catalog):
                   "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json",
                   "critical-mutations-request.json", "critical-mutations-guidance.json",
                   "critical-mutations-profile.json", "critical-mutations-credential.json",
-                  "critical-mutations-credential-input.json", "critical-mutations-recover-host.json"))
+                  "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
+                  "critical-mutations-provision.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1096,6 +1102,7 @@ def main(folder):
     check_critical_credential_mutations(folder)
     check_critical_credential_input_mutations(folder)
     check_critical_recover_host_mutations(folder)
+    check_critical_provision_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_sdk_quick_coverage(folder)

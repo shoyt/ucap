@@ -55,6 +55,13 @@ const targets = {
     suite: "tests/credential-input.test.ts",
     catalog: "tests/credential-input-mutations.json",
   },
+  "critical-mutations-provision.json": {
+    id: "provision",
+    source: "deploy/provision.mjs",
+    dependencies: [],
+    suite: "tests/provision-invariants.test.mjs",
+    catalog: "tests/provision-mutations.json",
+  },
   "critical-mutations-profile.json": {
     id: "profile",
     source: "packages/core/src/profile.ts",
