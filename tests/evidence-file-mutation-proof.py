@@ -9,10 +9,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_sdk_client(self):
+        self.rejection_cases("sdk-client", "sdk/javascript/index.mjs",
+                             "tests/sdk-client-mutations.json", "tests/sdk-client-invariants.test.mjs",
+                             [], check_critical_sdk_client_mutations)
+
     def test_authenticator_adapter(self):
         self.rejection_cases("authenticator-adapter", "packages/identity/src/index.ts",
                              "tests/authenticator-adapter-mutations.json", "tests/authenticator-adapter.test.ts",

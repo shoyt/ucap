@@ -124,6 +124,10 @@ const targets = {
     ],
     suite: "tests/authenticator-adapter.test.ts",
   },
+  "sdk/javascript/index.mjs": {
+    dependencies: [],
+    suite: "tests/sdk-client-invariants.test.mjs",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

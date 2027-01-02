@@ -1,0 +1,290 @@
+[
+  {
+    "id": "origin-protocol",
+    "before": "      url.protocol !== \"http:\" ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-host",
+    "before": "      url.hostname !== \"127.0.0.1\" ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-path",
+    "before": "      url.pathname !== \"/v1\" ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-username",
+    "before": "      url.username ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-password",
+    "before": "      url.password ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-query",
+    "before": "      url.search ||\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "origin-fragment",
+    "before": "      url.hash\n",
+    "after": "      false\n",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "timeout-integer",
+    "before": "!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000",
+    "after": "timeoutMs < 1 || timeoutMs > 120000",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "timeout-minimum",
+    "before": "timeoutMs < 1 || timeoutMs > 120000",
+    "after": "timeoutMs < 0 || timeoutMs > 120000",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "timeout-maximum",
+    "before": "timeoutMs > 120000)",
+    "after": "timeoutMs > 120001)",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "bearer-type",
+    "before": "typeof token === \"string\" && bearerPattern.test(token)",
+    "after": "bearerPattern.test(token)",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "bearer-grammar",
+    "before": "typeof token === \"string\" && bearerPattern.test(token)",
+    "after": "typeof token === \"string\"",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "explicit-bearer",
+    "before": "    if (token !== undefined && !validToken(token)) throw new TypeError(\"Invalid bearer token\");\n",
+    "after": "",
+    "expectedTest": "rejects nonloopback credential destinations and invalid bearer or timeout input"
+  },
+  {
+    "id": "session-token",
+    "before": "    if (!validToken(session?.token)) throw new UcapError(200, \"INVALID_SESSION\");\n",
+    "after": "",
+    "expectedTest": "validates issued session tokens and removes them on unsuccessful logout"
+  },
+  {
+    "id": "login-no-ambient",
+    "before": "new Ucap({ ...options, token: undefined })",
+    "after": "new Ucap(options)",
+    "expectedTest": "validates issued session tokens and removes them on unsuccessful logout"
+  },
+  {
+    "id": "logout-clears",
+    "before": "      this.#token = undefined;\n",
+    "after": "",
+    "expectedTest": "validates issued session tokens and removes them on unsuccessful logout"
+  },
+  {
+    "id": "session-required",
+    "before": "    if (!this.#token && !(method === \"POST\" && path === \"session\"))\n      throw new UcapError(401, \"NO_SESSION\");\n",
+    "after": "",
+    "expectedTest": "validates issued session tokens and removes them on unsuccessful logout"
+  },
+  {
+    "id": "uuid-grammar",
+    "before": "typeof id !== \"string\" || !uuidPattern.test(id)",
+    "after": "typeof id !== \"string\"",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "uuid-type",
+    "before": "typeof id !== \"string\" || !uuidPattern.test(id)",
+    "after": "!uuidPattern.test(id)",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "exact-body",
+    "before": "const hasBody = body !== undefined;",
+    "after": "const hasBody = !!body;",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "exact-mutation-key",
+    "before": "\"Idempotency-Key\": uuid(key)",
+    "after": "\"Idempotency-Key\": key",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "cancel-version",
+    "before": "{ version }, signal);",
+    "after": "{ expectedVersion: version }, signal);",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "redirect",
+    "before": "      redirect: \"error\",",
+    "after": "      redirect: \"follow\",",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "ambient-credentials",
+    "before": "      credentials: \"omit\",",
+    "after": "      credentials: \"include\",",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "no-cache",
+    "before": "      cache: \"no-store\",",
+    "after": "      cache: \"default\",",
+    "expectedTest": "uses bounded UUID paths exact intent keys and version-only request bodies"
+  },
+  {
+    "id": "error-code",
+    "before": "publicCodes.has(value?.code) ? value.code : \"INVALID_RESPONSE\"",
+    "after": "value.code",
+    "expectedTest": "preserves remote status and limits error codes and correlation references"
+  },
+  {
+    "id": "error-reference",
+    "before": "typeof value?.correlationId === \"string\" && uuidPattern.test(value.correlationId)",
+    "after": "typeof value?.correlationId === \"string\"",
+    "expectedTest": "preserves remote status and limits error codes and correlation references"
+  },
+  {
+    "id": "http-status-preservation",
+    "before": "error instanceof SyntaxError || !response.ok",
+    "after": "error instanceof SyntaxError",
+    "expectedTest": "preserves remote status and limits error codes and correlation references"
+  },
+  {
+    "id": "retry-count",
+    "before": "          attempt ||\n",
+    "after": "",
+    "expectedTest": "retries only safe requests once and retains the identical request intent"
+  },
+  {
+    "id": "retry-safe-only",
+    "before": "(method !== \"GET\" && !key)",
+    "after": "(method !== \"GET\" || !key)",
+    "expectedTest": "retries only safe requests once and retains the identical request intent"
+  },
+  {
+    "id": "retry-transient",
+    "before": "[502, 503, 504].includes(e.status)",
+    "after": "[502, 504].includes(e.status)",
+    "expectedTest": "retries only safe requests once and retains the identical request intent"
+  },
+  {
+    "id": "retry-backoff",
+    "before": "await pause(200, bound);",
+    "after": "await pause(201, bound);",
+    "expectedTest": "retries only safe requests once and retains the identical request intent"
+  },
+  {
+    "id": "caller-cancel-reason",
+    "before": "    signal.throwIfAborted();\n",
+    "after": "",
+    "expectedTest": "bounds polling and preserves caller cancellation and unrelated timer errors"
+  },
+  {
+    "id": "wait-signal",
+    "before": "const bound = signal ? AbortSignal.any([signal, deadline]) : deadline;",
+    "after": "const bound = deadline;",
+    "expectedTest": "bounds polling and preserves caller cancellation and unrelated timer errors"
+  },
+  {
+    "id": "wait-limit",
+    "before": "timeoutMs > 3600000)",
+    "after": "timeoutMs > 3600001)",
+    "expectedTest": "bounds polling and preserves caller cancellation and unrelated timer errors"
+  },
+  {
+    "id": "wait-status",
+    "before": "[\"completed\", \"failed\", \"canceled\"].includes(status.status)",
+    "after": "[\"completed\", \"failed\"].includes(status.status)",
+    "expectedTest": "bounds polling and preserves caller cancellation and unrelated timer errors"
+  },
+  {
+    "id": "wait-backoff",
+    "before": "await pause(2000, bound);",
+    "after": "await pause(2001, bound);",
+    "expectedTest": "bounds polling and preserves caller cancellation and unrelated timer errors"
+  },
+  {
+    "id": "ci-receipt",
+    "before": ".some((field) => receipt[field] !== event[field])",
+    "after": ".every((field) => receipt[field] !== event[field])",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-assessment-id",
+    "before": "assessment.assessmentId !== receipt.id || ",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-assessment-asset",
+    "before": " || assessment.assetId !== assetId",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-manifest-assessment",
+    "before": "      manifest.assessmentId !== receipt.id ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-manifest-asset",
+    "before": "      manifest.assetId !== assetId ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-manifest-digest",
+    "before": "      manifest.snapshotDigest !== event.snapshotDigest ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-source-repository",
+    "before": "      manifest.source?.repositoryId !== event.repositoryId ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-source-commit",
+    "before": "      manifest.source?.commit !== event.commit ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-gate-vocabulary",
+    "before": "      ![\"pass\", \"blocked\"].includes(report.gate)",
+    "after": "      false",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-evidence-id",
+    "before": "      evidence.evidenceId !== report.evidenceId ||\n",
+    "after": "",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  },
+  {
+    "id": "ci-evidence-manifest",
+    "before": "      !isDeepStrictEqual(evidence.manifest, manifest)",
+    "after": "      false",
+    "expectedTest": "rejects mismatched CI receipts and terminal lineage or authenticated evidence"
+  }
+]

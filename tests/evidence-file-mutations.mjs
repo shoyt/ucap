@@ -20,6 +20,13 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-sdk-client.json": {
+    id: "sdk-client",
+    source: "sdk/javascript/index.mjs",
+    dependencies: [],
+    suite: "tests/sdk-client-invariants.test.mjs",
+    catalog: "tests/sdk-client-mutations.json",
+  },
   "critical-mutations-authenticator-adapter.json": {
     id: "authenticator-adapter",
     source: "packages/identity/src/index.ts",
