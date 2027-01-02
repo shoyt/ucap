@@ -61,6 +61,7 @@ jobs:
           python3 -I -B tests/rotation-retry-proof.py
           python3 -I -B tests/governance-retry-proof.py
           python3 -I -B tests/approval-retry-proof.py
+          python3 -I -B tests/asset-retry-proof.py
           python3 -I -B tests/source-pressure-proof.py
           node tests/evidence-file-mutations.mjs results/critical-mutations-worker-rotation.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-http-boundary.json

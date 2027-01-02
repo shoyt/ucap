@@ -6,7 +6,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import { Boxes, Moon, RefreshCw, Sun } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, failure } from "./client";
+import { ApiError, api, assessmentReceipt, failure } from "./client";
 import { Report } from "./Reviewer";
 import "./review.css";
 
@@ -51,7 +51,7 @@ export function Assets({ token, exit, dark, toggle }: Props) {
   const [refresh, reload] = useState({ preserve: "" });
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [pending, setPending] = useState<{ id: string; key: string }>();
+  const [pending, setPending] = useState<{ id: string; key: string; uncertain: boolean }>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
@@ -84,17 +84,25 @@ export function Assets({ token, exit, dark, toggle }: Props) {
     setError("");
     reload({ preserve });
   }
+  function dismissPending() {
+    if (!pending) return;
+    setPending(undefined);
+    // Do not enable a new submission on stale history after ambiguous delivery.
+    if (pending.uncertain) update(pending.id);
+  }
   async function start() {
     if (!asset?.canStart || !pending || pending.id !== asset.assetId || busy) return;
     setBusy(true);
     setError("");
     try {
-      const { id } = await api<{ id: string }>(
-        `assets/${asset.assetId}/assessments`,
-        token,
-        "POST",
-        undefined,
-        pending.key,
+      const id = assessmentReceipt(
+        await api<unknown>(
+          `assets/${asset.assetId}/assessments`,
+          token,
+          "POST",
+          undefined,
+          pending.key,
+        ),
       );
       setNote(`Assessment request accepted for ${asset.name}. Reference ${id}`);
       setPending(undefined);
@@ -106,7 +114,14 @@ export function Assets({ token, exit, dark, toggle }: Props) {
         setPending(undefined);
         setData(undefined);
         setError("Access changed. Refresh the registry.");
-      } else setError(failure(e));
+      } else if (e instanceof ApiError && e.code === "IDEMPOTENCY_CONFLICT") {
+        setPending(undefined);
+        setData(undefined);
+        setError(failure(e));
+      } else {
+        setPending({ ...pending, uncertain: true });
+        setError(failure(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -228,14 +243,15 @@ export function Assets({ token, exit, dark, toggle }: Props) {
                       {pending?.id === asset.assetId ? (
                         <>
                           <p>
-                            Queue a read-only assessment of this pinned snapshot? Retrying this
-                            request uses the same reference.
+                            {pending.uncertain
+                              ? "The previous outcome is uncertain. Retry the original request, or dismiss and refresh history before starting another assessment."
+                              : "Queue a read-only assessment of this pinned snapshot? Retrying this request uses the same reference."}
                           </p>
                           <Button disabled={busy} variant="contained" onClick={start}>
                             Queue assessment
                           </Button>
-                          <Button disabled={busy} onClick={() => setPending(undefined)}>
-                            Dismiss
+                          <Button disabled={busy} onClick={dismissPending}>
+                            {pending.uncertain ? "Dismiss and refresh" : "Dismiss"}
                           </Button>
                         </>
                       ) : (
@@ -244,7 +260,11 @@ export function Assets({ token, exit, dark, toggle }: Props) {
                           disabled={!!pending}
                           onClick={() => {
                             setNote("");
-                            setPending({ id: asset.assetId, key: crypto.randomUUID() });
+                            setPending({
+                              id: asset.assetId,
+                              key: crypto.randomUUID(),
+                              uncertain: false,
+                            });
                           }}
                         >
                           Start assessment
@@ -253,8 +273,10 @@ export function Assets({ token, exit, dark, toggle }: Props) {
                     </div>
                   )}
                   {pending && pending.id !== asset.assetId && (
-                    <Alert severity="info" onClose={() => setPending(undefined)}>
-                      Another asset has a pending confirmation. Dismiss this notice to clear it.
+                    <Alert severity="info" onClose={dismissPending}>
+                      {pending.uncertain
+                        ? "Another asset has an uncertain request. Dismiss this notice to refresh its history."
+                        : "Another asset has a pending confirmation. Dismiss this notice to clear it."}
                     </Alert>
                   )}
                   <h3>Assessment history</h3>

@@ -156,6 +156,16 @@ export function versionReceipt(value: unknown, previous: number, expectedId?: st
   return { id: row.id, version: row.version as number, replayed: row.replayed };
 }
 
+// A successful HTTP status alone does not prove a queued job identity.
+export function assessmentReceipt(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid assessment receipt");
+  const row = value as Record<string, unknown>;
+  if (Object.keys(row).length !== 1 || typeof row.id !== "string" || !correlation.test(row.id))
+    throw Error("Invalid assessment receipt");
+  return row.id;
+}
+
 function errorCode(value: unknown) {
   return typeof value === "string" && Object.hasOwn(messages, value) ? value : "UNKNOWN";
 }

@@ -58,6 +58,7 @@ python3 -I -B tests/worker-completion-proof.py
 python3 -I -B tests/rotation-retry-proof.py
 python3 -I -B tests/governance-retry-proof.py
 python3 -I -B tests/approval-retry-proof.py
+python3 -I -B tests/asset-retry-proof.py
 python3 -I -B tests/source-pressure-proof.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"

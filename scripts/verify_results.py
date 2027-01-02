@@ -67,6 +67,17 @@ def check_browser_session(folder):
             "Incomplete browser session revocation proof")
 
 
+def check_asset_retry(folder):
+    proof = json.loads((folder / "asset-retry.json").read_text())
+    require(proof == {"scope": "disposable-browser-asset-response-loss",
+                      "registryReadWithheld": True, "recoveredRead": True, "confirmationScoped": True,
+                      "posts": 3, "exactReplay": True, "malformedReceiptRefused": True,
+                      "abandonRefreshRequired": True, "newHistoryEntries": 1, "databaseExactlyOne": True}
+            and type(proof["posts"]) is int and type(proof["newHistoryEntries"]) is int
+            and all(proof[key] is True for key in proof if key not in ("scope", "posts", "newHistoryEntries")),
+            "Incomplete browser asset exact-retry proof")
+
+
 def check_approval_retry(folder):
     proof = json.loads((folder / "approval-retry.json").read_text())
     require(proof == {"scope": "disposable-browser-approval-response-loss",
@@ -139,14 +150,7 @@ def check_browser(folder):
     check_rotation_retry(folder)
     check_governance_retry(folder)
     check_approval_retry(folder)
-    queue = json.loads((folder / "asset-retry.json").read_text())
-    require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
-                      "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,
-                      "newHistoryEntries": 1}
-            and type(queue["newHistoryEntries"]) is int
-            and all(type(queue[key]) is bool for key in
-                    ("registryReadWithheld", "recoveredRead", "confirmationScoped", "exactReplay")),
-            "Incomplete browser asset exact-retry proof")
+    check_asset_retry(folder)
 
 
 

@@ -169,8 +169,8 @@
   },
   {
     "id": "mutation-receipt-id-type",
-    "before": "typeof row.id !== \"string\" ||",
-    "after": "false ||",
+    "before": "    typeof row.id !== \"string\" ||\n    !correlation.test(row.id) ||",
+    "after": "    false ||\n    !correlation.test(row.id) ||",
     "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
   },
   {
@@ -196,5 +196,35 @@
     "before": "typeof row.replayed !== \"boolean\"",
     "after": "false",
     "expectedTest": "requires an exact next-version mutation receipt and optional known resource identity"
+  },
+  {
+    "id": "assessment-receipt-object",
+    "before": "if (!value || typeof value !== \"object\" || Array.isArray(value))\n    throw Error(\"Invalid assessment receipt\");",
+    "after": "if (!value || typeof value !== \"object\")\n    throw Error(\"Invalid assessment receipt\");",
+    "expectedTest": "requires an exact assessment receipt before confirming a queued request"
+  },
+  {
+    "id": "assessment-receipt-exact-fields",
+    "before": "Object.keys(row).length !== 1 || typeof row.id !== \"string\" || !correlation.test(row.id)",
+    "after": "Object.keys(row).length < 1 || typeof row.id !== \"string\" || !correlation.test(row.id)",
+    "expectedTest": "requires an exact assessment receipt before confirming a queued request"
+  },
+  {
+    "id": "assessment-receipt-id-type",
+    "before": "Object.keys(row).length !== 1 || typeof row.id !== \"string\" || !correlation.test(row.id)",
+    "after": "Object.keys(row).length !== 1 || !correlation.test(String(row.id))",
+    "expectedTest": "requires an exact assessment receipt before confirming a queued request"
+  },
+  {
+    "id": "assessment-receipt-id-format",
+    "before": "Object.keys(row).length !== 1 || typeof row.id !== \"string\" || !correlation.test(row.id)",
+    "after": "Object.keys(row).length !== 1 || typeof row.id !== \"string\"",
+    "expectedTest": "requires an exact assessment receipt before confirming a queued request"
+  },
+  {
+    "id": "assessment-receipt-value",
+    "before": "return row.id;",
+    "after": "return \"unrelated-id\";",
+    "expectedTest": "requires an exact assessment receipt before confirming a queued request"
   }
 ]

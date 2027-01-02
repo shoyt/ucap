@@ -269,7 +269,20 @@ runner=node
 if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]; then
   runner='/mnt/c/Program Files/nodejs/node.exe'
 fi
+before_queue=$(sql "SELECT count(*) FROM assessments WHERE asset_id='$second'")
 printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"
+after_queue=$(sql "SELECT count(*) FROM assessments WHERE asset_id='$second'")
+[[ $after_queue == "$((before_queue + 1))" ]]
+python3 -I -B - "${UCAP_RESULTS:-.local/console}/asset-retry.json" <<'PYPROOF'
+import json,sys
+from pathlib import Path
+path=Path(sys.argv[1])
+proof=json.loads(path.read_text())
+assert "databaseExactlyOne" not in proof
+proof["databaseExactlyOne"]=True
+path.write_text(json.dumps(proof)+"\n")
+PYPROOF
+echo 'PASS exactly one durable assessment for three delivered requests and aborted new intent'
 if [[ -n ${UCAP_DECISION_BROWSER_DIR:-} ]]; then
   printf %s "$credentials" | "$runner" apps/web/decision-browser.mjs "$base" \
     "${UCAP_RESULTS:?}" access "$UCAP_DECISION_BROWSER_DIR"

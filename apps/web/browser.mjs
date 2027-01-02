@@ -431,6 +431,7 @@ try {
   let acceptedId;
   let requestCount = 0;
   let exactReplay = false;
+  let malformedReceiptRefused = false;
   const queuePattern = "**/v1/assets/*/assessments";
   const loseQueueResponse = async (route) => {
     assert.equal(route.request().method(), "POST");
@@ -445,8 +446,10 @@ try {
       assert.ok(originalKey && typeof acceptedId === "string");
       await route.abort("connectionreset");
     } else {
-      assert.ok(requestCount === 2 && originalKey === key && acceptedId === result.id);
-      exactReplay = true;
+      assert.ok(requestCount <= 3 && originalKey === key && acceptedId === result.id);
+      if (requestCount === 2)
+        return route.fulfill({ status: 200, json: { id: "invalid-public-receipt-id" } });
+      exactReplay = requestCount === 3;
       await route.fulfill({ response });
     }
   };
@@ -455,26 +458,60 @@ try {
     await click("Queue assessment");
     await page.getByText(/Connection interrupted/).waitFor();
     assert.equal(await page.getByText(/Assessment request accepted for Invoices/).count(), 0);
+    await button("Dismiss and refresh").waitFor();
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" && response.url().endsWith("/assessments"),
+      ),
+      click("Queue assessment"),
+    ]);
+    await page.getByText(/Connection interrupted/).waitFor();
+    await button("Dismiss and refresh").waitFor();
+    assert.equal(await page.getByText(/Assessment request accepted for Invoices/).count(), 0);
+    assert.equal(await button("Start assessment").count(), 0);
+    assert.ok(requestCount === 2);
+    malformedReceiptRefused = true;
     await click("Queue assessment");
     await page.getByText(/Assessment request accepted for Invoices/).waitFor();
     await page.getByText("queued", { exact: true }).waitFor();
-    assert.ok(exactReplay && requestCount === 2);
+    assert.ok(exactReplay && requestCount === 3);
     assert.equal(await history.count(), priorRequests + 1);
   } finally {
     await page.unroute(queuePattern, loseQueueResponse);
   }
+  // A new controlled delivery fails before forwarding. Dismissing an uncertain
+  // request must force an actual read and withhold new mutation controls until it succeeds.
+  await click("Start assessment");
+  await page.route(queuePattern, (route) => route.abort("connectionreset"), { times: 1 });
+  await click("Queue assessment");
+  await button("Dismiss and refresh").waitFor();
+  await page.route("**/v1/assets", (route) => route.abort("connectionreset"), { times: 1 });
+  await click("Dismiss and refresh");
+  await page.getByText(/Connection interrupted/).waitFor();
+  assert.equal(await button("Start assessment").count(), 0);
+  assert.equal(await button("Queue assessment").count(), 0);
+  await click("Refresh assets");
+  await page.getByText("queued", { exact: true }).waitFor();
+  assert.equal(await history.count(), priorRequests + 1);
+  assert.ok(!(await button("Start assessment").isDisabled()));
   await writeFile(
     `${out}/asset-retry.json`,
-    JSON.stringify({
+    `${JSON.stringify({
       scope: "disposable-browser-asset-response-loss",
       registryReadWithheld: true,
       recoveredRead: true,
       confirmationScoped: true,
-      exactReplay: true,
+      posts: requestCount,
+      exactReplay,
+      malformedReceiptRefused,
+      abandonRefreshRequired: true,
       newHistoryEntries: 1,
-    }) + "\n",
+    })}\n`,
   );
-  console.log("PASS interrupted registry read, scoped confirmation and exact queue replay");
+  console.log(
+    "PASS interrupted registry read, scoped confirmation, malformed receipt refusal and exact queue replay",
+  );
   const summary = page.getByRole("region", { name: "Latest assessment requests" });
   await summary.getByRole("button", { name: "In progress 1" }).click();
   await summary.getByRole("button", { name: "Completed 0" }).click();

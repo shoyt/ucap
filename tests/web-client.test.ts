@@ -1,5 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, api, approvalReceipt, failure, versionReceipt } from "../apps/web/src/client.js";
+import {
+  ApiError,
+  api,
+  approvalReceipt,
+  assessmentReceipt,
+  failure,
+  versionReceipt,
+} from "../apps/web/src/client.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -263,4 +270,28 @@ it("requires an exact next-version mutation receipt and optional known resource 
   expect(() => versionReceipt(receipt, 7, "23456789-1234-1234-1234-123456789abc")).toThrow(
     "Invalid mutation receipt",
   );
+});
+
+it("requires an exact assessment receipt before confirming a queued request", () => {
+  const receipt = { id: reference };
+  expect(() => assessmentReceipt(receipt)).not.toThrow();
+  expect(assessmentReceipt(receipt)).toBe(reference);
+  for (const invalid of [
+    null,
+    undefined,
+    1,
+    "invalid",
+    [],
+    Object.assign([], receipt),
+    {},
+    { id: null },
+    { id: 7 },
+    { id: [reference] },
+    { id: "short" },
+    { id: `${reference}extra` },
+    { id: reference.toUpperCase() },
+    { ...receipt, version: 1 },
+    { ...receipt, token: "unexpected" },
+  ])
+    expect(() => assessmentReceipt(invalid)).toThrow("Invalid assessment receipt");
 });
