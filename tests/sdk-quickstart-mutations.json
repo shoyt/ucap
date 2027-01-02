@@ -1,0 +1,224 @@
+[
+  {
+    "id": "port-bound",
+    "before": "Number(port) > 65535",
+    "after": "false",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "extra-args",
+    "before": "|| extra.length)",
+    "after": "|| false)",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "explicit-read-only",
+    "before": "operation === \"submit\" && id === \"--authorize-read-only\"",
+    "after": "operation === \"submit\"",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "gate-id",
+    "before": "typeof id === \"string\" && uuid.test(id)",
+    "after": "typeof id === \"string\"",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "gate-extra",
+    "before": "if (gate && key !== undefined)",
+    "after": "if (false)",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "key-count",
+    "before": "keys.length !== 2 ||",
+    "after": "false ||",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "key-format",
+    "before": "!keys.every((value) => uuid.test(value)) ||",
+    "after": "false ||",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "key-distinct",
+    "before": "keys[0] === keys[1]",
+    "after": "false",
+    "expectedTest": "refuses invalid destinations arguments and keys before reading input"
+  },
+  {
+    "id": "interactive",
+    "before": "if (stdin.isTTY)",
+    "after": "if (false)",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "bounded-input",
+    "before": "if (size > 8192)",
+    "after": "if (false)",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "bounded-edge",
+    "before": "if (size > 8192)",
+    "after": "if (size >= 8192)",
+    "expectedTest": "submits the pinned read-only fixture using two distinct request keys"
+  },
+  {
+    "id": "utf8-fatal",
+    "before": "{ fatal: true }",
+    "after": "{ fatal: false }",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "closed-credential-fields",
+    "before": "Object.keys(credentials).some(\n      (field) => ![\"username\", \"password\", \"provider\"].includes(field),\n    ) ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "local-credential",
+    "before": "(credentials.provider !== undefined && credentials.provider !== \"local\") ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "credential-user-type",
+    "before": "typeof credentials.username !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "credential-user-format",
+    "before": "!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(credentials.username) ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "credential-password-type",
+    "before": "typeof credentials.password !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "credential-minimum",
+    "before": "credentials.password.length < 1 ||",
+    "after": "false ||",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "credential-maximum",
+    "before": "credentials.password.length > 128",
+    "after": "false",
+    "expectedTest": "bounds input and rejects malformed or nonlocal credentials"
+  },
+  {
+    "id": "read-only-authorization",
+    "before": "authorizeReadOnly: true",
+    "after": "authorizeReadOnly: false",
+    "expectedTest": "submits the pinned read-only fixture using two distinct request keys"
+  },
+  {
+    "id": "receipt-exact",
+    "before": "Object.keys(value).length !== 1 ||",
+    "after": "false ||",
+    "expectedTest": "refuses ambiguous resource receipts and logs out without success"
+  },
+  {
+    "id": "receipt-type",
+    "before": "typeof value.id !== \"string\" ||",
+    "after": "false ||",
+    "expectedTest": "refuses ambiguous resource receipts and logs out without success"
+  },
+  {
+    "id": "receipt-format",
+    "before": "!uuid.test(value.id)",
+    "after": "false",
+    "expectedTest": "refuses ambiguous resource receipts and logs out without success"
+  },
+  {
+    "id": "report-gate",
+    "before": "job.report.gate === \"pass\" &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "assessment-binding",
+    "before": "job.assessmentId === id &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "asset-format",
+    "before": "uuid.test(job.assetId) &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "manifest-assessment",
+    "before": "manifest?.assessmentId === id &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "manifest-asset",
+    "before": "manifest.assetId === job.assetId &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "evidence-identity",
+    "before": "evidence.evidenceId === job.report.evidenceId &&",
+    "after": "true &&",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "evidence-manifest",
+    "before": "isDeepStrictEqual(evidence.manifest, manifest)",
+    "after": "true",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "blocked-exit",
+    "before": "if (!passed) exit = 1;",
+    "after": "if (!passed) exit = 0;",
+    "expectedTest": "binds the requested assessment asset and full evidence manifest"
+  },
+  {
+    "id": "completed-report",
+    "before": "if (job.status !== \"completed\" || !job.report)",
+    "after": "if (!job.report)",
+    "expectedTest": "rejects failed jobs missing reports and invalid findings"
+  },
+  {
+    "id": "findings",
+    "before": "if (!Array.isArray(job.report.findings))",
+    "after": "if (false)",
+    "expectedTest": "rejects failed jobs missing reports and invalid findings"
+  },
+  {
+    "id": "logout",
+    "before": "await client.logout();",
+    "after": "void client;",
+    "expectedTest": "withholds successful output until logout and never retries login"
+  },
+  {
+    "id": "output-before-logout",
+    "before": "  } finally {\n    await client.logout();\n  }\n  // Do not publish a successful receipt or gate if session cleanup failed.\n  output.log(JSON.stringify(result));",
+    "after": "    output.log(JSON.stringify(result));\n  } finally {\n    await client.logout();\n  }",
+    "expectedTest": "withholds successful output until logout and never retries login"
+  },
+  {
+    "id": "native-entry",
+    "before": "if (import.meta.main)",
+    "after": "if (false)",
+    "expectedTest": "uses the actual native command exit boundary and redacts invalid input"
+  },
+  {
+    "id": "native-exit",
+    "before": "process.exitCode = 2;",
+    "after": "process.exitCode = 0;",
+    "expectedTest": "uses the actual native command exit boundary and redacts invalid input"
+  }
+]

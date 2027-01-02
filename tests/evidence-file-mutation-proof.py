@@ -9,10 +9,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations, check_critical_runner_status_mutations, check_critical_worker_rotation_mutations, check_critical_http_boundary_mutations, check_critical_worker_claim_mutations, check_critical_worker_heartbeat_mutations, check_critical_worker_health_mutations, check_critical_worker_resident_mutations, check_critical_core_pool_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations, check_critical_runner_status_mutations, check_critical_worker_rotation_mutations, check_critical_http_boundary_mutations, check_critical_worker_claim_mutations, check_critical_worker_heartbeat_mutations, check_critical_worker_health_mutations, check_critical_worker_resident_mutations, check_critical_core_pool_mutations, check_critical_sdk_quickstart_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_sdk_quickstart(self):
+        self.rejection_cases("sdk-quickstart", "sdk/javascript/quickstart.mjs",
+                             "tests/sdk-quickstart-mutations.json", "tests/sdk-quickstart-invariants.test.mjs",
+                             ["sdk/javascript/index.mjs"], check_critical_sdk_quickstart_mutations)
+
     def test_core_pool(self):
         self.rejection_cases("core-pool", "packages/core/src/index.ts",
                              "tests/core-pool-mutations.json", "tests/core-pool-invariants.test.ts",

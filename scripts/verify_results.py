@@ -307,6 +307,12 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_sdk_quickstart_mutations(folder):
+    check_critical_catalog(folder, "sdk-quickstart", "sdk/javascript/quickstart.mjs",
+                           "tests/sdk-quickstart-mutations.json", "tests/sdk-quickstart-invariants.test.mjs",
+                           {"sdk/javascript/index.mjs"})
+
+
 def check_critical_core_pool_mutations(folder):
     check_critical_catalog(folder, "core-pool", "packages/core/src/index.ts",
                            "tests/core-pool-mutations.json", "tests/core-pool-invariants.test.ts",
@@ -1914,6 +1920,10 @@ GENERAL_TARGETS = {
         "contracts/repository-sources.json",
         "tests/core-pool-invariants.test.ts",
     ),
+    "sdk/javascript/quickstart.mjs": (
+        "sdk/javascript/index.mjs",
+        "tests/sdk-quickstart-invariants.test.mjs",
+    ),
 }
 
 
@@ -2134,7 +2144,8 @@ def required_outputs(catalog):
                   "critical-mutations-worker-claim.json",
                   "critical-mutations-worker-heartbeat.json",
                   "critical-mutations-worker-health.json",
-                  "critical-mutations-worker-resident.json", "critical-mutations-core-pool.json"))
+                  "critical-mutations-worker-resident.json", "critical-mutations-core-pool.json",
+                  "critical-mutations-sdk-quickstart.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -2174,6 +2185,7 @@ def main(folder):
     check_critical_worker_health_mutations(folder)
     check_critical_worker_resident_mutations(folder)
     check_critical_core_pool_mutations(folder)
+    check_critical_sdk_quickstart_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

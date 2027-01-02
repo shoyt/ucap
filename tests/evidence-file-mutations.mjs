@@ -20,6 +20,13 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-sdk-quickstart.json": {
+    id: "sdk-quickstart",
+    source: "sdk/javascript/quickstart.mjs",
+    dependencies: ["sdk/javascript/index.mjs"],
+    suite: "tests/sdk-quickstart-invariants.test.mjs",
+    catalog: "tests/sdk-quickstart-mutations.json",
+  },
   "critical-mutations-core-pool.json": {
     id: "core-pool",
     source: "packages/core/src/index.ts",

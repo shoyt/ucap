@@ -52,6 +52,7 @@ sites = {
     paths[26]: [("boolean", "false", "true")],
     paths[27]: [("operator", "!==", "===")],
     paths[28]: [("operator", "===", "!==")],
+    paths[29]: [("operator", "!==", "===")],
 }
 unit = {"sourceFiles": len(paths), "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,

@@ -205,6 +205,10 @@ const targets = {
     ],
     suite: "tests/core-pool-invariants.test.ts",
   },
+  "sdk/javascript/quickstart.mjs": {
+    dependencies: ["sdk/javascript/index.mjs"],
+    suite: "tests/sdk-quickstart-invariants.test.mjs",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

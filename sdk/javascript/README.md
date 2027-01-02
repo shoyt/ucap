@@ -20,7 +20,7 @@ bash scripts/assess.sh
 node sdk/javascript/quickstart.mjs "$base" gate "$ASSESSMENT_ID" < "$UCAP_LOGIN_FILE"
 ```
 
-The launcher processes the next queued job. Use a fresh queue for this example. The gate waits up to two minutes. Exit 0 requires a passing report and matching retrieved evidence. Exit 1 means the report was blocked or inconsistent. Exit 2 means the check did not complete. Treat all nonzero exits as a failed CI check. The disposable system suite automates the example and checks both passing and blocked results.
+The quickstart accepts only its documented literal loopback URL and exact arguments. It checks both request IDs and explicit read-only authorization before reading the local login, limits strict UTF-8 standard input to 8 KiB, refuses an interactive terminal and rejects unexpected credential fields. It emits no successful result unless logout completes; gate success requires the complete retrieved evidence manifest to match the bound report. The launcher processes the next queued job. Use a fresh queue for this example. The gate waits up to two minutes. Exit 0 requires a passing report and matching retrieved evidence. Exit 1 means the report was blocked or inconsistent. Exit 2 means the check did not complete. Treat all nonzero exits as a failed CI check. The disposable system suite automates the example and checks both passing and blocked results.
 
 ## Application use
 
