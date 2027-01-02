@@ -13,16 +13,15 @@ The trusted installer provisions a deterministic local bare SHA-1 Git
 store at `.local/git-good.git` from the previously approved good fixture.
 Existing stores are validated, not reset, overwritten or repaired.
 Provisioning is synthetic only. The launcher reads precisely the pinned
-loose commit, tree and three permitted regular file blobs, verifying Git
+commit, tree and three permitted regular file blobs from loose objects or one self-contained bounded pack, verifying Git
 object headers and IDs, the SHA-256 of the commit and the combined SHA-256
 of the actual content. It never reads refs, follows repository-configured
 alternates, invokes Git hooks/filters, checks out content, fetches a
-remote, extracts an archive or executes source code. Compressed and
+remote, extracts an archive or executes source code. A pack index is not consulted. Compressed and
 decompressed object sizes are bounded. Unknown tree entries, symlinks,
 gitlinks/submodules, executable mode, hard links, traversal, malformed
-objects, unapproved content or missing objects fail closed. Pack files,
-Git LFS, nested trees and arbitrary paths are deliberately unsupported in
-this synthetic adapter. A real source adapter for broader authorized
+objects, unapproved content or missing objects fail closed. Git LFS, nested trees and arbitrary paths are deliberately unsupported in
+this synthetic adapter. One self-contained SHA-1 pack (v2/v3) is accepted only if it contains exactly the pinned commit/tree/blob set. The parser verifies the pack checksum and filename, individual object IDs and authorized SHA-256 content, caps compressed bytes at 8 MiB, individual expansion at 1 MiB, aggregate expansion at 16 MiB, objects at 64 and delta depth at 8. It rejects thin packs, forward-reference deltas, invalid copy ranges, extra objects and corrupted packs without following an index or alternate store. These are deliberately narrow bounds, not unrestricted repository support. A real source adapter for broader authorized
 repositories requires a separately qualified isolated fetch/object
 reader and explicit scope, size, credentials and egress policies.
 
@@ -48,7 +47,6 @@ historical observation for the new revision.
 The cloud integration test compares the independent sandbox evaluation,
 actual API-backed evidence and manifest pin for this additional source.
 Local tests also independently read the synthetic Git commit with Git,
-tamper with compressed objects and paths, and demonstrate refusal to
+tamper with compressed objects and paths, read an independently Git-produced pack through the trusted launcher staging path, exercise both delta encodings and malformed packs, and demonstrate refusal to
 follow refs, alternate object stores or repair corrupt sources.
-The actual hosted candidate must pass before qualification. Signed
-CI events and networked source ingestion remain separate feature gates.
+The actual hosted candidate must pass before qualification. Signed CI events have a separate [integration](ci-integration.md); networked source ingestion and representative live CI remain separate feature gates.

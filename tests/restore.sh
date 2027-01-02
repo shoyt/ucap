@@ -183,12 +183,13 @@ JS
   local output=${UCAP_RESULTS:-.local/$scenario}
   mkdir -p "$output"
   python3 -I -B - "$scenario" "$total" "$retained" "$snapshot_start" "$snapshot_end" \
-    "$recovery_start" "$checked" "$reads_done" "$rotation_done" > "$output/restore-$scenario.json" <<'PYTHON'
+    "$recovery_start" "$checked" "$reads_done" "$rotation_done" "$ids" > "$output/restore-$scenario.json" <<'PYTHON'
 import json, sys
-total, retained, start, end, recovery, checked, reads, rotation = map(int, sys.argv[2:])
+total, retained, start, end, recovery, checked, reads, rotation = map(int, sys.argv[2:10])
 print(json.dumps({
     "scenario": sys.argv[1], "scope": "synthetic same-host recovery",
     "verifiedObjects": total, "retained": retained,
+    "publicEvidenceIds": sorted(sys.argv[10].split()),
     "incompleteRejected": ["database", "objects", "keys"],
     "snapshotMs": end - start, "validationMs": checked - recovery,
     "verifiedReadsMs": reads - recovery, "rotationCompleteMs": rotation - recovery,

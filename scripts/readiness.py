@@ -79,10 +79,15 @@ def check_load(data, revision, evaluator):
                 "Unexpected load service limits")
 
 
-def check_restore(data, scenario, log):
-    total, retained = {"system": (8, 0), "access": (11, 1)}[scenario]
+def check_restore(data, scenario, log, expected_public):
+    # Derive system recovery coverage from separately verified fixture
+    # evidence identities, not from a hardcoded fixture cardinality or the
+    # recovery result's own claimed total.
+    require(len(expected_public) == len(set(expected_public)), "Duplicate expected evidence identity")
+    total, retained = {"system": (len(expected_public), 0), "access": (11, 1)}[scenario]
     require(data["scenario"] == scenario and data["scope"] == "synthetic same-host recovery"
             and data["verifiedObjects"] == total and data["retained"] == retained
+            and data["publicEvidenceIds"] == sorted(expected_public if scenario == "system" else [])
             and data["incompleteRejected"] == ["database", "objects", "keys"],
             "Unexpected recovery coverage")
     times = [data[key] for key in ("snapshotMs", "validationMs", "verifiedReadsMs", "rotationCompleteMs")]
@@ -91,7 +96,7 @@ def check_restore(data, scenario, log):
     required = [
         "PASS incomplete database, object and key archives rejected before restore",
         "PASS encrypted snapshots and separate key recovery credentials",
-        ("PASS restored history, approvals, governance and 8 public evidence responses"
+        (f"PASS restored history, approvals, governance and {total} public evidence responses"
          if scenario == "system" else "PASS restored 11 synthetic reads across both key versions"),
         "PASS restored deployment rejected the source session and accepted fresh login",
         f"PASS independent restored rotation completed for {total} objects with {retained} retained",

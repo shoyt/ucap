@@ -1,8 +1,8 @@
 """Read a pinned, bounded synthetic Git repository without invoking Git.
 
-Only loose SHA-1 objects in one approved local store are supported. The
+Loose SHA-1 objects or one bounded self-contained Git pack are supported. The
 trusted catalog also pins the commit SHA-256 and exact content digest.
-No refs, configuration, alternates, packs, filters, archives or checkout
+No refs, configuration, alternates, filters, archives or checkout
 are consulted. The caller stages the returned bytes in the sandbox.
 """
 import contextlib
@@ -15,6 +15,8 @@ import re
 import stat
 import tempfile
 import zlib
+
+import git_pack
 
 NAMES = ("Dockerfile", "package-lock.json", "package.json")
 LIMIT = 1024 * 1024
@@ -145,20 +147,66 @@ def parse_tree(data):
     return entries
 
 
+def packed_objects(objects):
+    with contextlib.ExitStack() as stack:
+        try:
+            packed = stack.enter_context(directory("pack", objects))
+        except FileNotFoundError:
+            return None
+        names = []
+        with os.scandir(packed) as entries:
+            for entry in entries:
+                require(len(names) < 3 and re.fullmatch(r"pack-[0-9a-f]{40}\.(pack|idx|rev)", entry.name))
+                names.append(entry.name)
+        if not names:
+            return None
+        files = [name for name in names if name.endswith(".pack")]
+        require(len(files) == 1 and all(name.rsplit(".", 1)[0] == files[0][:-5] for name in names))
+        fd = os.open(files[0], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=packed)
+        with os.fdopen(fd, "rb") as stream:
+            before = os.fstat(fd)
+            require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1
+                    and before.st_uid == os.getuid() and not before.st_mode & 0o022
+                    and mount(fd) == mount(packed) and before.st_size <= git_pack.MAX_PACK)
+            blob = stream.read(git_pack.MAX_PACK + 1)
+            after = os.fstat(fd)
+            require(len(blob) == before.st_size == after.st_size and before.st_ctime_ns == after.st_ctime_ns
+                    and after.st_nlink == 1 and blob[-20:].hex() == files[0][5:-5])
+        return git_pack.read_pack(blob)
+
+
+def verify_source(metadata, load, inventory=None):
+    raw, commit = load(metadata["commit"], "commit", 4096)
+    require(hashlib.sha256(raw).hexdigest() == metadata["commitSha256"])
+    require(commit.startswith(f'tree {metadata["tree"]}\n'.encode("ascii")))
+    _, tree = load(metadata["tree"], "tree", 4096)
+    entries = parse_tree(tree)
+    if inventory is not None:
+        # This intentionally accepts only the exact synthetic snapshot, not
+        # history, hidden files, extra blobs, tags or unrelated delta bases.
+        require(inventory == {metadata["commit"], metadata["tree"], *entries.values()})
+    data = {name: load(oid, "blob", LIMIT)[1] for name, oid in entries.items()}
+    require(all(not value.startswith(b"version https://git-lfs.github.com/spec/v1\n")
+                for value in data.values()))
+    snapshot_digest(metadata, data)
+    return data
+
+
 def read(root, metadata):
     # The store name and paths never originate in an API request or Git config.
     with directory(root) as base, directory(".local", base) as local, \
             directory(STORE, local) as repository, directory("objects", repository) as objects:
-        raw, commit = read_object(objects, metadata["commit"], "commit", 4096)
-        require(hashlib.sha256(raw).hexdigest() == metadata["commitSha256"])
-        require(commit.startswith(f'tree {metadata["tree"]}\n'.encode("ascii")))
-        _, tree = read_object(objects, metadata["tree"], "tree", 4096)
-        entries = parse_tree(tree)
-        data = {name: read_object(objects, oid, "blob", LIMIT)[1] for name, oid in entries.items()}
-        require(all(not value.startswith(b"version https://git-lfs.github.com/spec/v1\n")
-                    for value in data.values()))
-        snapshot_digest(metadata, data)
-        return data
+        packed = packed_objects(objects)
+        if packed is None:
+            return verify_source(metadata, lambda oid, kind, max_size: read_object(objects, oid, kind, max_size))
+
+        def load(oid, kind, limit):
+            require(oid in packed)
+            actual, body = packed[oid]
+            require(actual == kind and len(body) <= limit)
+            return object_bytes(kind, body), body
+
+        return verify_source(metadata, load, set(packed))
 
 
 def provision(root, metadata, data):

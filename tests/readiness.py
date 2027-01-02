@@ -35,16 +35,18 @@ class Readiness(unittest.TestCase):
                 self.assertRaises(ValueError, require_current, folder, now)
 
     def test_restore(self):
+        catalog = json.loads((ROOT / "contracts/fixtures.json").read_text())
+        expected = [json.loads((FOLDER / f"{name}.json").read_text())["evidence"]["evidenceId"] for name in catalog]
         for scenario in ("system", "access"):
             data = json.loads((FOLDER / f"restore-{scenario}.json").read_text())
             log = (FOLDER / f"{scenario}.txt").read_text()
-            check_restore(data, scenario, log)
-            for key, value in (("verifiedObjects", 0), ("scope", "production"),
+            check_restore(data, scenario, log, expected)
+            for key, value in (("verifiedObjects", 0), ("scope", "production"), ("publicEvidenceIds", ["unexpected"]),
                                ("incompleteRejected", ["database", "objects"]),
                                ("validationMs", data["verifiedReadsMs"]), ("snapshotMs", -1)):
-                self.assertRaises(ValueError, check_restore, dict(data, **{key: value}), scenario, log)
+                self.assertRaises(ValueError, check_restore, dict(data, **{key: value}), scenario, log, expected)
             self.assertRaises(ValueError, check_restore, data, scenario,
-                              log.replace("PASS restored deployment", "missing"))
+                              log.replace("PASS restored deployment", "missing"), expected)
 
     def test_workload(self):
         raw = (FOLDER / "throughput.json").read_text()
