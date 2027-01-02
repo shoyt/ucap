@@ -12,7 +12,7 @@ coverage config resolves workspace imports to TypeScript source for the
 coverage run; the ordinary compiled-package tests and container system
 tests remain independent and unchanged. Untested source files are included,
 and generated JS is not double-counted. The inventory reconciler checks
-all 38 current JS/TS production and operational source files, rejects
+all inventoried JS/TS production and operational source files, rejects
 missing/foreign/duplicate paths and inconsistent counts, and records each
 file's SHA-256 with the raw counts. Do not remove unexecuted source to
 increase the reported percentage.
@@ -30,7 +30,9 @@ skipped because Docker/PostgreSQL is unavailable locally.
 | Functions | 68 / 384 | 17.71% |
 
 These are raw counts and percentages computed from counts (not rounded
-threshold passes). The ordinary build and tests also passed; npm audit
+threshold passes). After adding the unambiguous API request boundary, the next local source-only measurement included 39 files and 67 passing tests (six database-dependent tests skipped): 296/1694 lines (17.47%), 299/1733 branch paths (17.25%). The new request boundary itself measured 100% line and branch-path coverage, not full mutation/decision-edge qualification.
+
+The ordinary build and tests also passed; npm audit
 returned zero npm advisories for the resolved package dependency inventory.
 The existing static checker reported 16 descending-specificity warnings
 in web CSS; these still need review.

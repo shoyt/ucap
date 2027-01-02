@@ -10,6 +10,7 @@ import { Ajv } from "ajv";
 import { default as formats } from "ajv-formats";
 import type { Request, Response } from "express";
 import { administer } from "./access.js";
+import { checkRequestHeaders, readBody } from "./request.js";
 import { Problem, Resources } from "./resources.js";
 
 const pool = createPool();
@@ -57,27 +58,6 @@ function throttle(req: Request) {
   }
   if (++counter.count > 180) throw new Problem(429, "RATE_LIMIT");
 }
-async function read(req: Request, hasBody: boolean): Promise<unknown> {
-  if (!hasBody) {
-    if (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0) !== 0)
-      throw new Problem(400, "BODY_UNEXPECTED");
-    return;
-  }
-  if (req.headers["content-type"]?.split(";")[0] !== "application/json")
-    throw new Problem(415, "JSON_REQUIRED");
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const chunk of req) {
-    bytes += chunk.length;
-    if (bytes > 8192) throw new Problem(413, "LIMIT");
-    chunks.push(chunk);
-  }
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-  } catch {
-    throw new Problem(400, "BAD_JSON");
-  }
-}
 @Controller()
 class HttpApi {
   @All("*path")
@@ -95,8 +75,7 @@ class HttpApi {
       const route = routes.find((r) => r.method === req.method && r.pattern.test(req.path));
       if (!route) throw new Problem(404, "NOT_FOUND");
       operation = route.id;
-      if (req.url.includes("?") || (req.headersDistinct.authorization?.length ?? 0) > 1)
-        throw new Problem(400, "BAD_REQUEST");
+      checkRequestHeaders(req);
       const parts = route.pattern.exec(req.path)?.slice(1) ?? [];
       const params: Record<string, string> = {};
       for (const p of route.params) {
@@ -104,7 +83,7 @@ class HttpApi {
         if (!v || !p.check(v)) throw new Problem(400, "BAD_PARAMETER");
         params[p.name] = v;
       }
-      const body = await read(req, !!route.body);
+      const body = await readBody(req, !!route.body);
       if (route.body && !route.body(body)) throw new Problem(400, "INVALID_REQUEST");
       let result: unknown = { status: "ok" };
       if (operation === "ready") {

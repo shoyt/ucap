@@ -18,6 +18,10 @@
 
 **Coverage checkpoint ·** Pin Vitest V8 source coverage, reconcile the entire 38-file JS/TS source inventory, and retain raw reports in CI. The local source-only baseline is 252/1670 lines (15.09%) and 257/1709 branch paths (15.04%); see [coverage evidence](docs/assessments/COVERAGE.md). The permanent thresholds are not met by this partial measurement; actual system/browser, Python, shell, decision-edge and mutation evidence remain open.
 
+**API ambiguity checkpoint ·** Reject duplicate JSON members (including Unicode-escaped equivalents) and duplicated sensitive request headers, and cap JSON nesting before contract validation. Local pinned build/tests passed; add actual API negative tests and rerun coverage/hosted qualification. The continuous dispatcher passed [hosted synthetic regression](https://github.com/shoyt/ucap/actions/runs/53217659029); remote/ephemeral runner, persistent scheduling, secure networked processing and key/signing custody remain separate qualification items.
+
+**Authentication/host regression ·** [Run 53218459837](https://github.com/shoyt/ucap/actions/runs/53218459837) succeeded on `1e11711` (artifact 18433246657). This verifies the synthetic login-budget and local-socket controls on that candidate. Current coverage and API boundary changes require fresh hosted checks. Local build/check and 67 tests passed with six DB-dependent tests explicitly skipped.
+
 **Verification ·** [1c gate report and limitations](docs/assurance/1c/gate.md) for source `08d70e0`. Eight pinned snapshots, five static procedures across two profiles and one isolated local MCP target. No production authorization.
 
 [AGENTS.md](AGENTS.md) governs the work. Follow §24 in order and use §25 for acceptance. Keep later milestones on hold until every required criterion for the current milestone has passed with recorded evidence. If blocked, continue independent work within the same milestone. Only the product owner can revise scope or acceptance criteria.

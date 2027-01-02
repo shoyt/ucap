@@ -20,4 +20,6 @@ This initial register maps existing tested boundaries to the permanent critical 
 
 | SEC-14 | Authentication admission protects password and LDAP verification against bounded guessing/resource abuse without charging verified success against the failure-only budget; session reuse preserves expiry and revocation and never trusts unverified forwarding headers. | Open: [identity](../../packages/identity/src/index.ts), [API](../../apps/api/src/main.ts), [identity tests](../../tests/identity.test.ts); add actual PostgreSQL/LDAP concurrency and availability regressions. |
 
+| SEC-15 | Ambiguous duplicate JSON members (including escaped equivalents), excessive JSON depth, malformed encoding, body size and duplicate sensitive request headers are denied before dispatch or mutation. | [Request boundary](../../apps/api/src/request.ts), [unit tests](../../tests/request.test.ts), [system tests](../../tests/system.sh); exact hosted regression and mutation evidence pending. |
+
 Extend this register to all reviewed web input, production transport, certificate lifecycle, secret containment, retention, scheduler, key custody and supply-chain boundaries. Pending new-candidate tests and independent review must remain explicitly unresolved.

@@ -40,6 +40,19 @@ request 200 GET ready
 bash scripts/diagnose.sh
 request 401 GET session
 request 400 POST session '{}'
+# Duplicate JSON keys (including Unicode-escaped equivalents) and ambiguous
+# sensitive headers must be rejected before any authentication or mutation.
+request 400 POST session '{"username":"unknown","username":"fixture-admin","password":"bad-credentials"}'
+[[ $(field code) == BAD_JSON ]]
+request 400 POST session '{"username":"unknown","\u0075sername":"fixture-admin","password":"bad-credentials"}'
+[[ $(field code) == BAD_JSON ]]
+raw=$(curl --silent --show-error --max-time 12 --request POST --write-out $'\n%{http_code}' \
+  -H 'Content-Type: application/json' -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+  -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" --data-binary '{}' "$base/assets")
+[[ ${raw##*$'\n'} == 400 ]]
+result=${raw%$'\n'*}
+[[ $(field code) == BAD_REQUEST ]]
+echo 'PASS duplicate and escaped JSON keys and duplicate mutation headers rejected'
 # Valid local credentials must never succeed under another provider.
 for provider in ldap unknown LOCAL; do
   request 400 POST session "$(printf '{"provider":"%s",%s' "$provider" "${credentials#\{}")"
