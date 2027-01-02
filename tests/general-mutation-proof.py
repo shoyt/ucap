@@ -46,16 +46,17 @@ sites = {
     paths[20]: [("operator", "!==", "===")],
     paths[21]: [("operator", "!==", "===")],
     paths[22]: [("operator", "!==", "===")],
+    paths[23]: [("operator", "===", "!==")],
 }
-unit = {"sourceFiles": 23, "files": {}}
+unit = {"sourceFiles": 24, "files": {}}
 inventory = {"scope": "partial-js-ts-general-mutation-operator-inventory", "qualifies": False,
-             "sourceFiles": 23, "total": 27, "sites": 27, "files": {}}
+             "sourceFiles": 24, "total": 28, "sites": 28, "files": {}}
 reports = {}
 statuses = ("behavior-detected", "survived", "non-assertion-failure",
             "syntax-invalid", "infrastructure-error", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
             "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected",
-            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
+            "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected", "behavior-detected")
 number = 0
 for path in paths:
     source = (root / path).read_bytes()
@@ -83,8 +84,8 @@ for path in paths:
                                    "assertionFailedTests": ["synthetic assertion"] if status == "behavior-detected" else []})
 raw = json.dumps(inventory).encode()
 result = {"scope": "partial-general-mutant-behavioral-run", "qualifies": False,
-          "inventorySha256": digest(raw), "total": 27, "selected": 27, "attempted": 26,
-          "completed": 25, "detected": 23, "unselected": 0, "reports": reports}
+          "inventorySha256": digest(raw), "total": 28, "selected": 28, "attempted": 27,
+          "completed": 26, "detected": 24, "unselected": 0, "reports": reports}
 
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)

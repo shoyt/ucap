@@ -161,6 +161,23 @@ const targets = {
     dependencies: [],
     suite: "tests/worker-rotation-invariants.test.ts",
   },
+  "apps/api/src/main.ts": {
+    dependencies: [
+      "apps/api/src/access.ts",
+      "apps/api/src/problem.ts",
+      "apps/api/src/request.ts",
+      "apps/api/src/resources.ts",
+      "apps/api/src/source-admission.ts",
+      "contracts/openapi.json",
+      "packages/identity/src/credentials.ts",
+      "tsconfig.base.json",
+      "apps/api/tsconfig.json",
+      "packages/core/tsconfig.json",
+      "packages/identity/tsconfig.json",
+      "packages/evidence/tsconfig.json",
+    ],
+    suite: "tests/http-boundary.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

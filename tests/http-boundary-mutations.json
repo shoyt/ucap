@@ -1,0 +1,266 @@
+[
+  {
+    "id": "disable-framework-identification",
+    "before": "disable(\"x-powered-by\")",
+    "after": "disable(\"x-powered-by-other\")",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "request-body-control",
+    "before": "bodyParser: false",
+    "after": "bodyParser: true",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "no-framework-log",
+    "before": "logger: false",
+    "after": "logger: true",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "bootstrap-fail-control",
+    "before": "abortOnError: false",
+    "after": "abortOnError: true",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "static-no-redirect",
+    "before": "{ redirect: false }",
+    "after": "{ redirect: true }",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "bind-port",
+    "before": "app.listen(3000, \"0.0.0.0\")",
+    "after": "app.listen(3001, \"0.0.0.0\")",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "request-timeout",
+    "before": "server.requestTimeout = 10000;",
+    "after": "server.requestTimeout = 0;",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "header-timeout",
+    "before": "server.headersTimeout = 8000;",
+    "after": "server.headersTimeout = 0;",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "security-header",
+    "before": "frame-ancestors 'none'",
+    "after": "frame-ancestors *",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "referrer-header",
+    "before": "\"Referrer-Policy\": \"no-referrer\"",
+    "after": "\"Referrer-Policy\": \"unsafe-url\"",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "graceful-interrupt",
+    "before": "[\"SIGTERM\", \"SIGINT\"]",
+    "after": "[\"SIGTERM\"]",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "pool-closure",
+    "before": "await pool.end();",
+    "after": "void pool;",
+    "expectedTest": "configures the real HTTP controller with bounded listener and security headers"
+  },
+  {
+    "id": "worker-probe-freshness",
+    "before": "interval '12 seconds'",
+    "after": "interval '60 seconds'",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "worker-probe-denial",
+    "before": "if (!r.rowCount) throw new Problem(503, \"NOT_READY\");",
+    "after": "if (r.rowCount) throw new Problem(503, \"NOT_READY\");",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "runner-probe-state",
+    "before": "state IN ('ready','busy')",
+    "after": "state IN ('ready','busy','unavailable')",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "runner-probe-freshness",
+    "before": "interval '30 seconds'",
+    "after": "interval '60 seconds'",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "runner-probe-denial",
+    "before": "if (!runner.rowCount) throw new Problem(503, \"RUNNER_NOT_READY\");",
+    "after": "if (runner.rowCount) throw new Problem(503, \"RUNNER_NOT_READY\");",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "public-health-scope",
+    "before": "op.security?.length === 0",
+    "after": "op.security?.length !== 0",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "schema-required",
+    "before": "if (route.body && !route.body(body))",
+    "after": "if (route.body && route.body(body))",
+    "expectedTest": "enforces real OpenAPI request shapes and sends the exact credentials only to login"
+  },
+  {
+    "id": "login-provider",
+    "before": "identity.login(input.username, input.password, input.provider)",
+    "after": "identity.login(input.username, input.password, undefined)",
+    "expectedTest": "enforces real OpenAPI request shapes and sends the exact credentials only to login"
+  },
+  {
+    "id": "login-identity",
+    "before": "identity.login(input.username, input.password, input.provider)",
+    "after": "identity.login(input.password, input.username, input.provider)",
+    "expectedTest": "enforces real OpenAPI request shapes and sends the exact credentials only to login"
+  },
+  {
+    "id": "route-method",
+    "before": "r.method === req.method && r.pattern.test(req.path)",
+    "after": "r.pattern.test(req.path)",
+    "expectedTest": "rejects unknown operations ambiguous headers invalid path and idempotency parameters before dispatch"
+  },
+  {
+    "id": "route-path",
+    "before": "^${path.replace(/\\{\\w+\\}/g, \"([^/]+)\")}$",
+    "after": "^${path.replace(/\\{\\w+\\}/g, \"([^/]+)\")}",
+    "expectedTest": "rejects unknown operations ambiguous headers invalid path and idempotency parameters before dispatch"
+  },
+  {
+    "id": "headers-unambiguous",
+    "before": "checkRequestHeaders(req);",
+    "after": "void req;",
+    "expectedTest": "rejects unknown operations ambiguous headers invalid path and idempotency parameters before dispatch"
+  },
+  {
+    "id": "parameter-required",
+    "before": "if (!v || !p.check(v))",
+    "after": "if (!v && !p.check(v))",
+    "expectedTest": "rejects unknown operations ambiguous headers invalid path and idempotency parameters before dispatch"
+  },
+  {
+    "id": "parameter-schema",
+    "before": "!v || !p.check(v)",
+    "after": "!v",
+    "expectedTest": "rejects unknown operations ambiguous headers invalid path and idempotency parameters before dispatch"
+  },
+  {
+    "id": "parameter-location",
+    "before": "p.in === \"path\" ? parts.shift() : req.get(p.name)",
+    "after": "req.get(p.name)",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "parameter-identity",
+    "before": "params[p.name] = v;",
+    "after": "params.parameter = v;",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "authenticated-token",
+    "before": "identity.authenticate(req.headers.authorization)",
+    "after": "identity.authenticate(undefined)",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "logout-revocation",
+    "before": "await identity.revoke(actor);",
+    "after": "void actor;",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "session-principal",
+    "before": "else if (operation === \"me\") result = actor;",
+    "after": "else if (operation === \"me\") result = { ...actor, userId: actor.sessionId };",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "admin-dispatch",
+    "before": "operation.startsWith(\"admin\")",
+    "after": "operation.endsWith(\"admin\")",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "admin-correlation",
+    "before": "administer(pool, actor, operation, params, body, correlationId)",
+    "after": "administer(pool, actor, operation, params, body, actor.sessionId)",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "resource-correlation",
+    "before": "resources.handle(operation, actor, params, body, correlationId)",
+    "after": "resources.handle(operation, actor, params, body, actor.sessionId)",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "resource-body",
+    "before": "resources.handle(operation, actor, params, body, correlationId)",
+    "after": "resources.handle(operation, actor, params, undefined, correlationId)",
+    "expectedTest": "binds authenticated operations and parameters to their exact actor and adapter"
+  },
+  {
+    "id": "auth-error-preservation",
+    "before": "err instanceof Problem || err instanceof IdentityError",
+    "after": "err instanceof Problem",
+    "expectedTest": "withholds malformed adapter replies and redacts unknown errors without bypassing authorization"
+  },
+  {
+    "id": "response-validation",
+    "before": "if (!route.response(result))",
+    "after": "if (false && !route.response(result))",
+    "expectedTest": "withholds malformed adapter replies and redacts unknown errors without bypassing authorization"
+  },
+  {
+    "id": "error-redaction",
+    "before": "new Problem(503, \"UNAVAILABLE\")",
+    "after": "new Problem(503, String(err))",
+    "expectedTest": "withholds malformed adapter replies and redacts unknown errors without bypassing authorization"
+  },
+  {
+    "id": "success-admission-separation",
+    "before": "route?.id === \"login\" ? \"login\" : \"api\"",
+    "after": "\"api\"",
+    "expectedTest": "uses the actual socket peer and separates login from ordinary API admissions"
+  },
+  {
+    "id": "trusted-socket-peer",
+    "before": "req.socket.remoteAddress",
+    "after": "String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress)",
+    "expectedTest": "uses the actual socket peer and separates login from ordinary API admissions"
+  },
+  {
+    "id": "rate-refusal",
+    "before": "throw new Problem(429, \"RATE_LIMIT\");",
+    "after": "void 0;",
+    "expectedTest": "uses the actual socket peer and separates login from ordinary API admissions"
+  },
+  {
+    "id": "unknown-public-denial",
+    "before": "else if (![\"ready\", \"runnerReady\", \"live\"].includes(operation))",
+    "after": "else if (false)",
+    "expectedTest": "fails closed for a newly declared public operation without a handler"
+  },
+  {
+    "id": "correlation-header",
+    "before": "\"X-Correlation-Id\": correlationId",
+    "after": "\"X-Correlation-Id\": \"missing\"",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  },
+  {
+    "id": "no-cache-response",
+    "before": "\"Cache-Control\": \"no-store\",\n      \"X-Correlation-Id\"",
+    "after": "\"Cache-Control\": \"public\",\n      \"X-Correlation-Id\"",
+    "expectedTest": "checks both real readiness queries and does not require a session for public health"
+  }
+]

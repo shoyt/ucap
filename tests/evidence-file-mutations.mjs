@@ -20,6 +20,26 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const output = resolve(process.argv[2] ?? ".");
 assert.equal(process.argv.length, 3);
 const targets = {
+  "critical-mutations-http-boundary.json": {
+    id: "http-boundary",
+    source: "apps/api/src/main.ts",
+    dependencies: [
+      "apps/api/src/access.ts",
+      "apps/api/src/problem.ts",
+      "apps/api/src/request.ts",
+      "apps/api/src/resources.ts",
+      "apps/api/src/source-admission.ts",
+      "contracts/openapi.json",
+      "packages/identity/src/credentials.ts",
+      "tsconfig.base.json",
+      "apps/api/tsconfig.json",
+      "packages/core/tsconfig.json",
+      "packages/identity/tsconfig.json",
+      "packages/evidence/tsconfig.json",
+    ],
+    suite: "tests/http-boundary.test.ts",
+    catalog: "tests/http-boundary-mutations.json",
+  },
   "critical-mutations-worker-rotation.json": {
     id: "worker-rotation",
     source: "apps/worker/src/rotation.ts",

@@ -225,6 +225,8 @@ it("requires an exact next-version mutation receipt and optional known resource 
   for (const previous of [0, 1, 2147483646]) {
     for (const replayed of [true, false]) {
       const receipt = { id: reference, version: previous + 1, replayed };
+      expect(() => versionReceipt(receipt, previous)).not.toThrow();
+      expect(() => versionReceipt(receipt, previous, reference)).not.toThrow();
       expect(versionReceipt(receipt, previous)).toEqual(receipt);
       expect(versionReceipt(receipt, previous, reference)).toEqual(receipt);
     }

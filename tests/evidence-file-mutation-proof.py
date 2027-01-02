@@ -9,10 +9,26 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations, check_critical_runner_status_mutations, check_critical_worker_rotation_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations, check_critical_resources_adapter_mutations, check_critical_authenticator_adapter_mutations, check_critical_sdk_client_mutations, check_critical_evidence_store_mutations, check_critical_worker_dispatch_mutations, check_critical_worker_finish_mutations, check_critical_directory_adapter_mutations, check_critical_runner_status_mutations, check_critical_worker_rotation_mutations, check_critical_http_boundary_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_http_boundary(self):
+        self.rejection_cases("http-boundary", "apps/api/src/main.ts",
+                             "tests/http-boundary-mutations.json", "tests/http-boundary.test.ts",
+                             ["apps/api/src/access.ts",
+                              "apps/api/src/problem.ts",
+                              "apps/api/src/request.ts",
+                              "apps/api/src/resources.ts",
+                              "apps/api/src/source-admission.ts",
+                              "contracts/openapi.json",
+                              "packages/identity/src/credentials.ts",
+                              "tsconfig.base.json",
+                              "apps/api/tsconfig.json",
+                              "packages/core/tsconfig.json",
+                              "packages/identity/tsconfig.json",
+                              "packages/evidence/tsconfig.json"], check_critical_http_boundary_mutations)
+
     def test_worker_rotation(self):
         self.rejection_cases("worker-rotation", "apps/worker/src/rotation.ts",
                              "tests/worker-rotation-mutations.json", "tests/worker-rotation-invariants.test.ts",

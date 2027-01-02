@@ -298,6 +298,23 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_http_boundary_mutations(folder):
+    check_critical_catalog(folder, "http-boundary", "apps/api/src/main.ts",
+                           "tests/http-boundary-mutations.json", "tests/http-boundary.test.ts",
+                           {"apps/api/src/access.ts",
+                            "apps/api/src/problem.ts",
+                            "apps/api/src/request.ts",
+                            "apps/api/src/resources.ts",
+                            "apps/api/src/source-admission.ts",
+                            "contracts/openapi.json",
+                            "packages/identity/src/credentials.ts",
+                            "tsconfig.base.json",
+                            "apps/api/tsconfig.json",
+                            "packages/core/tsconfig.json",
+                            "packages/identity/tsconfig.json",
+                            "packages/evidence/tsconfig.json"})
+
+
 def check_critical_worker_rotation_mutations(folder):
     check_critical_catalog(folder, "worker-rotation", "apps/worker/src/rotation.ts",
                            "tests/worker-rotation-mutations.json", "tests/worker-rotation-invariants.test.ts", set())
@@ -1809,6 +1826,21 @@ GENERAL_TARGETS = {
                                              "tests/directory-adapter-invariants.test.ts"),
     "apps/worker/src/runner-status.ts": ("tests/runner-status-invariants.test.ts",),
     "apps/worker/src/rotation.ts": ("tests/worker-rotation-invariants.test.ts",),
+    "apps/api/src/main.ts": (
+        "apps/api/src/access.ts",
+        "apps/api/src/problem.ts",
+        "apps/api/src/request.ts",
+        "apps/api/src/resources.ts",
+        "apps/api/src/source-admission.ts",
+        "contracts/openapi.json",
+        "packages/identity/src/credentials.ts",
+        "tsconfig.base.json",
+        "apps/api/tsconfig.json",
+        "packages/core/tsconfig.json",
+        "packages/identity/tsconfig.json",
+        "packages/evidence/tsconfig.json",
+        "tests/http-boundary.test.ts",
+    ),
 }
 
 
@@ -2024,7 +2056,8 @@ def required_outputs(catalog):
                   "critical-mutations-authenticator-adapter.json", "critical-mutations-sdk-client.json",
                   "critical-mutations-evidence-store.json", "critical-mutations-worker-dispatch.json",
                   "critical-mutations-worker-finish.json", "critical-mutations-directory-adapter.json",
-                  "critical-mutations-runner-status.json", "critical-mutations-worker-rotation.json"))
+                  "critical-mutations-runner-status.json", "critical-mutations-worker-rotation.json",
+                  "critical-mutations-http-boundary.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -2058,6 +2091,7 @@ def main(folder):
     check_critical_directory_adapter_mutations(folder)
     check_critical_runner_status_mutations(folder)
     check_critical_worker_rotation_mutations(folder)
+    check_critical_http_boundary_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)
