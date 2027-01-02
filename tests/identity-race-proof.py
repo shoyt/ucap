@@ -8,10 +8,29 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_identity_race
+from verify_results import check_identity_race, check_review_queue_race
 
 
 class IdentityRaceProof(unittest.TestCase):
+    def test_review_queue_fence(self):
+        # Synthetic structural input only, independent of real database execution.
+        report = {"scope": "disposable-review-queue-session-fence", "qualifies": False,
+                  "before": 2, "after": 0, "sibling": 2, "revokedAuthenticationDenied": True,
+                  "stalePrincipalDenied": True}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            path = folder / "review-queue-race.json"
+            path.write_text(json.dumps(report))
+            check_review_queue_race(folder)
+            for change in (
+                {"after": 1}, {"after": False}, {"before": 0}, {"sibling": 0},
+                {"stalePrincipalDenied": 1}, {"revokedAuthenticationDenied": False},
+                {"qualifies": 0}, {"credential": "prohibited"},
+            ):
+                path.write_text(json.dumps({**report, **change}))
+                with self.assertRaises(ValueError):
+                    check_review_queue_race(folder)
+
     def test_exact_closed_result(self):
         # Synthetic verifier input only; actual runtime evidence is independent.
         report = {

@@ -340,6 +340,9 @@ python3 -c 'import sys,json; rows=json.load(sys.stdin); assert len(rows)==1 and 
 request 200 GET reviews '' "$reviewToken"
 python3 -c 'import sys,json; rows=json.load(sys.stdin); assert {r["assessmentId"] for r in rows}==set(sys.argv[1:]) and all(r["assetName"]=="Restricted asset" and not r["requestedByMe"] and not r["approved"] for r in rows)' "$good" "$bad" <<<"$result"
 echo 'PASS scoped review queue, anonymous denial, organization isolation and requester identity'
+printf %s "$reviewLogin" | dc exec -T api node --input-type=module -e "$(cat tests/review-queue-race.mjs)" \
+  > "${UCAP_RESULTS:?}/review-queue-race.json"
+echo 'PASS previously authenticated revoked session cannot discover review metadata; sibling session remains valid'
 approval="assessments/$good/approval"
 decision=$(printf '{"version":%s,"ticket":"QA-123"}' "$goodVersion")
 request 404 GET "$approval" '' "$reviewToken"

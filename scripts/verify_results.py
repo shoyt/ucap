@@ -1794,6 +1794,18 @@ def check_source_pressure(folder):
             "Incomplete source pressure proof")
 
 
+def check_review_queue_race(folder):
+    report = json.loads((folder / "review-queue-race.json").read_text())
+    expected = {"scope": "disposable-review-queue-session-fence", "qualifies": False,
+                "before": 2, "after": 0, "sibling": 2, "revokedAuthenticationDenied": True,
+                "stalePrincipalDenied": True}
+    require(report == expected and report["qualifies"] is False
+            and all(type(report[key]) is int for key in ("before", "after", "sibling"))
+            and all(type(report[key]) is bool for key in
+                    ("revokedAuthenticationDenied", "stalePrincipalDenied")),
+            "Incomplete review queue session fence proof")
+
+
 def check_identity_race(folder):
     report = json.loads((folder / "identity-race.json").read_text())
     expected = {
@@ -1822,6 +1834,7 @@ def required_outputs(catalog):
     names.append("provision-coverage.json")
     names.append("project-guard.json")
     names.append("identity-race.json")
+    names.append("review-queue-race.json")
     names.append("source-pressure.json")
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
@@ -1891,6 +1904,7 @@ def main(folder):
     check_provision_coverage(folder)
     check_project_guard(folder)
     check_identity_race(folder)
+    check_review_queue_race(folder)
     check_source_pressure(folder)
     check_decision_inventory(folder)
     check_decision_trace(folder)

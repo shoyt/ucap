@@ -152,6 +152,7 @@ export class Resources {
         JOIN reports r ON r.assessment_id=a.id
         LEFT JOIN assessment_approvals v ON v.assessment_id=a.id
         JOIN users u ON u.id=$2 AND u.organization_id=a.organization_id
+        JOIN sessions sess ON (sess.organization_id,sess.user_id)=(u.organization_id,u.id)
         CROSS JOIN LATERAL (
           SELECT bool_or(p.permission='asset.read') AS show_name,
             bool_or(p.permission='assessment.approve') AS can_approve,
@@ -159,12 +160,16 @@ export class Resources {
             bool_or(p.permission='assessment.read') AND bool_or(p.permission='evidence.read') AS can_read
           FROM effective_grants g JOIN role_permissions p ON p.role_id=g.role_id
           WHERE g.organization_id=a.organization_id AND g.user_id=u.id
+            AND (u.directory_role IS NULL OR u.directory_role=g.role_id)
             AND (g.asset_id IS NULL OR g.asset_id=a.asset_id)
         ) rights
         WHERE a.organization_id=$1 AND j.status='completed' AND u.provider='local'
-          AND NOT u.disabled AND rights.can_read AND (rights.can_approve OR rights.can_govern)
+          AND NOT u.disabled AND sess.id=$3 AND sess.revoked_at IS NULL AND sess.expires_at>now()
+          AND sess.credential_generation=u.credential_generation
+          AND sess.directory_version IS NOT DISTINCT FROM u.directory_version
+          AND rights.can_read AND (rights.can_approve OR rights.can_govern)
         ORDER BY r.collected_at DESC,a.id DESC LIMIT 50`,
-        [organizationId, userId],
+        [organizationId, userId, actor.sessionId],
       );
       return rows.map((row) => ({ ...row, collectedAt: row.collectedAt.toISOString() }));
     }
