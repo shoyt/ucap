@@ -81,6 +81,14 @@ def check_browser(folder):
             and all(type(logout[key]) is bool for key in
                     ("actualServerRevocation", "warningVisible", "clientStateCleared")),
             "Incomplete browser session revocation proof")
+    queue = json.loads((folder / "asset-retry.json").read_text())
+    require(queue == {"scope": "disposable-browser-asset-response-loss", "registryReadWithheld": True,
+                      "recoveredRead": True, "confirmationScoped": True, "exactReplay": True,
+                      "newHistoryEntries": 1}
+            and type(queue["newHistoryEntries"]) is int
+            and all(type(queue[key]) is bool for key in
+                    ("registryReadWithheld", "recoveredRead", "confirmationScoped", "exactReplay")),
+            "Incomplete browser asset exact-retry proof")
 
 
 
@@ -1416,7 +1424,7 @@ def required_outputs(catalog):
     names.append("decision-inventory.json")
     names.append("decision-trace.json")
     names.extend(("general-mutation-inventory.json", "general-mutation-results.json"))
-    names.extend(("editor-retry.json", "browser-session.json"))
+    names.extend(("editor-retry.json", "browser-session.json", "asset-retry.json"))
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)

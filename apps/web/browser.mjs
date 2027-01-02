@@ -223,7 +223,12 @@ try {
   await click("Sign out");
   await page.getByLabel("Workspace").waitFor();
   await page.getByLabel("Workspace").selectOption("assets");
+  await page.route("**/v1/assets", (route) => route.abort("connectionreset"), { times: 1 });
   await signIn("audit-user", pw);
+  await page.getByText(/Connection interrupted/).waitFor();
+  assert.equal(await page.getByLabel("Search assets").count(), 0);
+  assert.equal(await button("Start assessment").count(), 0);
+  await click("Refresh assets");
   await page.getByLabel("Search assets").fill("Orders");
   await page.getByRole("heading", { name: "Orders" }).waitFor();
   assert.equal(await button("Start assessment").count(), 0);
@@ -232,10 +237,65 @@ try {
   await signIn(username, password);
   await page.getByLabel("Search assets").fill("Invoices");
   await page.getByRole("heading", { name: "Invoices" }).waitFor();
+  const history = page.locator("article .rotation-event");
+  const priorRequests = await history.count();
   await click("Start assessment");
-  await click("Queue assessment");
-  await page.getByText(/Assessment request accepted for Invoices/).waitFor();
-  await page.getByText("queued", { exact: true }).waitFor();
+  await click("Dismiss");
+  assert.equal(await button("Queue assessment").count(), 0);
+  await click("Start assessment");
+  await page.getByLabel("Search assets").fill("Orders");
+  await page.getByText(/Another asset has a pending confirmation/).waitFor();
+  assert(await button("Start assessment").isDisabled());
+  await page.getByLabel("Search assets").fill("Invoices");
+  // Commit once, drop the reply, and replay the pending confirmation.
+  let originalKey;
+  let acceptedId;
+  let requestCount = 0;
+  let exactReplay = false;
+  const queuePattern = "**/v1/assets/*/assessments";
+  const loseQueueResponse = async (route) => {
+    assert.equal(route.request().method(), "POST");
+    const key = route.request().headers()["idempotency-key"];
+    requestCount++;
+    const response = await route.fetch({ maxRedirects: 0 });
+    assert.equal(response.status(), 200);
+    const result = await response.json();
+    if (requestCount === 1) {
+      originalKey = key;
+      acceptedId = result.id;
+      assert.ok(originalKey && typeof acceptedId === "string");
+      await route.abort("connectionreset");
+    } else {
+      assert.ok(requestCount === 2 && originalKey === key && acceptedId === result.id);
+      exactReplay = true;
+      await route.fulfill({ response });
+    }
+  };
+  await page.route(queuePattern, loseQueueResponse);
+  try {
+    await click("Queue assessment");
+    await page.getByText(/Connection interrupted/).waitFor();
+    assert.equal(await page.getByText(/Assessment request accepted for Invoices/).count(), 0);
+    await click("Queue assessment");
+    await page.getByText(/Assessment request accepted for Invoices/).waitFor();
+    await page.getByText("queued", { exact: true }).waitFor();
+    assert.ok(exactReplay && requestCount === 2);
+    assert.equal(await history.count(), priorRequests + 1);
+  } finally {
+    await page.unroute(queuePattern, loseQueueResponse);
+  }
+  await writeFile(
+    `${out}/asset-retry.json`,
+    JSON.stringify({
+      scope: "disposable-browser-asset-response-loss",
+      registryReadWithheld: true,
+      recoveredRead: true,
+      confirmationScoped: true,
+      exactReplay: true,
+      newHistoryEntries: 1,
+    }) + "\n",
+  );
+  console.log("PASS interrupted registry read, scoped confirmation and exact queue replay");
   const summary = page.getByRole("region", { name: "Latest assessment requests" });
   await summary.getByRole("button", { name: "In progress 1" }).click();
   await summary.getByRole("button", { name: "Completed 0" }).click();
