@@ -1,0 +1,404 @@
+[
+  {
+    "id": "capacity-integer",
+    "before": "!Number.isInteger(this.max) || ",
+    "after": "",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "capacity-lower",
+    "before": "this.max < 1",
+    "after": "this.max < 0",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "capacity-upper",
+    "before": "this.max > MAX_BYTES",
+    "after": "this.max > MAX_BYTES + 1",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "context-validation",
+    "before": "    validateContext(context);\n",
+    "after": "",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-size-bound",
+    "before": "bytes.length > this.max",
+    "after": "bytes.length >= this.max",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-copy",
+    "before": "const payload = Buffer.from(bytes);",
+    "after": "const payload = bytes as Buffer;",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-copy-clear",
+    "before": "      payload.fill(0);\n",
+    "after": "",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-key-clear",
+    "before": "      } finally {\n        key.key.fill(0);\n      }\n    } finally {\n      payload",
+    "after": "      } finally {\n      }\n    } finally {\n      payload",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "reserve-nonce-size",
+    "before": "const nonce = randomBytes(12);",
+    "after": "const nonce = randomBytes(11);",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "reserve-capacity",
+    "before": "      if (!key) throw Error(\"No active key capacity\");\n",
+    "after": "",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "reserve-version",
+    "before": "        key.version,\n        nonce,",
+    "after": "        key.version + 1,\n        nonce,",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-asset",
+    "before": "assetId: c.assetId,",
+    "after": "assetId: c.organizationId,",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepare-publication",
+    "before": "this.storage.publish(row.objectId, data)",
+    "after": "this.storage.publish(row.evidenceId, data)",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "prepared-frozen",
+    "before": "Object.freeze({ evidenceId: row.evidenceId })",
+    "after": "({ evidenceId: row.evidenceId })",
+    "expectedTest": "requires bounded evidence capacity and charges a nonce before using an owned key"
+  },
+  {
+    "id": "commit-handle",
+    "before": "    if (!record) throw new EvidenceUnavailable();\n",
+    "after": "",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "commit-state",
+    "before": "existing?.state === \"verified\"",
+    "after": "existing?.state !== \"verified\"",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "commit-one-active",
+    "before": "if (active.rowCount !== 1) throw new EvidenceUnavailable();",
+    "after": "if (!active.rowCount) throw new EvidenceUnavailable();",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "commit-one-row",
+    "before": "if (result.rowCount !== 1) throw new EvidenceUnavailable();\n    await audit",
+    "after": "if (!result.rowCount) throw new EvidenceUnavailable();\n    await audit",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "commit-revision",
+    "before": "AND state='pending' AND revision=1 AND key_version=$4",
+    "after": "AND state='pending' AND revision=2 AND key_version=$4",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "commit-audit",
+    "before": "\"committed\", context, row.evidenceId",
+    "after": "\"other\", context, row.evidenceId",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "scope-binding",
+    "before": "[id, scope.organizationId, scope.assetId]",
+    "after": "[id, scope.assetId, scope.organizationId]",
+    "expectedTest": "commits only the original prepared handle and exact active pending record"
+  },
+  {
+    "id": "read-id",
+    "before": "    requireId(id);\n",
+    "after": "",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "read-denied-audit",
+    "before": "\"read.denied\", c, id",
+    "after": "\"other\", c, id",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "read-one-audit",
+    "before": "if (result.rowCount !== 1) throw new EvidenceUnavailable();\n      return bytes;",
+    "after": "if (!result.rowCount) throw new EvidenceUnavailable();\n      return bytes;",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "read-audit-actor",
+    "before": "[...values, row.revision, c.actorId, c.correlationId]",
+    "after": "[...values, row.revision, c.correlationId, c.actorId]",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "verify-key-clear",
+    "before": "    } finally {\n      key.fill(0);\n    }\n  }\n  async prepare",
+    "after": "    } finally {\n    }\n  }\n  async prepare",
+    "expectedTest": "returns evidence only after exact scoped verified revision and audit admission"
+  },
+  {
+    "id": "read-size",
+    "before": "      if (row.size > this.max) throw new EvidenceUnavailable();\n",
+    "after": "",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "verify-unavailability",
+    "before": "      if (error instanceof EvidenceUnavailable) throw error;\n",
+    "after": "",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "read-quarantine",
+    "before": "if (err instanceof IntegrityFailure) await this.quarantine(c, row);",
+    "after": "if (!(err instanceof IntegrityFailure)) await this.quarantine(c, row);",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "quarantine-revision",
+    "before": "        row.revision,\n      ]);",
+    "after": "        row.revision + 1,\n      ]);",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "quarantine-audit",
+    "before": "\"integrity.failed\",",
+    "after": "\"other\",",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "unavailable-audit",
+    "before": "\"read.unavailable\", c, id",
+    "after": "\"other\", c, id",
+    "expectedTest": "distinguishes unavailable keys from corruption and quarantines exact revision"
+  },
+  {
+    "id": "stream-copy",
+    "before": "yield Buffer.from(bytes.subarray(i, i + 65536))",
+    "after": "yield bytes.subarray(i, i + 65536)",
+    "expectedTest": "gives stream consumers owned chunks and clears plaintext on closure"
+  },
+  {
+    "id": "stream-clear",
+    "before": "    } finally {\n      bytes.fill(0);\n    }\n  }\n\n  async activate",
+    "after": "    } finally {\n    }\n  }\n\n  async activate",
+    "expectedTest": "gives stream consumers owned chunks and clears plaintext on closure"
+  },
+  {
+    "id": "stream-bound",
+    "before": "i < bytes.length; i += 65536",
+    "after": "i < bytes.length; i += 65537",
+    "expectedTest": "gives stream consumers owned chunks and clears plaintext on closure"
+  },
+  {
+    "id": "activation-version-lower",
+    "before": "version < 2",
+    "after": "version < 1",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-version-integer",
+    "before": "!Number.isSafeInteger(version) || ",
+    "after": "",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-reuse",
+    "before": "          if (other.equals(key)) throw Error(\"Reused key\");\n",
+    "after": "",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-other-key-clear",
+    "before": "          other.fill(0);\n",
+    "after": "",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-key-clear",
+    "before": "    } finally {\n      key.fill(0);\n    }\n    await transaction",
+    "after": "    } finally {\n    }\n    await transaction",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-authorize",
+    "before": "      await authorize?.(db);\n      const previous",
+    "after": "      const previous",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-transition",
+    "before": "previous.rowCount !== 1",
+    "after": "!previous.rowCount",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "activation-audit",
+    "before": "\"key.activated\", undefined",
+    "after": "\"other\", undefined",
+    "expectedTest": "rejects reused keys and calls authorization before valid activation"
+  },
+  {
+    "id": "rewrap-limit-upper",
+    "before": "limit > 100",
+    "after": "limit > 101",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-limit-lower",
+    "before": "limit < 1",
+    "after": "limit < 0",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-limit-integer",
+    "before": "!Number.isInteger(limit) || ",
+    "after": "",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-limit-default",
+    "before": "limit = 16",
+    "after": "limit = 15",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-active",
+    "before": "if (active.rowCount !== 1) return false;",
+    "after": "if (!active.rowCount) return false;",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-revision",
+    "before": "if (result.rowCount !== 1) return false;",
+    "after": "if (!result.rowCount) return false;",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-authorize",
+    "before": "        await authorize?.(db);\n        const active",
+    "after": "        const active",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-credit",
+    "before": "if (updated) changed++;",
+    "after": "changed++;",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-revision-binding",
+    "before": "[envelope, key.version, row.evidenceId, row.revision, row.keyVersion]",
+    "after": "[envelope, key.version, row.evidenceId, row.revision + 1, row.keyVersion]",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-old-clear",
+    "before": "          old.fill(0);\n",
+    "after": "",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-new-clear",
+    "before": "      } finally {\n        key.key.fill(0);\n      }\n      const updated",
+    "after": "      } finally {\n      }\n      const updated",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "rewrap-audit",
+    "before": "\"rewrapped\", { ...row, ...actor }",
+    "after": "\"other\", { ...row, ...actor }",
+    "expectedTest": "rewraps only current active revision without content change or lost-race credit"
+  },
+  {
+    "id": "reconcile-db-limit",
+    "before": "rows.length > 1000",
+    "after": "rows.length >= 1000",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-inventory-limit",
+    "before": "unreferenced.length >= 1000",
+    "after": "unreferenced.length > 1000",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-orphan",
+    "before": "!referenced.has(name)",
+    "after": "referenced.has(name)",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-pending",
+    "before": "row.state === \"pending\"",
+    "after": "row.state !== \"pending\"",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-quarantined",
+    "before": "row.state === \"quarantined\"",
+    "after": "row.state !== \"quarantined\"",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-verified",
+    "before": "row.state === \"verified\"",
+    "after": "row.state !== \"verified\"",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "reconcile-availability",
+    "before": "          if (!(err instanceof IntegrityFailure)) throw new EvidenceUnavailable();\n",
+    "after": "",
+    "expectedTest": "reconciles pending quarantined verified and orphaned inventory within bounds"
+  },
+  {
+    "id": "expiry-authorized",
+    "before": "      if (!item) throw new EvidenceUnavailable();\n",
+    "after": "",
+    "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  },
+  {
+    "id": "expiry-audit",
+    "before": "      await audit(db, scope, \"deletion.authorized\", scope, id);\n",
+    "after": "",
+    "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  },
+  {
+    "id": "expiry-unlink",
+    "before": "    await this.storage.remove(item.object_id);\n",
+    "after": "",
+    "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  },
+  {
+    "id": "expiry-hold",
+    "before": " AND NOT held RETURNING object_id",
+    "after": " RETURNING object_id",
+    "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  },
+  {
+    "id": "expiry-completion",
+    "before": "if (result.rowCount) await audit(db, scope, \"deleted\", scope, id);",
+    "after": "await audit(db, scope, \"deleted\", scope, id);",
+    "expectedTest": "authorizes scoped expiry before unlink and only audits completed deletion"
+  }
+]

@@ -107,7 +107,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   adapters.enqueue.mockResolvedValue(undefined);
   adapters.cancel.mockResolvedValue(true);
-  adapters.read.mockResolvedValue(report());
+  adapters.read.mockImplementation(async () => report());
 });
 
 function database() {
@@ -320,6 +320,8 @@ it("uses the supplied version for cancellation and withholds unfinished evidence
 
 it("checks scoped evidence and manifest context before returning reports", async () => {
   const db = database();
+  const owned = report();
+  adapters.read.mockResolvedValueOnce(owned);
   db.query.mockResolvedValueOnce({ rows: [job] }).mockResolvedValueOnce({ rows: rules });
   expect(await successful(db.handle("assessment"))).toMatchObject({
     assessmentId,
@@ -332,6 +334,7 @@ it("checks scoped evidence and manifest context before returning reports", async
     [actor, "evidence.read", assetId],
   ]);
   expect(adapters.read).toHaveBeenCalledWith(proofScope, evidenceId);
+  expect(owned.every((byte) => byte === 0)).toBe(true);
   const raw = database();
   raw.query.mockResolvedValueOnce({ rows: [job] });
   expect(await successful(raw.handle("evidence"))).toEqual({ evidenceId, manifest, result });
@@ -354,6 +357,7 @@ it("checks scoped evidence and manifest context before returning reports", async
     const invalid = database();
     invalid.query.mockResolvedValueOnce({ rows: [job] }).mockResolvedValueOnce({ rows: rules });
     await problem(invalid.handle("assessment"), 409, "EVIDENCE_UNAVAILABLE");
+    expect(bytes.every((byte) => byte === 0)).toBe(true);
   }
   const missing = database();
   adapters.read.mockClear();
@@ -461,7 +465,7 @@ it("separates governance reads from independent noncritical current risk accepta
     await problem(db.handle("governFinding", input, { ...params, controlId }), status, code);
     expect(db.query.mock.calls.some(([sql]) => sql.includes("govern_finding($1"))).toBe(false);
     // An unfinished assessment never consumed its queued mock evidence read.
-    adapters.read.mockReset().mockResolvedValue(report());
+    adapters.read.mockReset().mockImplementation(async () => report());
   }
   const db = database();
   adapters.read.mockResolvedValueOnce(report(manifest, bad));

@@ -250,6 +250,13 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_evidence_store_mutations(folder):
+    check_critical_catalog(folder, "evidence-store", "packages/evidence/src/index.ts",
+                           "tests/evidence-store-mutations.json", "tests/evidence-store-invariants.test.ts",
+                           {"packages/evidence/src/envelope.ts",
+                            "packages/evidence/src/files.ts"})
+
+
 def check_critical_sdk_client_mutations(folder):
     check_critical_catalog(folder, "sdk-client", "sdk/javascript/index.mjs",
                            "tests/sdk-client-mutations.json", "tests/sdk-client-invariants.test.mjs", set())
@@ -1702,6 +1709,9 @@ GENERAL_TARGETS = {
         "tests/authenticator-adapter.test.ts",
     ),
     "sdk/javascript/index.mjs": ("tests/sdk-client-invariants.test.mjs",),
+    "packages/evidence/src/index.ts": ("packages/evidence/src/envelope.ts",
+                                      "packages/evidence/src/files.ts",
+                                      "tests/evidence-store-invariants.test.ts"),
 }
 
 
@@ -1902,7 +1912,8 @@ def required_outputs(catalog):
                   "critical-mutations-provision.json", "critical-mutations-project-guard.json",
                   "critical-mutations-source-admission.json", "critical-mutations-web-client.json", "critical-mutations-config-parser.json",
                   "critical-mutations-access-adapter.json", "critical-mutations-resources-adapter.json",
-                  "critical-mutations-authenticator-adapter.json", "critical-mutations-sdk-client.json"))
+                  "critical-mutations-authenticator-adapter.json", "critical-mutations-sdk-client.json",
+                  "critical-mutations-evidence-store.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1930,6 +1941,7 @@ def main(folder):
     check_critical_resources_adapter_mutations(folder)
     check_critical_authenticator_adapter_mutations(folder)
     check_critical_sdk_client_mutations(folder)
+    check_critical_evidence_store_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

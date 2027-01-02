@@ -58,6 +58,7 @@ jobs:
           python3 -I -B tests/prepare-project.py
           python3 -I -B tests/identity-race-proof.py
           python3 -I -B tests/source-pressure-proof.py
+          node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-store.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-sdk-client.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-authenticator-adapter.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-resources-adapter.json

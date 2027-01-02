@@ -316,5 +316,11 @@
     "before": "        if (!accepted) throw new Problem(503, \"UNAVAILABLE\");\n",
     "after": "",
     "expectedTest": "maps bounded SQL errors and preserves unexpected failures"
+  },
+  {
+    "id": "plaintext-parse-clear",
+    "before": "    bytes.fill(0);\n",
+    "after": "",
+    "expectedTest": "checks scoped evidence and manifest context before returning reports"
   }
 ]

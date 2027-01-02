@@ -35,6 +35,13 @@ type Operation = {
   snapshotDigest: string;
 };
 const missing = () => new Problem(404, "NOT_FOUND");
+function parseEvidence(bytes: Buffer) {
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } finally {
+    bytes.fill(0);
+  }
+}
 export class Resources {
   private readonly evidence: EvidenceStore;
   constructor(
@@ -380,7 +387,7 @@ export class Resources {
         { organizationId, assetId, actorId: userId, correlationId },
         evidenceId,
       );
-      const { manifest, result } = JSON.parse(bytes.toString("utf8"));
+      const { manifest, result } = parseEvidence(bytes);
       const selected = profileFor(manifest.fixture);
       validateResult(result, selected);
       if (

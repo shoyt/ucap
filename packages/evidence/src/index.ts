@@ -259,7 +259,13 @@ export class EvidenceStore {
   }
   async *readStream(scope: EvidenceScope, id: string) {
     const bytes = await this.read(scope, id);
-    for (let i = 0; i < bytes.length; i += 65536) yield bytes.subarray(i, i + 65536);
+    // Each yielded chunk belongs to its consumer. Clear the verified source
+    // buffer even when the consumer terminates early or throws.
+    try {
+      for (let i = 0; i < bytes.length; i += 65536) yield Buffer.from(bytes.subarray(i, i + 65536));
+    } finally {
+      bytes.fill(0);
+    }
   }
 
   async activate(
@@ -331,13 +337,13 @@ export class EvidenceStore {
           "SELECT version FROM evidence_key_versions WHERE active AND version=$1 FOR SHARE",
           [key.version],
         );
-        if (!active.rowCount) return false;
+        if (active.rowCount !== 1) return false;
         const result = await db.query(
           `UPDATE evidence_objects SET envelope=$1,key_version=$2,revision=revision+1
  WHERE id=$3 AND state='verified' AND revision=$4 AND key_version=$5`,
           [envelope, key.version, row.evidenceId, row.revision, row.keyVersion],
         );
-        if (!result.rowCount) return false;
+        if (result.rowCount !== 1) return false;
         await audit(db, actor, "rewrapped", { ...row, ...actor }, row.evidenceId, key.version);
         return true;
       });

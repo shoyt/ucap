@@ -128,6 +128,10 @@ const targets = {
     dependencies: [],
     suite: "tests/sdk-client-invariants.test.mjs",
   },
+  "packages/evidence/src/index.ts": {
+    dependencies: ["packages/evidence/src/envelope.ts", "packages/evidence/src/files.ts"],
+    suite: "tests/evidence-store-invariants.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);
