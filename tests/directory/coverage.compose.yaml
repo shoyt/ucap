@@ -1,0 +1,10 @@
+# Explicit test-only API coverage for the real disposable LDAPS fixture.
+# The service retains the same ports, network, mounts and privileges.
+services:
+  api:
+    command:
+      - env
+      - NODE_V8_COVERAGE=/tmp/ucap-v8
+      - node
+      - '--import=data:text/javascript,import%20%7BtakeCoverage%7D%20from%22node%3Av8%22%3Bprocess.on(%22SIGUSR2%22%2CtakeCoverage)'
+      - apps/api/dist/main.js

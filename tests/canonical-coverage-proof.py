@@ -46,6 +46,8 @@ class CanonicalEvidence(unittest.TestCase):
             write("coverage-runtime-overlay.json", {"maps": {name: {"original": path, "compiledSha256": "0"*64}},
                                                     "browserMaps": {}, "sdkSources": {}, "sdkCiSources": {}, "evaluatorSources": {}})
             write("evaluator-coverage.json", {"fixtures": {}})
+            for phase in ("mapped", "hostname-mismatch", "outage-recovery"):
+                write(f"directory-coverage-{phase}.json", {"service": {"scripts": {}}})
             for suite in ("system", "access"):
                 for phase in ("before-rotation", "before-restore", "final"):
                     scripts = {name: {}} if suite == "system" and phase == "final" else {}

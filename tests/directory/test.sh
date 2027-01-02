@@ -5,6 +5,14 @@ cd "$(dirname "$0")/../.."
 export COMPOSE_PROJECT_NAME="ucap-ldap-$(cat /proc/sys/kernel/random/uuid)"
 export UCAP_PORT=0
 export COMPOSE_FILE=compose.yaml:tests/directory/compose.yaml
+if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+  export COMPOSE_FILE="$COMPOSE_FILE:tests/directory/coverage.compose.yaml"
+fi
+capture_directory() {
+  if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
+    python3 -I -B tests/directory-coverage.py "${UCAP_RESULTS:?}/directory-coverage-$1.json" "$1"
+  fi
+}
 export UCAP_TEST_DIRECTORY_URL=ldaps://directory:1636
 dc() { docker compose "$@"; }
 sql() { dc exec -T db psql -XAtq -U postgres -d ucap -v ON_ERROR_STOP=1 -c "$1"; }
@@ -80,9 +88,11 @@ if denied=$(account "$ldap_secret" | python3 -I -B scripts/ucap.py --provider ld
 echo 'PASS directory CLI authenticated, denied registration and revoked session'
 logs=$(dc logs api)
 if grep -F -e "$ldap_secret" -e "$local_secret" -e "$token" -e "$admin" <<<"$logs" >/dev/null; then exit 1; fi
+capture_directory mapped
 export UCAP_TEST_DIRECTORY_URL=ldaps://wrong-host:1636
 test_api dc
 login 503 ldap "$ldap_secret"
+capture_directory hostname-mismatch
 export UCAP_TEST_DIRECTORY_URL=ldaps://directory:1636
 dc stop directory
 test_api dc
@@ -130,3 +140,4 @@ request 401 GET session '' "$prior"
 logs=$(dc logs api db worker)
 if grep -F -e "$replacement" -e "$fresh" <<<"$logs" >/dev/null; then exit 1; fi
 echo 'PASS audited local recovery during outage, old password, stale sessions and duplicate ticket rejected'
+capture_directory outage-recovery

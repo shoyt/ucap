@@ -285,6 +285,24 @@ RUNTIME_CHILD_ENTRIES = {f"apps/worker/dist/{name}.js" for name in
 RUNTIME_CHILD_ID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")
 
 
+def check_runtime_scripts(scripts, inventory, lengths, entrypoint):
+    require(isinstance(scripts, dict) and entrypoint in scripts, "Missing runtime entrypoint")
+    for path, script in scripts.items():
+        require(path in inventory and set(script) == {"sha256", "functions"}
+                and script["sha256"] == inventory[path]
+                and isinstance(script["functions"], list) and script["functions"],
+                "Process coverage build mismatch")
+        for function in script["functions"]:
+            require(set(function) == {"functionName", "isBlockCoverage", "ranges"}
+                    and isinstance(function["functionName"], str) and len(function["functionName"]) <= 512
+                    and type(function["isBlockCoverage"]) is bool and isinstance(function["ranges"], list)
+                    and function["ranges"], "Invalid runtime function")
+            for value in function["ranges"]:
+                require(set(value) == {"startOffset", "endOffset", "count"}
+                        and all(type(n) is int for n in value.values())
+                        and 0 <= value["startOffset"] < value["endOffset"] <= lengths[path]
+                        and value["count"] >= 0, "Invalid runtime range")
+
 def check_runtime_coverage(folder):
     from urllib.parse import quote
     root = Path(__file__).resolve().parents[1]
@@ -298,24 +316,6 @@ def check_runtime_coverage(folder):
     first = None
     first_lengths = None
     seen = set()
-
-    def scripts_match(scripts, inventory, lengths, entrypoint):
-        require(isinstance(scripts, dict) and entrypoint in scripts, "Missing runtime entrypoint")
-        for path, script in scripts.items():
-            require(path in inventory and set(script) == {"sha256", "functions"}
-                    and script["sha256"] == inventory[path]
-                    and isinstance(script["functions"], list) and script["functions"],
-                    "Process coverage build mismatch")
-            for function in script["functions"]:
-                require(set(function) == {"functionName", "isBlockCoverage", "ranges"}
-                        and isinstance(function["functionName"], str) and len(function["functionName"]) <= 512
-                        and type(function["isBlockCoverage"]) is bool and isinstance(function["ranges"], list)
-                        and function["ranges"], "Invalid runtime function")
-                for value in function["ranges"]:
-                    require(set(value) == {"startOffset", "endOffset", "count"}
-                            and all(type(n) is int for n in value.values())
-                            and 0 <= value["startOffset"] < value["endOffset"] <= lengths[path]
-                            and value["count"] >= 0, "Invalid runtime range")
 
     for suite in ("system", "access"):
         child_entries = set()
@@ -341,7 +341,7 @@ def check_runtime_coverage(folder):
                 require(set(service) == {"entrypoint", "scripts", "observedScripts"}
                         and service["entrypoint"] == f"apps/{name}/dist/main.js"
                         and len(service["scripts"]) == service["observedScripts"], "Missing process entrypoint")
-                scripts_match(service["scripts"], inventory, lengths, service["entrypoint"])
+                check_runtime_scripts(service["scripts"], inventory, lengths, service["entrypoint"])
             children = result["children"]
             require(set(children) == {"materials", "captureCount", "groups"}
                     and children["materials"] == materials and isinstance(children["groups"], list)
@@ -356,7 +356,7 @@ def check_runtime_coverage(folder):
                         and group["captures"] and group["captures"] == sorted(set(group["captures"]))
                         and group["captures"][0] > previous, "Invalid child process group")
                 previous = group["captures"][0]
-                scripts_match(group["scripts"], inventory, lengths, group["entrypoint"])
+                check_runtime_scripts(group["scripts"], inventory, lengths, group["entrypoint"])
                 require(any(r["count"] > 0 for fn in group["scripts"][group["entrypoint"]]["functions"]
                             for r in fn["ranges"]), "Missing actual child entrypoint execution")
                 for capture in group["captures"]:
@@ -372,6 +372,33 @@ def check_runtime_coverage(folder):
                 "Actual worker child entrypoint coverage missing")
         require(("apps/worker/dist/finish.js", 0 if suite == "system" else 1) in exit_pairs,
                 "Missing successful or revoked child completion evidence")
+
+
+DIRECTORY_PHASES = ("mapped", "hostname-mismatch", "outage-recovery")
+DIRECTORY_MATERIALS = ("tests/directory-coverage.py", "tests/runtime_coverage.py",
+                       "tests/directory/test.sh", "tests/directory/compose.yaml", "tests/directory/coverage.compose.yaml")
+
+
+def check_directory_coverage(folder):
+    root = Path(__file__).resolve().parents[1]
+    baseline = json.loads((folder / "runtime-coverage-system-final.json").read_text())
+    materials = {path: hashlib.sha256((root / path).read_bytes()).hexdigest() for path in DIRECTORY_MATERIALS}
+    for phase in DIRECTORY_PHASES:
+        record = json.loads((folder / f"directory-coverage-{phase}.json").read_text())
+        require(set(record) == {"scope", "qualifies", "phase", "compiledInventory", "compiledLengths", "materials", "service"}
+                and record["scope"] == "disposable-directory-api-raw-v8" and record["qualifies"] is False
+                and record["phase"] == phase and record["materials"] == materials
+                and record["compiledInventory"] == baseline["compiledInventory"]
+                and record["compiledLengths"] == baseline["compiledLengths"], "Directory capture identity drift")
+        service = record["service"]
+        require(set(service) == {"entrypoint", "scripts", "observedScripts"}
+                and service["entrypoint"] == "apps/api/dist/main.js"
+                and service["observedScripts"] == len(service["scripts"]), "Invalid directory service capture")
+        check_runtime_scripts(service["scripts"], record["compiledInventory"], record["compiledLengths"], service["entrypoint"])
+        directory = service["scripts"].get("packages/identity/dist/directory.js", {})
+        for name in ("verifyDirectory", "directoryLogin"):
+            require(any(fn["functionName"] == name and any(r["count"] > 0 for r in fn["ranges"])
+                        for fn in directory.get("functions", [])), "Missing real directory authentication execution")
 
 
 SDK_NATIVE = {"build": "sdk/javascript/build.mjs", "native": "sdk/javascript/index.mjs"}
@@ -537,12 +564,16 @@ def check_runtime_canonical(folder):
     stages = ("before-rotation", "before-restore", "final")
     snapshots = [(suite, phase, json.loads((folder / f"runtime-coverage-{suite}-{phase}.json").read_text()))
                  for suite in ("system", "access") for phase in stages]
+    directory_snapshots = [(phase, json.loads((folder / f"directory-coverage-{phase}.json").read_text()))
+                           for phase in DIRECTORY_PHASES]
     for name, data in overlay["maps"].items():
         register(data["original"], "backend", name, data["compiledSha256"],
                  [f"{suite}:{phase}:{service}" for suite, phase, snapshot in snapshots
                   for service, value in snapshot["services"].items() if name in value["scripts"]]
                  + [f"{suite}:{phase}:child:{group['captures'][0]}" for suite, phase, snapshot in snapshots
-                    for group in snapshot["children"]["groups"] if name in group["scripts"]])
+                    for group in snapshot["children"]["groups"] if name in group["scripts"]]
+                 + [f"directory:{phase}:api" for phase, snapshot in directory_snapshots
+                    if name in snapshot["service"]["scripts"]])
     for name, data in overlay["browserMaps"].items():
         for path in data["firstPartySources"]:
             register(path, "browser", name, data["compiledSha256"],
@@ -701,6 +732,7 @@ def required_outputs(catalog):
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-runtime-canonical.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
     names.append("evaluator-coverage.json")
+    names.extend(f"directory-coverage-{phase}.json" for phase in DIRECTORY_PHASES)
     names.extend(("sdk-native-coverage.json", "python-coverage-raw.json", "python-coverage-inventory.json"))
     names.extend(("python-coverage-combined.json", "critical-mutations-evidence-files.json",
                   "critical-mutations-ci-event.json", "critical-mutations-evidence-envelope.json",
@@ -723,6 +755,7 @@ def main(folder):
     check_browser_coverage(folder)
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
+    check_directory_coverage(folder)
     check_shell_coverage(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

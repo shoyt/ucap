@@ -323,6 +323,25 @@ async function main(folder) {
       "Missing actual worker child entrypoint",
     );
   }
+  for (const phase of ["mapped", "hostname-mismatch", "outage-recovery"]) {
+    const snapshot = json(join(folder, `directory-coverage-${phase}.json`));
+    assert.equal(snapshot.scope, "disposable-directory-api-raw-v8");
+    assert.equal(snapshot.qualifies, false);
+    assert.equal(snapshot.phase, phase);
+    assert.deepEqual(snapshot.compiledInventory, inventory);
+    assert.deepEqual(
+      snapshot.compiledLengths,
+      Object.fromEntries([...builds].map(([path, build]) => [path, build.code.length])),
+    );
+    for (const [path, record] of Object.entries(snapshot.service.scripts))
+      await mergeBackend(
+        { suite: "directory", phase },
+        "api",
+        path,
+        record,
+        `directory:${phase}:api`,
+      );
+  }
   const browserSnapshots = ["system", "access"].map((suite) => {
     const snapshot = json(join(folder, `browser-coverage-${suite}.json`));
     assert.equal(snapshot.scope, "disposable-chromium-raw-v8");
