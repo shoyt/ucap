@@ -31,6 +31,7 @@ describe("source admission", () => {
     }
     expect(limiter.admit(peer, "login")).toBe(false);
     expect(limiter.admit(undefined, "login")).toBe(false);
+    expect(limiter.admit("", "login")).toBe(false);
     expect(limiter.admit(second, "login")).toBe(true);
     expect(limiter.admit(undefined, "api")).toBe(true);
   });
@@ -64,5 +65,17 @@ describe("source admission", () => {
     expect(limiter.admit("another", "login")).toBe(false);
     now++;
     expect(limiter.admit("another", "login")).toBe(true);
+  });
+
+  it("admits a fresh peer without throwing and retains exactly the configured capacity", () => {
+    const limiter = new SourceAdmission(() => 0);
+    // A missing internal window must never cause an exception or deny a legitimate fresh peer.
+    let first = false;
+    expect(() => {
+      first = limiter.admit(peer, "api");
+    }).not.toThrow();
+    expect(first).toBe(true);
+    for (let i = 1; i < 2048; i++) expect(limiter.admit(`capacity-${i}`, "api")).toBe(true);
+    expect(limiter.admit("excess", "api")).toBe(false);
   });
 });

@@ -31,14 +31,14 @@
   },
   {
     "id": "peer-collapse",
-    "before": "const address = peer ?? \"unknown\";",
+    "before": "const address = peer || \"unknown\";",
     "after": "const address = \"unknown\";",
     "expectedTest": "isolates distinct peers and shares a bounded fallback for unknown peers"
   },
   {
     "id": "unknown-unbounded",
-    "before": "peer ?? \"unknown\"",
-    "after": "peer ?? crypto.randomUUID()",
+    "before": "peer || \"unknown\"",
+    "after": "peer || crypto.randomUUID()",
     "expectedTest": "isolates distinct peers and shares a bounded fallback for unknown peers"
   },
   {
@@ -67,8 +67,8 @@
   },
   {
     "id": "over-capacity",
-    "before": "if (this.peers.size >= 2048) return false;",
-    "after": "if (this.peers.size >= 2049) return false;",
+    "before": "if (this.peers.size >= maxPeers) return false;",
+    "after": "if (this.peers.size >= maxPeers + 1) return false;",
     "expectedTest": "refuses a new peer at capacity without evicting live budgets"
   },
   {
@@ -85,8 +85,8 @@
   },
   {
     "id": "existing-peer-locked",
-    "before": "if (this.peers.size >= 2048) {",
-    "after": "if (current && this.peers.size >= 2048) return false;\n      if (this.peers.size >= 2048) {",
+    "before": "if (this.peers.size >= maxPeers) {",
+    "after": "if (current && this.peers.size >= maxPeers) return false;\n      if (this.peers.size >= maxPeers) {",
     "expectedTest": "renews an expired existing peer at capacity and preserves independent windows"
   },
   {

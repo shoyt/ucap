@@ -24,6 +24,10 @@ it("refuses unknown fixtures and malformed report identity before an adapter run
     { ...report, evidenceId: "not-a-uuid" },
     { ...report, evidenceId: { toString: () => evidenceId } as unknown as string },
     { ...report, findings: [...report.findings, first] },
+    {
+      ...report,
+      findings: { length: 2, find: () => first } as unknown as typeof report.findings,
+    },
   ]) {
     await expect(guidance(bad, local(suggest))).rejects.toThrow("Unsupported report");
   }
@@ -151,4 +155,70 @@ it("keeps provider failures unavailable and deterministic without disclosing det
   ]);
   expect(result.recommendations.every((r) => r.source === "deterministic")).toBe(true);
   expect(JSON.stringify(result)).not.toContain("private provider error");
+});
+
+it("binds mixed states and actions to their own controls after reordering", async () => {
+  const suggest = vi.fn(async () => '{"choice":1}');
+  const mixed = { ...report, findings: [{ ...second, state: "stale" }, first] };
+  await expect(guidance(mixed, local(suggest))).resolves.toMatchObject({
+    recommendations: [
+      {
+        control: "LOCAL-01",
+        state: "failed",
+        decision: "suggested",
+        action: "Check the intended numeric runtime identity.",
+      },
+      {
+        control: "LOCAL-02",
+        state: "stale",
+        decision: "inapplicable",
+        action: "Request a fresh authorized assessment.",
+      },
+    ],
+  });
+  expect(suggest).toHaveBeenCalledTimes(1);
+  expect(suggest).toHaveBeenCalledWith(
+    { template: "fixture-review@1", control: "LOCAL-01", state: "failed" },
+    expect.any(AbortSignal),
+  );
+});
+
+it("aborts at the stated 500 ms deadline and never uses a late recommendation", async () => {
+  vi.useFakeTimers();
+  try {
+    const signals: AbortSignal[] = [];
+    const pending = guidance(
+      report,
+      local(
+        (_input, signal) =>
+          new Promise<string>((resolve) => {
+            signals.push(signal);
+            setTimeout(() => resolve('{"choice":1}'), 501);
+          }),
+      ),
+    );
+    const settled: { value?: Awaited<typeof pending> } = {};
+    const done = pending.then((value) => {
+      settled.value = value;
+    });
+    expect(signals).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(signals.every((signal) => !signal.aborted)).toBe(true);
+    expect(settled.value).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(settled.value?.recommendations.map((row) => row.decision)).toEqual([
+      "unavailable",
+      "unavailable",
+    ]);
+    await vi.advanceTimersByTimeAsync(1);
+    await done;
+    expect(settled.value?.recommendations.map((row) => row.action)).toEqual([
+      "Review the final USER declaration.",
+      "Compare root dependency declarations with the lockfile.",
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
