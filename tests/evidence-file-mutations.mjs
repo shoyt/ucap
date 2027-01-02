@@ -34,6 +34,13 @@ const targets = {
     suite: "tests/evidence-envelope-invariants.test.ts",
     catalog: "tests/evidence-envelope-mutations.json",
   },
+  "critical-mutations-source-admission.json": {
+    id: "source-admission",
+    source: "apps/api/src/source-admission.ts",
+    dependencies: [],
+    suite: "tests/source-admission.test.ts",
+    catalog: "tests/source-admission-mutations.json",
+  },
   "critical-mutations-request.json": {
     id: "request",
     source: "apps/api/src/request.ts",

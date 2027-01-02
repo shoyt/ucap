@@ -238,6 +238,11 @@ def check_critical_credential_input_mutations(folder):
                            {"packages/identity/src/credentials.ts"})
 
 
+def check_critical_source_admission_mutations(folder):
+    check_critical_catalog(folder, "source-admission", "apps/api/src/source-admission.ts",
+                           "tests/source-admission-mutations.json", "tests/source-admission.test.ts", set())
+
+
 def check_critical_provision_mutations(folder):
     check_critical_catalog(folder, "provision", "deploy/provision.mjs",
                            "tests/provision-mutations.json", "tests/provision-invariants.test.mjs", set())
@@ -1094,6 +1099,18 @@ def coverage_priorities(lines, canonical, python, raw_python):
             "runtimeOnlyBranches": top(branches)}
 
 
+def check_source_pressure(folder):
+    report = json.loads((folder / "source-pressure.json").read_text())
+    expected = {"scope": "disposable-source-pressure", "qualifies": False,
+                "loginAdmitted": 60, "spoofedDenied": 2, "activeSessionPreserved": True,
+                "loginWindowsUnchanged": True, "otherPeerAdmitted": True}
+    require(report == expected and report["qualifies"] is False
+            and all(type(report[key]) is int for key in ("loginAdmitted", "spoofedDenied"))
+            and all(type(report[key]) is bool for key in
+                    ("activeSessionPreserved", "loginWindowsUnchanged", "otherPeerAdmitted")),
+            "Incomplete source pressure proof")
+
+
 def check_identity_race(folder):
     report = json.loads((folder / "identity-race.json").read_text())
     expected = {
@@ -1122,6 +1139,7 @@ def required_outputs(catalog):
     names.append("provision-coverage.json")
     names.append("project-guard.json")
     names.append("identity-race.json")
+    names.append("source-pressure.json")
     names.append("evidence-db-coverage.json")
     names.append("guidance-coverage.json")
     names.extend(f"oneoff-coverage-{label}.json" for label in ONEOFF_SCENARIOS)
@@ -1132,7 +1150,8 @@ def required_outputs(catalog):
                   "critical-mutations-request.json", "critical-mutations-guidance.json",
                   "critical-mutations-profile.json", "critical-mutations-credential.json",
                   "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
-                  "critical-mutations-provision.json", "critical-mutations-project-guard.json"))
+                  "critical-mutations-provision.json", "critical-mutations-project-guard.json",
+                  "critical-mutations-source-admission.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1165,6 +1184,7 @@ def main(folder):
     check_critical_recover_host_mutations(folder)
     check_critical_provision_mutations(folder)
     check_critical_project_guard_mutations(folder)
+    check_critical_source_admission_mutations(folder)
     check_sdk_coverage(folder)
     check_sdk_ci_coverage(folder)
     check_sdk_quick_coverage(folder)
@@ -1175,6 +1195,7 @@ def main(folder):
     check_provision_coverage(folder)
     check_project_guard(folder)
     check_identity_race(folder)
+    check_source_pressure(folder)
     check_python_coverage(folder)
     check_runtime_overlay(folder)
     check_runtime_lines(folder)

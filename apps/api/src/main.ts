@@ -13,6 +13,7 @@ import { administer } from "./access.js";
 import { Problem } from "./problem.js";
 import { checkRequestHeaders, readBody } from "./request.js";
 import { Resources } from "./resources.js";
+import { SourceAdmission } from "./source-admission.js";
 
 const pool = createPool();
 const identity = new Authenticator(pool, process.env.UCAP_LDAP_URL);
@@ -44,21 +45,7 @@ const routes = Object.entries(spec.paths as Record<string, Record<string, Input>
     })),
 );
 const resources = new Resources(pool, identity);
-const rates = new Map<string, { count: number; end: number }>();
-function throttle(req: Request) {
-  const ip = req.socket.remoteAddress ?? "unknown";
-  const now = Date.now();
-  let counter = rates.get(ip);
-  if (!counter || counter.end <= now) {
-    if (rates.size >= 2048) {
-      for (const [k, v] of rates) if (v.end <= now) rates.delete(k);
-      if (rates.size >= 2048) throw new Problem(429, "RATE_LIMIT");
-    }
-    counter = { count: 0, end: now + 60000 };
-    rates.set(ip, counter);
-  }
-  if (++counter.count > 180) throw new Problem(429, "RATE_LIMIT");
-}
+const admission = new SourceAdmission();
 @Controller()
 class HttpApi {
   @All("*path")
@@ -72,8 +59,9 @@ class HttpApi {
     });
     let operation = "unknown";
     try {
-      throttle(req);
       const route = routes.find((r) => r.method === req.method && r.pattern.test(req.path));
+      if (!admission.admit(req.socket.remoteAddress, route?.id === "login" ? "login" : "api"))
+        throw new Problem(429, "RATE_LIMIT");
       if (!route) throw new Problem(404, "NOT_FOUND");
       operation = route.id;
       checkRequestHeaders(req);

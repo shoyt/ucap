@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations
 
 
 class MutationEvidence(unittest.TestCase):
@@ -54,6 +54,11 @@ class MutationEvidence(unittest.TestCase):
         self.rejection_cases("credential-input", "packages/identity/src/input.ts",
                              "tests/credential-input-mutations.json", "tests/credential-input.test.ts",
                              ["packages/identity/src/credentials.ts"], check_critical_credential_input_mutations)
+
+    def test_source_admission(self):
+        self.rejection_cases("source-admission", "apps/api/src/source-admission.ts",
+                             "tests/source-admission-mutations.json", "tests/source-admission.test.ts",
+                             [], check_critical_source_admission_mutations)
 
     def test_provision(self):
         self.rejection_cases("provision", "deploy/provision.mjs",

@@ -1,0 +1,104 @@
+[
+  {
+    "id": "login-cap",
+    "before": "login: 60, api: 180",
+    "after": "login: 61, api: 180",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "api-cap",
+    "before": "login: 60, api: 180",
+    "after": "login: 60, api: 181",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "shared-lane",
+    "before": "current[lane] >= limits[lane]",
+    "after": "current.login + current.api >= limits[lane]",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "shared-increment",
+    "before": "current[lane]++;",
+    "after": "current.api++;",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "off-by-one",
+    "before": "current[lane] >= limits[lane]",
+    "after": "current[lane] > limits[lane]",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "peer-collapse",
+    "before": "const address = peer ?? \"unknown\";",
+    "after": "const address = \"unknown\";",
+    "expectedTest": "isolates distinct peers and shares a bounded fallback for unknown peers"
+  },
+  {
+    "id": "unknown-unbounded",
+    "before": "peer ?? \"unknown\"",
+    "after": "peer ?? crypto.randomUUID()",
+    "expectedTest": "isolates distinct peers and shares a bounded fallback for unknown peers"
+  },
+  {
+    "id": "early-expiry",
+    "before": "current.end <= now",
+    "after": "current.end <= now + 1",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "late-expiry",
+    "before": "current.end <= now",
+    "after": "current.end < now",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "short-window",
+    "before": "now + 60000",
+    "after": "now + 59999",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "never-renew",
+    "before": "!current || current.end <= now",
+    "after": "!current",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "over-capacity",
+    "before": "if (this.peers.size >= 2048) return false;",
+    "after": "if (this.peers.size >= 2049) return false;",
+    "expectedTest": "refuses a new peer at capacity without evicting live budgets"
+  },
+  {
+    "id": "live-eviction",
+    "before": "if (window.end <= now) this.peers.delete(key);",
+    "after": "this.peers.delete(key);",
+    "expectedTest": "refuses a new peer at capacity without evicting live budgets"
+  },
+  {
+    "id": "no-reclamation",
+    "before": "if (window.end <= now) this.peers.delete(key);",
+    "after": "if (false) this.peers.delete(key);",
+    "expectedTest": "refuses a new peer at capacity without evicting live budgets"
+  },
+  {
+    "id": "existing-peer-locked",
+    "before": "if (this.peers.size >= 2048) {",
+    "after": "if (current && this.peers.size >= 2048) return false;\n      if (this.peers.size >= 2048) {",
+    "expectedTest": "renews an expired existing peer at capacity and preserves independent windows"
+  },
+  {
+    "id": "no-state",
+    "before": "this.peers.set(address, current);",
+    "after": "",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  },
+  {
+    "id": "no-count",
+    "before": "current[lane]++;",
+    "after": "",
+    "expectedTest": "bounds login and API lanes independently and renews the window at its deadline"
+  }
+]

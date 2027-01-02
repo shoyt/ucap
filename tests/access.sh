@@ -252,6 +252,12 @@ if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]
 fi
 printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"
 
+# Direct distinct Linux loopback peers in the disposable API container;
+# spoofed forwarded headers cannot acquire new budgets.
+pressure="${UCAP_RESULTS:-.local/console}/source-pressure.json"
+printf %s "$admin" | dc exec -T api node --input-type=module -e "$(cat tests/source-pressure.mjs)" > "$pressure"
+echo 'PASS distinct peer login budgets, forwarded-header denial and active bearer access during credential pressure'
+
 if [[ ${UCAP_RUNTIME_COVERAGE:-0} == 1 ]]; then
   python3 -I -B tests/runtime_coverage.py "${UCAP_RESULTS:?}/runtime-coverage-access-final.json" final
 fi

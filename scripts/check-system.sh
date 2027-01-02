@@ -29,6 +29,7 @@ python3 -I -B tests/oneoff-coverage-proof.py
 python3 -I -B tests/provision-coverage-proof.py
 python3 -I -B tests/prepare-project.py
 python3 -I -B tests/identity-race-proof.py
+python3 -I -B tests/source-pressure-proof.py
 UCAP_RUNTIME_COVERAGE=1 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 bash scripts/check-python-host-coverage.sh system | tee "$UCAP_RESULTS/system.txt"
 bash scripts/check-mcp.sh
@@ -91,6 +92,9 @@ if [[ ! -s "$UCAP_RESULTS/critical-mutations-provision.json" ]]; then
 fi
 if [[ ! -s "$UCAP_RESULTS/critical-mutations-project-guard.json" ]]; then
   python3 -I -B tests/prepare-project-mutations.py "$UCAP_RESULTS/critical-mutations-project-guard.json"
+fi
+if [[ ! -s "$UCAP_RESULTS/critical-mutations-source-admission.json" ]]; then
+  node tests/evidence-file-mutations.mjs "$UCAP_RESULTS/critical-mutations-source-admission.json"
 fi
 python3 -I -B tests/evidence-file-mutation-proof.py
 node tests/runtime-source-check.mjs

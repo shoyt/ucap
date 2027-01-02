@@ -409,3 +409,11 @@ First authentication-race candidate `3612aff78b4624844d73dc6167b430514b96cd79` [
 
 - JS/TS line union: 1686/1873 (90.02%); strict exact branches: 727/1943 (37.41%); Python host/unit lines: 1946/2511 (77.50%); Python host/unit branch arcs: 461/642 (71.81%); runtime-only canonical branches: 1526/1942 (78.58%, not a qualification denominator).
 - The bounded source-gap diagnostics added subsequently expose only validated tracked paths, counts, and at most 24 missing line numbers for up to 12 highest-deficit files per category. This helps review and prioritize tests without exposing runtime data or credential values, changing a denominator, or converting the runtime-only branch diagnostic into qualification evidence.
+
+### Completed exact hosted candidate 7a1c2ce
+
+[Hosted run 53258886799](https://github.com/shoyt/ucap/actions/runs/53258886799) passed the full pipeline on commit `7a1c2ce2bf3108406430ae2cd9124161eea93248`. All 305 designated partial-critical mutations were behavior-detected, including 52/52 host project-guard mutations. The actual 28 provision outcomes and actual named-volume loss checks passed. The rehearsal signed 109 indexed results. [Artifact 18451170252](https://github.com/shoyt/ucap/actions/runs/53258886799/artifacts/18451170252), hosted SHA-256 `844e1850a762acdb84cd9e9762b5d520f0e0506f80119763fd6987ed8d4b4cf7`. Independent byte replay remains pending. JS/TS line union 1686/1873 (90.02%); strict exact branches 727/1943 (37.41%); Python host/unit lines 1948/2515 (77.46%); branch arcs 461/642 (71.81%). No full gate or source-coverage qualification claimed.
+
+### Source admission isolation (pending exact hosted proof)
+
+The API now bounds login traffic separately from ordinary API calls per direct socket peer. Four pure boundary tests and 17 designated source-admission mutants supplement actual synthetic loopback pressure verification and a closed result validator. The account and provider limits remain unchanged. The per-peer total of both lanes is explicitly 240 rather than the former shared 180; the login-specific maximum falls to 60 while preserving the prior ordinary 180 limit. This is a deliberate availability and resource-bound trade-off, not a claim of distributed DDoS resistance. No external traffic or proxy trust has been introduced.

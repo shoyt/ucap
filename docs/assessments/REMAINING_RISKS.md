@@ -21,3 +21,5 @@ No stable release, production deployment or confidential scope is authorized. No
 | Repository reuse rights/metadata | Open | Accurate description and topics prepared; owner licensing decision, root license and compatibility review. Connector does not expose About/topics administration; authorized UI or owner action is required if unavailable. |
 
 The [previous readiness review](../assurance/1d/readiness.md) distinguishes local synthetic demonstrations from operational qualifications. Retain all historical results and repeat applicable gates for the current candidate.
+
+**Source admission residual:** fixed one-minute peer windows are process-local, forwarded identity is untrusted, and clients sharing a direct peer share each lane. Separating credential traffic protects ordinary API admission from login pressure but not an ordinary-API flood, restart-reset, or distributed source pressure; production proxy/capacity qualification and independent review remain required.

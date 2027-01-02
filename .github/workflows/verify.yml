@@ -42,6 +42,7 @@ jobs:
           python3 -I -B tests/provision-coverage-proof.py
           python3 -I -B tests/prepare-project.py
           python3 -I -B tests/identity-race-proof.py
+          python3 -I -B tests/source-pressure-proof.py
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-files.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-ci-event.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-evidence-envelope.json
@@ -53,6 +54,7 @@ jobs:
           python3 -I -B tests/recovery-host-mutations.py results/critical-mutations-recover-host.json
           node tests/evidence-file-mutations.mjs results/critical-mutations-provision.json
           python3 -I -B tests/prepare-project-mutations.py results/critical-mutations-project-guard.json
+          node tests/evidence-file-mutations.mjs results/critical-mutations-source-admission.json
           python3 -I -B tests/evidence-file-mutation-proof.py
           UCAP_RESULTS=results bash scripts/check-python-coverage.sh
           UCAP_RESULTS=results bash scripts/check-release.sh
