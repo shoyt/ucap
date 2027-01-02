@@ -27,6 +27,12 @@ fi
 node tests/decision-inventory-check.mjs
 python3 -I -B tests/decision-inventory-proof.py
 node tests/decision-inventory.mjs "$UCAP_RESULTS/coverage-vitest-inventory.json" > "$UCAP_RESULTS/decision-inventory.json"
+# Fail early on alternate compile incompatibility before the longer disposable suites.
+if [[ ! -s "$UCAP_RESULTS/decision-service-manifest.json" || ! -s "$UCAP_RESULTS/decision-service-override.json" || ! -s "$UCAP_RESULTS/decision-service-code.json" ]]; then
+  node tests/service-decision-build.mjs "$UCAP_RESULTS/decision-inventory.json" \
+    "$UCAP_RESULTS/decision-service-manifest.json" "$UCAP_RESULTS/decision-service-override.json" \
+    "$UCAP_RESULTS/decision-service-code.json"
+fi
 # Separate diagnostic browser bundle; the production-bundle tests remain mandatory.
 # No application image or served checkout is modified.
 probe_dir=$(mktemp -d)
@@ -67,10 +73,7 @@ bash tests/directory/port-test.sh
 UCAP_RUNTIME_COVERAGE=1 bash tests/directory/test.sh | tee "$UCAP_RESULTS/directory.txt"
 bash scripts/check-python-host-coverage.sh access | tee "$UCAP_RESULTS/access.txt"
 COMPOSE_PROGRESS=quiet python3 -I -B tests/throughput.py > "$UCAP_RESULTS/throughput.json"
-# Run the direct service probe only after the ordinary production-image suites.
-node tests/service-decision-build.mjs "$UCAP_RESULTS/decision-inventory.json" \
-  "$UCAP_RESULTS/decision-service-manifest.json" "$UCAP_RESULTS/decision-service-override.json" \
-  "$UCAP_RESULTS/decision-service-code.json"
+# Exercise the direct service probe only after the ordinary production-image suites.
 python3 -I -B tests/service-decision.py "$UCAP_RESULTS"
 
 python3 -I -B tests/decision-trace-proof.py

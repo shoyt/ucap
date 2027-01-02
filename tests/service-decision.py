@@ -150,12 +150,17 @@ def main(folder):
     normal = json.loads(run("docker", "compose", "-f", base, "config", "--format", "json"))
     expected = copy.deepcopy(normal)
     change = json.loads(override.read_text())
-    require(set(change) == {"services"} and set(change["services"]) == {"api", "worker"},
+    require(set(change) == {"services"} and set(change["services"]) == {"api", "worker"}
+            and change["services"]["api"] == change["services"]["worker"],
             "Unexpected diagnostic override")
     for role in ("api", "worker"):
         directive = change["services"][role]
-        require(set(directive) == {"environment"} and set(directive["environment"]) == {"NODE_OPTIONS"}
-                and "NODE_OPTIONS" not in normal["services"][role]["environment"],
+        env = directive["environment"]
+        count = int(env["UCAP_DECISION_PARTS"])
+        require(set(directive) == {"environment"} and 1 <= count <= 16
+                and set(env) == {"NODE_OPTIONS", "UCAP_DECISION_PARTS",
+                                 *(f"UCAP_DECISION_{i}" for i in range(count))}
+                and not set(env) & set(normal["services"][role]["environment"]),
                 "Unexpected diagnostic environment change")
         expected["services"][role]["environment"].update(directive["environment"])
     require(json.loads(compose("config", "--format", "json")) == expected,
@@ -164,21 +169,25 @@ def main(folder):
               for name, tag in (("application", "ucap-local:1a"), ("evaluator", "ucap-evaluator:1a"))}
     require(all(IMAGE.fullmatch(value) for value in images.values()), "Unexpected diagnostic image identity")
     try:
+        print("Diagnostic service probe: prepare disposable project", flush=True)
         run(sys.executable, "-I", "-B", "scripts/prepare-project.py", "--prepare", timeout=150)
         compose("up", "-d", "--wait", "db")
         compose("exec", "-T", "db", "bash", "/migrations/migrate.sh")
+        print("Diagnostic service probe: start source-bound services", flush=True)
         compose("up", "-d", "--no-deps", "--wait", "--wait-timeout", "90", "worker", "api")
         address = compose("port", "api", "3000")
         require(re.fullmatch(r"127\.0\.0\.1:[1-9][0-9]{0,4}", address), "Unexpected diagnostic API address")
         os.environ["UCAP_PORT"] = address.split(":")[1]
         credentials = {"username": "decision-operator", "password": secrets.token_hex(24)}
         compose("run", "--rm", "--no-deps", "-T", "bootstrap", data=json.dumps(credentials))
-        token = api("POST", "session", body=credentials)["token"]
+        token = api("POST", "session", body={**credentials, "provider": "local"})["token"]
+        print("Diagnostic service probe: exercise synthetic API and evaluator", flush=True)
         try:
             actual = exercise(token, images["evaluator"])
         finally:
             require(api("DELETE", "session", token) == {"status": "ok"}, "Diagnostic session revocation refused")
         expect_error(401, lambda: api("GET", "session", token))
+        print("Diagnostic service probe: collect bounded source edge snapshots", flush=True)
         services = {role: drain(role) for role in ("api", "worker")}
         result = {
             "scope": "separate-disposable-instrumented-service-execution", "qualifies": False,

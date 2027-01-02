@@ -30,13 +30,18 @@ probe = (root / "tests/service-decision-preload.mjs").read_bytes()
 instrumenter = (root / "tests/decision-inventory.mjs").read_text()
 start = instrumenter.index("export function instrument(") + len("export ")
 end = instrumenter.index("\n\nexport function inventory(", start)
-suffix = ('", (' + instrumenter[start:end] + '));\n').encode()
+suffix = ("\ninstall((" + instrumenter[start:end] + "));\n").encode()
 node = re.search(r"^FROM node:([0-9.]+)-alpine@", (root / "deploy/Dockerfile").read_text(), re.M)
 
 inventory = {"files": {}, "edgeCount": 8, "instrumentableEdges": 8}
+compiler = json.loads((root / "package.json").read_text())["devDependencies"]["typescript"]
+options = json.loads((root / "tsconfig.base.json").read_text())["compilerOptions"]
+options.update(composite=False, declaration=False, noCheck=True, rootDir=".", outDir="out")
 manifest = {"scope": "test-only-service-decision-build", "qualifies": False,
             "inventorySha256": "", "probeSha256": sha(probe),
-            "instrumenterSha256": sha(instrumenter.encode()), "nodeVersion": "v" + node[1], "files": {}}
+            "instrumenterSha256": sha(instrumenter.encode()), "nodeVersion": "v" + node[1],
+            "compilerVersion": compiler, "compilerOptions": options, "codeSha256": "",
+            "reproducible": True, "files": {}}
 ordinary, compiled, dispositions = {}, {}, {}
 for path in paths:
     source = (root / path).read_text()
@@ -110,16 +115,28 @@ with tempfile.TemporaryDirectory() as directory:
             del build["files"][paths[1]]
         if fault == "wrong-probe":
             build["probeSha256"] = "0" * 64
+        code_raw = serialize(code)
+        build["codeSha256"] = sha(code_raw)
+        if fault == "wrong-compiler":
+            build["compilerVersion"] = "unapproved"
+        if fault == "nonreproducible":
+            build["reproducible"] = False
         build_raw = serialize(build)
-        embedded = build_raw if fault != "wrong-embedded" else b"{}"
-        packed = base64.b64encode(gzip.compress(embedded))
-        body = probe + b'\ninstall("' + packed + suffix
+        body = probe + suffix
         if fault == "extra-preload":
             body += b"unexpected"
         directive = "--import=data:text/javascript;base64," + base64.b64encode(body).decode()
-        override = {"services": {role: {"environment": {"NODE_OPTIONS": directive}} for role in ("api", "worker")}}
+        embedded = build_raw if fault != "wrong-embedded" else b"{}"
+        packed = base64.b64encode(gzip.compress(serialize(
+            {"manifest": embedded.decode(), "code": code_raw.decode()}))).decode()
+        parts = [packed[i:i+49152] for i in range(0, len(packed), 49152)]
+        env = {"NODE_OPTIONS": directive, "UCAP_DECISION_PARTS": str(len(parts)),
+               **{f"UCAP_DECISION_{i}": part for i, part in enumerate(parts)}}
+        override = {"services": {role: {"environment": copy.deepcopy(env)} for role in ("api", "worker")}}
         if fault == "extra-environment":
             override["services"]["api"]["environment"]["UNEXPECTED"] = "unexpected"
+        if fault == "part-count":
+            override["services"]["api"]["environment"]["UCAP_DECISION_PARTS"] = "17"
         override_raw = serialize(override)
         run["manifestSha256"] = sha(build_raw)
         run["overrideSha256"] = sha(override_raw)
@@ -153,7 +170,7 @@ with tempfile.TemporaryDirectory() as directory:
             run["qualifies"] = True
         (folder / "decision-service-manifest.json").write_bytes(build_raw)
         (folder / "decision-service-override.json").write_bytes(override_raw)
-        write("decision-service-code.json", code)
+        (folder / "decision-service-code.json").write_bytes(code_raw)
         write("decision-service-trace.json", run)
         for suite in ("system", "access"):
             write(f"runtime-coverage-{suite}-final.json", runtime)
@@ -164,11 +181,11 @@ with tempfile.TemporaryDirectory() as directory:
               "omitted-module", "wrong-probe", "wrong-embedded", "extra-preload", "extra-environment",
               "unknown-edge", "boolean-count", "duplicate-row", "unknown-loaded", "wrong-process-digest",
               "no-snapshot", "no-worker-child", "duplicate-process", "wrong-image", "wrong-gate",
-              "no-revocation", "qualification")
+              "no-revocation", "qualification", "wrong-compiler", "nonreproducible", "part-count")
     for fault in faults:
         try:
             validate(fault)
         except ValueError:
             continue
         raise AssertionError(f"Diagnostic service proof accepted: {fault}")
-print("PASS twenty-two independent service decision proof refusal controls")
+print("PASS twenty-five independent service decision proof refusal controls")

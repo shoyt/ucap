@@ -33,6 +33,10 @@ jobs:
           node tests/decision-inventory-check.mjs
           python3 -I -B tests/decision-inventory-proof.py
           node tests/decision-inventory.mjs results/coverage-vitest-inventory.json > results/decision-inventory.json
+          node tests/service-decision-build.mjs results/decision-inventory.json \
+            results/decision-service-manifest.json results/decision-service-override.json \
+            results/decision-service-code.json
+          python3 -I -B tests/service-decision-proof.py
           python3 -I -B tests/decision-trace-proof.py
           python3 -I -B tests/publisher-source-verifiers.py
           UCAP_RESULTS=results bash scripts/check-decision-trace.sh

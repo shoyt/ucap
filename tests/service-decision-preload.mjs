@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
@@ -19,13 +19,25 @@ const allowed = {
   ),
 };
 
-export function install(packed, instrument) {
+export function install(instrument) {
   const role = process.env.UCAP_ROLE;
   const entry = process.argv[1] ? resolve(process.argv[1]).slice(ROOT.length + 1) : "";
   if (!Object.hasOwn(allowed, role) || !allowed[role].includes(entry)) return;
   assert.equal(resolve(process.argv[1]), join(ROOT, entry));
-  const raw = gunzipSync(Buffer.from(packed, "base64"), { maxOutputLength: 1024 * 1024 });
+  const count = Number(process.env.UCAP_DECISION_PARTS);
+  assert.ok(Number.isSafeInteger(count) && count > 0 && count <= 16);
+  const parts = Array.from({ length: count }, (_, index) => process.env[`UCAP_DECISION_${index}`]);
+  assert.ok(parts.every((part) => part && part.length <= 49152 && /^[A-Za-z0-9+/=]+$/.test(part)));
+  const bundled = JSON.parse(
+    gunzipSync(Buffer.from(parts.join(""), "base64"), { maxOutputLength: 8 * 1024 * 1024 }),
+  );
+  const raw = bundled.manifest;
+  assert.ok(typeof raw === "string" && Buffer.byteLength(raw) <= 1024 * 1024);
   const manifest = JSON.parse(raw);
+  assert.ok(typeof bundled.code === "string" && Buffer.byteLength(bundled.code) <= 4 * 1024 * 1024);
+  assert.equal(hash(bundled.code), manifest.codeSha256);
+  assert.equal(manifest.reproducible, true);
+  const compiledModules = JSON.parse(bundled.code);
   assert.equal(manifest.scope, "test-only-service-decision-build");
   assert.equal(manifest.qualifies, false);
   assert.equal(manifest.nodeVersion, process.version);
@@ -87,7 +99,8 @@ export function install(packed, instrument) {
       assert.equal(hash(readFileSync(distPath)), row.ordinarySha256);
       const alternate = instrument(source, path, row.decisions);
       assert.equal(hash(alternate), row.instrumentedSourceSha256);
-      const compiled = stripTypeScriptTypes(alternate, { mode: "transform" });
+      const compiled = compiledModules[dist];
+      assert.ok(typeof compiled === "string" && Buffer.byteLength(compiled) <= 1024 * 1024);
       assert.equal(hash(compiled), row.compiledSha256);
       loaded.set(path, {
         sourceSha256: row.sourceSha256,

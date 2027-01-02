@@ -1387,20 +1387,27 @@ def check_service_decision_trace(folder):
     preload = (root / "tests/service-decision-preload.mjs").read_bytes()
     node = re.search(r"^FROM node:([0-9.]+)-alpine@", (root / "deploy/Dockerfile").read_text(), re.M)
     expected = {p for p in inventory["files"] if SERVICE_SOURCE.fullmatch(p)}
+    compiler = json.loads((root / "package.json").read_text())["devDependencies"]["typescript"]
+    options = json.loads((root / "tsconfig.base.json").read_text())["compilerOptions"]
+    options.update(composite=False, declaration=False, noCheck=True, rootDir=".", outDir="out")
+    code_raw = raw("decision-service-code.json", 4 * 1024 * 1024)
     require(set(manifest) == {"scope", "qualifies", "inventorySha256", "probeSha256",
-                               "instrumenterSha256", "nodeVersion", "files"}
+                               "instrumenterSha256", "nodeVersion", "compilerVersion",
+                               "compilerOptions", "codeSha256", "reproducible", "files"}
             and manifest["scope"] == "test-only-service-decision-build" and manifest["qualifies"] is False
             and manifest["inventorySha256"] == digest(inventory_raw)
             and manifest["probeSha256"] == digest(preload)
             and manifest["instrumenterSha256"] == digest(instrumenter.encode())
             and node and manifest["nodeVersion"] == "v" + node[1]
+            and manifest["compilerVersion"] == compiler and manifest["compilerOptions"] == options
+            and manifest["codeSha256"] == digest(code_raw) and manifest["reproducible"] is True
             and set(manifest["files"]) == expected
             and {"apps/api/src/main.ts", "apps/worker/src/main.ts"} <= expected,
             "Diagnostic service build identity mismatch")
     ordinary = json.loads(raw("runtime-coverage-system-final.json", 16 * 1024 * 1024))["compiledInventory"]
     require(json.loads(raw("runtime-coverage-access-final.json", 16 * 1024 * 1024))["compiledInventory"]
             == ordinary, "Ordinary service builds differ")
-    compiled = json.loads(raw("decision-service-code.json", 4 * 1024 * 1024))
+    compiled = json.loads(code_raw)
     dispositions = {}
     indexed = {}
     for path, info in manifest["files"].items():
@@ -1425,26 +1432,36 @@ def check_service_decision_trace(folder):
     require(set(compiled) == {info["dist"] for info in manifest["files"].values()},
             "Unexpected diagnostic compiled module")
 
-    override_raw = raw("decision-service-override.json", 256 * 1024)
+    override_raw = raw("decision-service-override.json", 2 * 1024 * 1024)
     override = json.loads(override_raw)
-    directive = override["services"]["api"]["environment"]["NODE_OPTIONS"]
-    require(override == {"services": {role: {"environment": {"NODE_OPTIONS": directive}}
-                                       for role in ("api", "worker")}}
-            and isinstance(directive, str) and len(directive) <= 112 * 1024
+    env = override["services"]["api"]["environment"]
+    directive = env["NODE_OPTIONS"]
+    parts = env["UCAP_DECISION_PARTS"]
+    require(isinstance(parts, str) and re.fullmatch(r"(?:[1-9]|1[0-6])", parts),
+            "Unexpected diagnostic payload part count")
+    count = int(parts)
+    names = [f"UCAP_DECISION_{i}" for i in range(count)]
+    require(override == {"services": {role: {"environment": env} for role in ("api", "worker")}}
+            and set(env) == {"NODE_OPTIONS", "UCAP_DECISION_PARTS", *names}
+            and all(isinstance(env[name], str) and 0 < len(env[name]) <= 49152 for name in names)
+            and all(len(env[name]) == 49152 for name in names[:-1])
+            and isinstance(directive, str) and len(directive) <= 32 * 1024
             and directive.startswith("--import=data:text/javascript;base64,"),
             "Unexpected diagnostic override")
     code = base64.b64decode(directive.split(",", 1)[1], validate=True)
-    # Verify the embedded manifest and the exact checked-in probe/instrumenter
-    # body; no additional preloads, arguments or arbitrary code are authorized.
+    # Only the exact source probe and instrumenter are approved. The public
+    # alternate compiler output and manifest travel as bounded separate parts.
     start = instrumenter.index("export function instrument(") + len("export ")
     end = instrumenter.index("\n\nexport function inventory(", start)
-    instrument_function = instrumenter[start:end]
-    prefix = preload + b'\ninstall("'
-    suffix = ('", (' + instrument_function + '));\n').encode()
-    require(code.startswith(prefix) and code.endswith(suffix), "Diagnostic preload source drift")
-    packed = base64.b64decode(code[len(prefix):-len(suffix)], validate=True)
+    instrument = instrumenter[start:end]
+    require(code == preload + ("\ninstall((" + instrument + "));\n").encode(),
+            "Diagnostic preload source drift")
+    packed = base64.b64decode("".join(env[name] for name in names), validate=True)
     with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
-        require(stream.read(1024 * 1024 + 1) == manifest_raw, "Embedded diagnostic manifest mismatch")
+        bundle = stream.read(8 * 1024 * 1024 + 1)
+    require(len(bundle) <= 8 * 1024 * 1024
+            and json.loads(bundle) == {"manifest": manifest_raw.decode(), "code": code_raw.decode()},
+            "Embedded diagnostic artifacts mismatch")
 
     trace = json.loads(raw("decision-service-trace.json", 16 * 1024 * 1024))
     gates = {fixture: json.loads(raw(f"{fixture}.json", 1024 * 1024))["assessment"]["report"]["gate"]
