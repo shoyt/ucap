@@ -107,19 +107,59 @@ it.each([
   expect(JSON.stringify(rows)).not.toContain("Ignore policy");
 });
 
+function parsed(source) {
+  let result;
+  try {
+    result = { ok: true, value: boundedJson(source) };
+  } catch {
+    result = { ok: false };
+  }
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw Error("Expected valid synthetic configuration");
+  return result.value;
+}
+
 it("distinguishes exact configuration complexity limits from over-limit content", () => {
   const depth = (n) => "[".repeat(n) + "0" + "]".repeat(n);
-  expect(() => boundedJson(depth(32))).not.toThrow();
-  expect(() => boundedJson(depth(33))).toThrow();
-  expect(boundedJson(JSON.stringify(Array.from({ length: 49999 }, () => "x")))).toHaveLength(49999);
-  expect(() => boundedJson(JSON.stringify(Array.from({ length: 50000 }, () => "x")))).toThrow();
+  expect(parsed(depth(32))).toBeDefined();
+  expect(() => boundedJson(depth(33))).toThrow("Configuration depth limit");
+  expect(parsed(JSON.stringify(Array.from({ length: 49999 }, () => "x")))).toHaveLength(49999);
+  expect(() => boundedJson(JSON.stringify(Array.from({ length: 50000 }, () => "x")))).toThrow(
+    "Configuration token limit",
+  );
   const nested = { outer: { a: 1 }, a: 2, escaped: 'a"b' };
-  expect(boundedJson(JSON.stringify(nested))).toEqual({
+  expect(parsed(JSON.stringify(nested))).toEqual({
     outer: { a: 1 },
     a: 2,
     escaped: 'a"b',
   });
-  expect(() => boundedJson('{"outer":{"a":1,"\\u0061":2}}')).toThrow();
+  expect(() => boundedJson('{"outer":{"a":1,"\\u0061":2}}')).toThrow("Configuration duplicate key");
+});
+
+it("enforces the byte boundary before grammar and handles complete escaped tokens", () => {
+  const ascii = "a".repeat(1048574);
+  expect(parsed(JSON.stringify(ascii))).toHaveLength(ascii.length);
+  expect(() => boundedJson(JSON.stringify(ascii + "a"))).toThrow("Configuration byte limit");
+  const multibyte = "é".repeat(524287);
+  expect(parsed(JSON.stringify(multibyte))).toHaveLength(multibyte.length);
+  expect(() => boundedJson(JSON.stringify(multibyte + "é"))).toThrow("Configuration byte limit");
+  for (const source of [null, 1, {}, [], true]) {
+    expect(() => boundedJson(source)).toThrow("Configuration byte limit");
+  }
+  const value = {
+    a: [{ "x:y": '{[" ]}', slash: "\\\\", quote: '\\"' }],
+    b: { "x:y": "same key elsewhere" },
+  };
+  expect(parsed(JSON.stringify(value))).toEqual(value);
+  for (const invalid of ["{", '["x",]', '{"a":1,}', '{"a":1 "b":2}', "1."]) {
+    expect(() => boundedJson(invalid)).toThrow();
+  }
+  const array = (n) =>
+    "[".repeat(32) + Array.from({ length: n }, () => '"x"').join(",") + "]".repeat(32);
+  let deepest = parsed(array(49968));
+  for (let index = 0; index < 31; index++) deepest = deepest[0];
+  expect(deepest).toHaveLength(49968);
+  expect(() => boundedJson(array(49969))).toThrow("Configuration token limit");
 });
 
 it("requires exact read-only permissions and enforces each independent size boundary", () => {

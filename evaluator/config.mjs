@@ -1,31 +1,52 @@
-// Reject duplicate object keys (including escaped equivalents) before JSON.parse
-// can silently overwrite them. Native parsing remains responsible for grammar.
+// The evaluator's read callback has a 1 MiB file bound. Enforce it again
+// at this parser boundary, then use native grammar and complete tokens.
+// Duplicate keys, excessive depth and token counts must never be accepted.
+const MAX_BYTES = 1048576;
+const MAX_DEPTH = 32;
+const MAX_TOKENS = 50000;
+
 export function boundedJson(source) {
+  if (typeof source !== "string" || Buffer.byteLength(source, "utf8") > MAX_BYTES)
+    throw Error("Configuration byte limit");
+  const value = JSON.parse(source);
   const stack = [];
   let tokens = 0;
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === "[" || ch === "{") {
-      if (stack.length >= 32 || ++tokens > 50000) throw Error();
+  let previous = "";
+  let quotedAt;
+  let escapedAt = -1;
+  function count() {
+    if (++tokens > MAX_TOKENS) throw Error("Configuration token limit");
+  }
+  // Native grammar is already valid. Scan only quotes, escapes and
+  // structural delimiters; no string-body backtracking or manual advancement.
+  for (const match of source.matchAll(/["\\{}[\]:]/g)) {
+    const [token] = match;
+    const index = match.index;
+    if (quotedAt !== undefined) {
+      if (index === escapedAt) continue;
+      if (token === "\\") escapedAt = index + 1;
+      else if (token === '"') {
+        previous = source.slice(quotedAt, index + 1);
+        quotedAt = undefined;
+        count();
+      }
+      continue;
+    }
+    if (token === '"') quotedAt = index;
+    else if (token === "[" || token === "{") {
+      if (stack.length >= MAX_DEPTH) throw Error("Configuration depth limit");
+      count();
       stack.push(new Set());
-    } else if (ch === "]" || ch === "}") stack.pop();
-    else if (ch === '"') {
-      const start = i;
-      if (++tokens > 50000) throw Error();
-      while (++i < source.length && source[i] !== '"') {
-        if (source[i] === "\\") i++;
-      }
-      const end = i + 1;
-      while (/\s/.test(source[i + 1])) i++;
-      if (source[i + 1] === ":") {
-        const key = JSON.parse(source.slice(start, end));
-        const keys = stack.at(-1);
-        if (!keys || keys.has(key)) throw Error();
-        keys.add(key);
-      }
+    } else if (token === "]" || token === "}") stack.pop();
+    else if (token === ":") {
+      // Native grammar guarantees the previous complete string is a key.
+      const key = JSON.parse(previous);
+      const keys = stack.at(-1);
+      if (!keys || keys.has(key)) throw Error("Configuration duplicate key");
+      keys.add(key);
     }
   }
-  return JSON.parse(source);
+  return value;
 }
 
 // Only the trusted evaluator supplies the fixed read callback. Never echo target data.

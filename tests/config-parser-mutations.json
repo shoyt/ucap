@@ -1,0 +1,74 @@
+[
+  {
+    "id": "config-byte-inclusive",
+    "before": "Buffer.byteLength(source, \"utf8\") > MAX_BYTES",
+    "after": "Buffer.byteLength(source, \"utf8\") >= MAX_BYTES",
+    "expectedTest": "enforces the exact UTF-8 byte ceiling and rejects non-text input"
+  },
+  {
+    "id": "config-byte-overflow",
+    "before": "Buffer.byteLength(source, \"utf8\") > MAX_BYTES",
+    "after": "Buffer.byteLength(source, \"utf8\") > MAX_BYTES + 1",
+    "expectedTest": "enforces the exact UTF-8 byte ceiling and rejects non-text input"
+  },
+  {
+    "id": "config-depth-inclusive",
+    "before": "stack.length >= MAX_DEPTH",
+    "after": "stack.length >= MAX_DEPTH - 1",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  },
+  {
+    "id": "config-depth-overflow",
+    "before": "stack.length >= MAX_DEPTH",
+    "after": "stack.length > MAX_DEPTH",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  },
+  {
+    "id": "config-token-inclusive",
+    "before": "++tokens > MAX_TOKENS",
+    "after": "++tokens >= MAX_TOKENS",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  },
+  {
+    "id": "config-token-overflow",
+    "before": "++tokens > MAX_TOKENS",
+    "after": "++tokens > MAX_TOKENS + 1",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  },
+  {
+    "id": "config-duplicate-key",
+    "before": "!keys || keys.has(key)",
+    "after": "!keys",
+    "expectedTest": "refuses decoded duplicates and malformed grammar without denying valid escaped keys"
+  },
+  {
+    "id": "config-escaped-quote",
+    "before": "      if (index === escapedAt) continue;\n",
+    "after": "",
+    "expectedTest": "refuses decoded duplicates and malformed grammar without denying valid escaped keys"
+  },
+  {
+    "id": "config-object-boundary",
+    "before": "    } else if (token === \"]\" || token === \"}\") stack.pop();",
+    "after": "    } else if (token === \"]\" || token === \"}\") void 0;",
+    "expectedTest": "refuses decoded duplicates and malformed grammar without denying valid escaped keys"
+  },
+  {
+    "id": "config-native-grammar",
+    "before": "const value = JSON.parse(source);",
+    "after": "const value = null;",
+    "expectedTest": "refuses decoded duplicates and malformed grammar without denying valid escaped keys"
+  },
+  {
+    "id": "config-string-token",
+    "before": "        quotedAt = undefined;\n        count();",
+    "after": "        quotedAt = undefined;",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  },
+  {
+    "id": "config-container-token",
+    "before": "      if (stack.length >= MAX_DEPTH) throw Error(\"Configuration depth limit\");\n      count();",
+    "after": "      if (stack.length >= MAX_DEPTH) throw Error(\"Configuration depth limit\");",
+    "expectedTest": "enforces independently specified exact depth and combined string and container token bounds"
+  }
+]

@@ -9,10 +9,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_config_parser(self):
+        self.rejection_cases("config-parser", "evaluator/config.mjs",
+                             "tests/config-parser-mutations.json", "tests/config-parser-critical.test.mjs",
+                             [], check_critical_config_parser_mutations)
+
     def test_web_client(self):
         self.rejection_cases("web-client", "apps/web/src/client.ts",
                              "tests/web-client-mutations.json", "tests/web-client.test.ts",
