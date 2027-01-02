@@ -336,8 +336,8 @@ export function Report({
       )}
       {pending ? (
         <Alert severity="warning">
-          {error} The previous outcome is uncertain. Retry the identical approval or refresh
-          reviews before continuing.
+          {error} The previous outcome is uncertain. Retry the identical approval or refresh reviews
+          before continuing.
         </Alert>
       ) : (
         error && <Alert severity="error">{error} Refresh before retrying.</Alert>
