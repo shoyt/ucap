@@ -142,3 +142,61 @@ it("compiles the complete runtime schema set and requires source lineage only fo
   expect(check({ ...noSource, fixture: "good", snapshotDigest: snapshot("good") })).toBe(true);
   expect(check({ ...manifest, source: { ...source, commit: "invalid" } })).toBe(false);
 });
+
+it("requires exact access receipts and limits one-time secrets to fresh credential issuance", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { Ajv } = await import("ajv");
+  const { default: formats } = await import("ajv-formats");
+  const doc = JSON.parse(readFileSync("contracts/openapi.json", "utf8"));
+  const ajv = new Ajv();
+  formats.default(ajv);
+  for (const [key, schema] of Object.entries(doc.components.schemas))
+    ajv.addSchema(schema as object, `#/components/schemas/${key}`);
+  const ordinary = ajv.getSchema("#/components/schemas/AccessResult");
+  const credential = ajv.getSchema("#/components/schemas/CredentialResult");
+  expect(ordinary).toBeDefined();
+  expect(credential).toBeDefined();
+  if (!ordinary || !credential) throw Error("Missing receipt contract");
+  const base = { id: "12345678-1234-1234-1234-123456789abc", version: 2, replayed: false };
+  const replay = { ...base, replayed: true };
+  const issued = { ...base, token: "A".repeat(43), expiresAt: "2027-01-02T12:34:56.123456+00:00" };
+  expect(ordinary(base)).toBe(true);
+  expect(ordinary(replay)).toBe(true);
+  expect(ordinary(issued)).toBe(false);
+  expect(credential(issued)).toBe(true);
+  expect(credential(replay)).toBe(true);
+  for (const invalid of [
+    base,
+    { ...issued, replayed: true },
+    { ...issued, token: "invalid" },
+    { ...issued, expiresAt: "2027-02-29T12:00:00Z" },
+    { ...issued, version: 0 },
+    { ...issued, extra: true },
+  ])
+    expect(credential(invalid)).toBe(false);
+  for (const key of Object.keys(issued)) {
+    const missing: Record<string, unknown> = { ...issued };
+    delete missing[key];
+    expect(credential(missing)).toBe(false);
+  }
+  const routes = Object.values(doc.paths).flatMap((verbs) =>
+    Object.values(
+      verbs as Record<
+        string,
+        {
+          operationId: string;
+          responses: Record<string, { content: Record<string, { schema: { $ref?: string } }> }>;
+        }
+      >,
+    ),
+  );
+  expect(
+    routes
+      .filter(
+        (op) =>
+          op.responses["200"].content["application/json"].schema.$ref ===
+          "#/components/schemas/CredentialResult",
+      )
+      .map((op) => op.operationId),
+  ).toEqual(["adminRotate"]);
+});

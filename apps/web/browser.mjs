@@ -89,10 +89,22 @@ try {
         committed = response.status() === 200 && (await responseJson(response)).replayed === false;
         return route.abort("connectionreset");
       }
-      assert.ok(calls === 2 && key === originalKey && body === originalBody);
+      assert.ok((calls === 2 || calls === 3) && key === originalKey && body === originalBody);
       const response = await forward(route);
       const result = await responseJson(response);
-      replayed = response.status() === 200 && result.replayed === true && !result.token;
+      assert.ok(response.status() === 200 && result.replayed === true && !result.token);
+      if (calls === 2) {
+        // Only the response is altered after a genuine exact server replay.
+        // The injected credential is a fixed synthetic marker, never the lost secret.
+        const malformed =
+          scenario === "credential"
+            ? { ...result, token: "A".repeat(43), expiresAt: "2027-01-02T12:34:56Z" }
+            : scenario === "role"
+              ? { ...result, version: 0 }
+              : { ...result, id: 7 };
+        return route.fulfill({ response, json: malformed });
+      }
+      replayed = true;
       await route.fulfill({ response });
     };
     await page.route(pattern, handler);
@@ -112,15 +124,30 @@ try {
           ),
       );
       await click("Retry original request");
+      await dialog.getByText(/The outcome is unknown/).waitFor();
+      await button("Retry original request").waitFor();
+      // Busy completion, not the pre-existing notice, establishes that the
+      // malformed reply was processed without displaying a synthetic token.
+      await page.waitForFunction(() => {
+        const retry = [...document.querySelectorAll("button")].find(
+          (button) => button.textContent?.trim() === "Retry original request",
+        );
+        return retry && !retry.disabled;
+      });
+      assert.equal(calls, 2);
+      assert.equal(await page.getByLabel("Service token").count(), 0);
+      assert(await dialog.locator("fieldset").isDisabled());
+      await click("Retry original request");
       await dialog.waitFor({ state: "hidden" });
       await page.locator("article[aria-busy=false]").waitFor();
-      assert.ok(replayed && calls === 2);
+      assert.ok(replayed && calls === 3);
       editorRetry[scenario] = {
         calls,
         committed,
         replayed,
         fieldsFrozen: true,
         tokenWithheld: true,
+        malformedReceiptRefused: true,
       };
     } finally {
       await page.unroute(pattern, handler);

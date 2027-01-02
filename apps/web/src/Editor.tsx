@@ -8,6 +8,7 @@ import { Copy, Plus, Trash2, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   type Access,
+  accessReceipt,
   type Account,
   ApiError,
   api,
@@ -124,12 +125,11 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
     setBusy(true);
     setError("");
     try {
-      const result = await api<Change>(
-        request.path,
-        token,
-        request.method,
-        request.body,
-        request.key,
+      const result = accessReceipt(
+        await api<unknown>(request.path, token, request.method, request.body, request.key),
+        entity?.version ?? 0,
+        entity?.id,
+        edit.kind === "rotate",
       );
       setUncertain(undefined);
       if (result.token) setShown(result);

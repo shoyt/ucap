@@ -447,6 +447,37 @@ it("withholds malformed adapter replies and redacts unknown errors without bypas
     "CONTRACT_VIOLATION",
     "login",
   );
+  const rotate = {
+    method: "POST",
+    path: `/v1/admin/service-accounts/${ids[3]}/credentials`,
+    headers: { authorization: bearer, "idempotency-key": idempotency },
+    body: { version: 1, days: 1 },
+  };
+  const base = { id: ids[3], version: 2, replayed: false };
+  const fresh = { ...base, ...session };
+  const replay = { ...base, replayed: true };
+  for (const valid of [fresh, replay]) {
+    adapters.admin.mockResolvedValueOnce(valid);
+    const accepted = await app.send(rotate);
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.body).toEqual(valid);
+  }
+  for (const invalid of [base, { ...fresh, replayed: true }, { ...fresh, token: "private" }]) {
+    adapters.admin.mockResolvedValueOnce(invalid);
+    denied(await app.send(rotate), 500, "CONTRACT_VIOLATION", "adminRotate");
+  }
+  adapters.admin.mockResolvedValueOnce(fresh);
+  denied(
+    await app.send({
+      method: "POST",
+      path: "/v1/admin/roles",
+      headers: rotate.headers,
+      body: { name: "Reviewers", permissions: [] },
+    }),
+    500,
+    "CONTRACT_VIOLATION",
+    "adminCreateRole",
+  );
   expect(JSON.stringify(adapters.log.mock.calls)).not.toMatch(
     /password|private|sensitive|Bearer|token/,
   );

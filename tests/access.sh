@@ -271,6 +271,22 @@ if [[ -x '/mnt/c/Program Files/nodejs/node.exe' && $(uname -r) == *microsoft* ]]
 fi
 before_queue=$(sql "SELECT count(*) FROM assessments WHERE asset_id='$second'")
 printf %s "$credentials" | "$runner" apps/web/browser.mjs "$base" "${UCAP_RESULTS:-.local/console}"
+# These fixed browser-created targets did not exist in the pre-browser fixture.
+# Exact replay after both discarded responses must not append any additional audit mutation.
+[[ $(sql "SELECT count(*) FROM access_changes c JOIN roles r ON c.target=r.id WHERE r.name='Retry auditors' AND c.action='adminCreateRole'") == 1 ]]
+[[ $(sql "SELECT count(*) FROM access_changes c JOIN users u ON c.target=u.id WHERE u.username='audit-user' AND c.action='adminCreateUser'") == 1 ]]
+[[ $(sql "SELECT count(*) FROM access_changes c JOIN users u ON c.target=u.id WHERE u.username='deploy-check' AND c.action='adminRotate'") == 2 ]]
+[[ $(sql "SELECT count(*) FROM access_changes c JOIN users u ON c.target=u.id WHERE u.username='deploy-check' AND c.action='adminRotate' AND c.result_version=3") == 1 ]]
+python3 -I -B - "${UCAP_RESULTS:-.local/console}/editor-retry.json" <<'PYEDITOR'
+import json,sys
+from pathlib import Path
+path=Path(sys.argv[1])
+proof=json.loads(path.read_text())
+assert "databaseExactlyOnce" not in proof
+proof["databaseExactlyOnce"]=True
+path.write_text(json.dumps(proof)+"\n")
+PYEDITOR
+echo 'PASS exactly one durable admin mutation per replayed intent, with one-time issuance and rotation'
 after_queue=$(sql "SELECT count(*) FROM assessments WHERE asset_id='$second'")
 [[ $after_queue == "$((before_queue + 1))" ]]
 python3 -I -B - "${UCAP_RESULTS:-.local/console}/asset-retry.json" <<'PYPROOF'

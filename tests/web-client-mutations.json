@@ -226,5 +226,95 @@
     "before": "return row.id;",
     "after": "return \"unrelated-id\";",
     "expectedTest": "requires an exact assessment receipt before confirming a queued request"
+  },
+  {
+    "id": "access-object",
+    "before": "if (!value || typeof value !== \"object\" || Array.isArray(value))\n    throw Error(\"Invalid access receipt\");",
+    "after": "if (!value || typeof value !== \"object\")\n    throw Error(\"Invalid access receipt\");",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-credential-known-id",
+    "before": "previous < 1 || expectedId === undefined",
+    "after": "previous < 1",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-credential-existing",
+    "before": "previous < 1 || expectedId === undefined",
+    "after": "expectedId === undefined",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-credential-only",
+    "before": "if (!issuesCredential || receipt.replayed !== false)",
+    "after": "if (receipt.replayed !== false)",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-replay-only",
+    "before": "if (!issuesCredential || receipt.replayed !== false)",
+    "after": "if (!issuesCredential)",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-base-id",
+    "before": "    expectedId,\n  );\n  if (\n    Object.keys(receipt).length !== 5",
+    "after": "    undefined,\n  );\n  if (\n    Object.keys(receipt).length !== 5",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-base-version",
+    "before": "    previous,\n    expectedId,\n  );\n  if (\n    Object.keys(receipt).length !== 5",
+    "after": "    previous - 1,\n    expectedId,\n  );\n  if (\n    Object.keys(receipt).length !== 5",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-exact-fields",
+    "before": "Object.keys(receipt).length !== 5 ||",
+    "after": "Object.keys(receipt).length < 5 ||",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-token-type",
+    "before": "typeof receipt.token !== \"string\" ||\n    !/^[A-Za-z0-9_-]{43}$/.test(receipt.token)",
+    "after": "!/^[A-Za-z0-9_-]{43}$/.test(String(receipt.token))",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-token-length",
+    "before": "[A-Za-z0-9_-]{43}",
+    "after": "[A-Za-z0-9_-]{42,44}",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-token-alphabet",
+    "before": "[A-Za-z0-9_-]{43}",
+    "after": "[A-Za-z0-9_+-]{43}",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-expiry-format",
+    "before": "!/^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$/.test(\n      receipt.expiresAt,\n    ) ||",
+    "after": "false ||",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-calendar",
+    "before": "date.toISOString().slice(0, 10) !== calendar",
+    "after": "false",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-token-return",
+    "before": "return { ...base, token: receipt.token, expiresAt: receipt.expiresAt };",
+    "after": "return { ...base, expiresAt: receipt.expiresAt };",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
+  },
+  {
+    "id": "access-expiry-return",
+    "before": "return { ...base, token: receipt.token, expiresAt: receipt.expiresAt };",
+    "after": "return { ...base, token: receipt.token };",
+    "expectedTest": "confirms exact administrative receipts and exposes credentials only for fresh bound issuance"
   }
 ]

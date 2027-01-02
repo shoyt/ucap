@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  accessReceipt,
   ApiError,
   api,
   approvalReceipt,
@@ -294,4 +295,62 @@ it("requires an exact assessment receipt before confirming a queued request", ()
     { ...receipt, token: "unexpected" },
   ])
     expect(() => assessmentReceipt(invalid)).toThrow("Invalid assessment receipt");
+});
+
+it("confirms exact administrative receipts and exposes credentials only for fresh bound issuance", () => {
+  const base = { id: reference, version: 8, replayed: false };
+  const token = "A".repeat(43);
+  const fresh = { ...base, token, expiresAt: "2027-01-02T12:34:56.123456+00:00" };
+  const replay = { ...base, replayed: true };
+  for (const receipt of [base, replay]) {
+    expect(() => accessReceipt(receipt, 7, reference, false)).not.toThrow();
+    expect(accessReceipt(receipt, 7, reference, false)).toEqual(receipt);
+    const created = { ...receipt, version: 1 };
+    expect(() => accessReceipt(created, 0, undefined, false)).not.toThrow();
+    expect(accessReceipt(created, 0, undefined, false)).toEqual(created);
+  }
+  expect(() => accessReceipt(fresh, 7, reference, true)).not.toThrow();
+  expect(accessReceipt(fresh, 7, reference, true)).toEqual(fresh);
+  expect(() => accessReceipt(replay, 7, reference, true)).not.toThrow();
+  expect(accessReceipt(replay, 7, reference, true)).toEqual(replay);
+  for (const expiry of ["2027-01-02T12:34:56Z", "2027-01-02T12:34:56-06:00"]) {
+    expect(() => accessReceipt({ ...fresh, expiresAt: expiry }, 7, reference, true)).not.toThrow();
+  }
+  for (const invalid of [
+    null,
+    undefined,
+    1,
+    "invalid",
+    [],
+    Object.assign([], fresh),
+    base,
+    { ...fresh, replayed: true },
+    { ...fresh, replayed: null },
+    { ...fresh, id: "23456789-1234-1234-1234-123456789abc" },
+    { ...fresh, version: 7 },
+    { ...fresh, extra: true },
+    { ...fresh, token: 1 },
+    { ...fresh, token: [token] },
+    { ...fresh, token: "A".repeat(42) },
+    { ...fresh, token: "A".repeat(44) },
+    { ...fresh, token: `${"A".repeat(42)}+` },
+    { ...fresh, expiresAt: 1 },
+    { ...fresh, expiresAt: "2027-01-02" },
+    { ...fresh, expiresAt: "2027-13-28T12:00:00Z" },
+    { ...fresh, expiresAt: "2027-02-29T12:00:00Z" },
+    { ...fresh, expiresAt: "2027-01-02T24:00:00Z" },
+    { ...fresh, expiresAt: "2027-01-02T12:00:00" },
+  ]) {
+    expect(() => accessReceipt(invalid, 7, reference, true)).toThrow();
+  }
+  for (const field of Object.keys(fresh)) {
+    const missing: Record<string, unknown> = { ...fresh };
+    delete missing[field];
+    expect(() => accessReceipt(missing, 7, reference, true)).toThrow();
+  }
+  for (const invalid of [fresh, { ...base, token }, { ...base, expiresAt: fresh.expiresAt }]) {
+    expect(() => accessReceipt(invalid, 7, reference, false)).toThrow();
+  }
+  expect(() => accessReceipt({ ...fresh, version: 1 }, 0, reference, true)).toThrow();
+  expect(() => accessReceipt(fresh, 7, undefined, true)).toThrow();
 });

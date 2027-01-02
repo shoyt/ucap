@@ -135,23 +135,28 @@ def check_browser(folder):
     require([step["step"] for step in trace["steps"]] == [
         "interrupted-read-withheld-result", "retry-verified-gate-and-approval", "escape-restored-focus"
     ], "Incomplete evidence read trace")
-    retry = json.loads((folder / "editor-retry.json").read_text())
-    require(set(retry) == {"scope", "cases", "duplicateCorrection", "credentialNotRedisclosed", "staleVersionRefused"}
-            and retry["scope"] == "disposable-browser-admin-response-loss"
-            and retry["duplicateCorrection"] is True and retry["credentialNotRedisclosed"] is True
-            and retry["staleVersionRefused"] is True
-            and set(retry["cases"]) == {"role", "user", "credential"}
-            and all(set(case) == {"calls", "committed", "replayed", "fieldsFrozen", "tokenWithheld"}
-                    and type(case["calls"]) is int and case["calls"] == 2
-                    and all(case[key] is True for key in
-                            ("committed", "replayed", "fieldsFrozen", "tokenWithheld"))
-                    for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
+    check_editor_retry(folder)
     check_browser_session(folder)
     check_rotation_retry(folder)
     check_governance_retry(folder)
     check_approval_retry(folder)
     check_asset_retry(folder)
 
+
+
+def check_editor_retry(folder):
+    retry = json.loads((folder / "editor-retry.json").read_text())
+    require(set(retry) == {"scope", "cases", "duplicateCorrection", "credentialNotRedisclosed", "staleVersionRefused", "databaseExactlyOnce"}
+            and retry["scope"] == "disposable-browser-admin-response-loss"
+            and retry["duplicateCorrection"] is True and retry["credentialNotRedisclosed"] is True
+            and retry["staleVersionRefused"] is True
+            and retry["databaseExactlyOnce"] is True
+            and set(retry["cases"]) == {"role", "user", "credential"}
+            and all(set(case) == {"calls", "committed", "replayed", "fieldsFrozen", "tokenWithheld", "malformedReceiptRefused"}
+                    and type(case["calls"]) is int and case["calls"] == 3
+                    and all(case[key] is True for key in
+                            ("committed", "replayed", "fieldsFrozen", "tokenWithheld", "malformedReceiptRefused"))
+                    for case in retry["cases"].values()), "Incomplete administrative exact-retry proof")
 
 
 def check_browser_coverage(folder):

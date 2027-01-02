@@ -156,6 +156,43 @@ export function versionReceipt(value: unknown, previous: number, expectedId?: st
   return { id: row.id, version: row.version as number, replayed: row.replayed };
 }
 
+// A new credential must be returned once and only on confirmed issuance.
+export function accessReceipt(
+  value: unknown,
+  previous: number,
+  expectedId: string | undefined,
+  issuesCredential: boolean,
+): Change {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid access receipt");
+  const receipt = value as Record<string, unknown>;
+  if (issuesCredential && (previous < 1 || expectedId === undefined))
+    throw Error("Invalid access receipt");
+  if (!issuesCredential || receipt.replayed !== false)
+    return versionReceipt(value, previous, expectedId);
+  const base = versionReceipt(
+    { id: receipt.id, version: receipt.version, replayed: receipt.replayed },
+    previous,
+    expectedId,
+  );
+  if (
+    Object.keys(receipt).length !== 5 ||
+    typeof receipt.token !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/.test(receipt.token) ||
+    typeof receipt.expiresAt !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(
+      receipt.expiresAt,
+    ) ||
+    !Number.isFinite(Date.parse(receipt.expiresAt))
+  )
+    throw Error("Invalid access receipt");
+  const calendar = receipt.expiresAt.slice(0, 10);
+  const date = new Date(calendar);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== calendar)
+    throw Error("Invalid access receipt");
+  return { ...base, token: receipt.token, expiresAt: receipt.expiresAt };
+}
+
 // A successful HTTP status alone does not prove a queued job identity.
 export function assessmentReceipt(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value))
