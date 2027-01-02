@@ -272,6 +272,7 @@ try {
   const baseline = run(workspace, original);
   assert.equal(baseline.status, 0);
   assert.ok(baseline.tests.length > 0);
+  assert.deepEqual(baseline.tests, [...new Set(cases.map((entry) => entry.expectedTest))].sort());
   const outcomes = [];
   for (const entry of cases) {
     assert.equal(original.split(entry.before).length, 2, "Mutation location is not unique");

@@ -195,12 +195,12 @@
     "id": "redaction",
     "before": "process.exitCode = 1;",
     "after": "process.exitCode = 0;",
-    "expectedTest": "bounds and validates the entire runner status message"
+    "expectedTest": "fails silently and closes the pool on dependency or database errors"
   },
   {
     "id": "closure",
     "before": "await pool.end();",
     "after": "void pool;",
-    "expectedTest": "probes active key and exact private storage before publishing ready or busy"
+    "expectedTest": "fails silently and closes the pool on dependency or database errors"
   }
 ]
