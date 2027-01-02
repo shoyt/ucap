@@ -1,4 +1,6 @@
 """Offline regression checks for the synthetic release review."""
+import copy
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
@@ -7,7 +9,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from alpine_review import comparisons, vendor_summary
-from image_review import BASELINE, IMAGES, image_record, inspect_report, package_version, release_summary
+from image_review import (BASELINE, IMAGES, database_window, image_record, inspect_report,
+                          package_version, release_summary, require_current)
 
 
 class Review(unittest.TestCase):
@@ -102,6 +105,101 @@ class Review(unittest.TestCase):
                  "Architecture": "amd64"}
         for service in IMAGES:
             self.assertRaises(ValueError, image_record, service, image)
+
+    def test_image_user_and_volume_boundaries(self):
+        image = {"Config": {}, "Id": "sha256:" + "a"*64,
+                 "RootFS": {"Layers": ["sha256:" + "b"*64]}, "Architecture": "amd64"}
+        for service, uid in (("api", "1000"), ("evaluator", "65532:65532"), ("db", "postgres")):
+            image["Config"] = {"User": uid}
+            self.assertEqual(image_record(service, image)["user"], uid)
+            image["Config"]["Volumes"] = {"/data": {}}
+            if service == "db":
+                self.assertEqual(image_record(service, image)["user"], uid)
+            else:
+                self.assertRaises(ValueError, image_record, service, image)
+
+    def test_release_report_refuses_ambiguity_and_wrong_scope(self):
+        path = self.folder / "os-api.json"
+        original = json.loads(path.read_text())
+        layers = self.images[IMAGES["api"]]["layers"]
+        for case in ("scanner", "class", "type", "digest", "findings", "duplicate-primary",
+                     "duplicate-patched", "empty-layers"):
+            report = copy.deepcopy(original)
+            result = report["Results"][0]
+            if case == "scanner":
+                report["Trivy"]["Version"] = "wrong"
+            elif case == "class":
+                result["Class"] = "other"
+            elif case == "type":
+                result["Type"] = "other"
+            elif case == "digest":
+                report["Metadata"]["ImageID"] = "not-a-digest"
+            elif case == "findings":
+                result["Vulnerabilities"] = {}
+            elif case == "duplicate-primary":
+                result["Packages"].append(copy.deepcopy(result["Packages"][0]))
+            elif case == "duplicate-patched":
+                result["Packages"].insert(0, {"Name": "musl", "Version": "1.2.6-r1"})
+            with self.subTest(case=case):
+                self.assertRaises(ValueError, inspect_report, report,
+                                  [] if case == "empty-layers" else layers, "api")
+        with self.assertRaises(ValueError):
+            release_summary(self.folder, {})
+
+    def test_scanner_timezone_and_current_boundary(self):
+        path = self.folder / "scanner.txt"
+        original = path.read_text().replace("15:22", "05:22")
+        path.write_text(original)
+        _, due, downloaded = database_window(self.folder)
+        require_current(self.folder, downloaded)
+        self.assertRaises(ValueError, require_current, self.folder, due)
+        self.assertRaises(ValueError, require_current, self.folder,
+                          datetime(2026, 12, 31, tzinfo=timezone.utc))
+        for changed in (
+            original.replace(" +0000 UTC", " +0100 CET"),
+            original.replace(" +0000 UTC", "+01:00 +0000 UTC"),
+            original.replace("NextUpdate: 2027-01-01", "NextUpdate: 2026-12-30"),
+            original.replace("DownloadedAt: 2027-01-01", "DownloadedAt: 2026-12-30"),
+            original + original.splitlines()[1] + "\n",
+        ):
+            path.write_text(changed)
+            self.assertRaises(ValueError, database_window, self.folder)
+
+    def test_alpine_feed_revision_and_inventory_failures(self):
+        feed = {"distroversion": "v3.25", "reponame": "main", "packages": [
+            {"pkg": {"name": "musl", "secfixes": {"1.2.6-r9": ["example"], "0": [], "": []}}},
+            {"pkg": {"name": "busybox", "secfixes": {"1.38.0-r13": ["example"]}}},
+        ]}
+        path = self.folder / "alpine-main.json"
+        report_path = self.folder / "os-api.json"
+        baseline = json.loads(report_path.read_text())
+
+        def write(value, report):
+            path.write_text(json.dumps(value))
+            report_path.write_text(json.dumps(report))
+
+        write(feed, baseline)
+        rows = [[*row, "="] for row in comparisons(self.folder)]
+        self.assertEqual(len(rows), 6)
+        result_path = self.folder / "alpine-comparisons.json"
+        rows[0][-1] = "unknown"
+        result_path.write_text(json.dumps(rows))
+        self.assertRaises(ValueError, vendor_summary, self.folder)
+        for case in ("duplicate", "incomplete", "wrong-release", "invalid-revision", "no-pkgs"):
+            changed, report = copy.deepcopy(feed), copy.deepcopy(baseline)
+            if case == "duplicate":
+                changed["packages"].append(copy.deepcopy(changed["packages"][0]))
+            elif case == "incomplete":
+                changed["packages"].pop()
+            elif case == "wrong-release":
+                report["Metadata"]["OS"]["Name"] = "3.24.1"
+            elif case == "invalid-revision":
+                changed["packages"][0]["pkg"]["secfixes"]["disallowed revision"] = ["example"]
+            else:
+                report["Results"][0]["Packages"] = []
+            write(changed, report)
+            with self.subTest(case=case):
+                self.assertRaises(ValueError, comparisons, self.folder)
 
     def test_hold_and_counts(self):
         summary = self.summary()

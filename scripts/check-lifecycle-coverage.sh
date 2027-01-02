@@ -58,6 +58,34 @@ echo 'Replaying actual primary verifiers in a measured disposable copy'
 "$py" -I -B -m coverage run --parallel-mode scripts/verify_results.py "$tmp/copy"
 "$py" -I -B -m coverage run --parallel-mode scripts/verify-1c.py "$tmp/copy"
 "$py" -I -B -m coverage run --parallel-mode scripts/verify-provenance.py "$tmp/copy"
+# Replay the actual image and Alpine package comparison entry points against
+# the exact local image IDs and signed offline scanner/feed evidence. No scan,
+# registry pull, advisory download or deployed service is needed here.
+[[ $(docker context show) == rootless ]]
+: > "$tmp/replayed-os.ndjson"
+image_id_for() {
+  "$py" -I -B - "$tmp/copy/provenance.json" "$1" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+image = json.loads(Path(sys.argv[1]).read_text())["images"][sys.argv[2]]["id"]
+if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+    sys.exit("Invalid signed runtime image identity")
+print(image)
+PY
+}
+for service in api db evaluator; do
+  tag=$("$py" -I -B -m coverage run --parallel-mode scripts/image_review.py --reference "$service")
+  image_id=$(image_id_for "$tag")
+  "$py" -I -B -m coverage run --parallel-mode scripts/image_review.py "$tmp/copy" "$service" "$image_id" \
+    >> "$tmp/replayed-os.ndjson"
+done
+cmp "$tmp/replayed-os.ndjson" "$tmp/copy/os-review.ndjson"
+evaluator=$(image_id_for ucap-evaluator:1a)
+"$py" -I -B -m coverage run --parallel-mode scripts/alpine_review.py "$tmp/copy" "$evaluator"
+cmp "$out/alpine-comparisons.json" "$tmp/copy/alpine-comparisons.json"
+echo 'PASS exact signed image layer and offline Alpine vendor comparison replay'
 # The complete input inventory must be unchanged in both locations, including
 # the re-generated verification index. Do not report a replay of edited inputs.
 "$py" -I -B - "$out" "$tmp/copy" "$tmp/input-digests.json" <<'PYTHON'
@@ -104,6 +132,7 @@ manifest = {"scope": "Synthetic verification lifecycle coverage rehearsal only",
             "materials": {name: digest(name) for name in
                           ("python-verification-lifecycle-raw.json", "python-coverage-lifecycle-union.json")},
             "replay": {"primaryInputsUnchanged": True, "verificationIndexIdentical": True,
-                       "primarySignatureVerified": True, "oneCVerified": True}}
+                       "primarySignatureVerified": True, "oneCVerified": True,
+                       "imageInspectionsIdentical": True, "vendorComparisonIdentical": True}}
 (folder / "lifecycle-provenance.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
 PYTHON

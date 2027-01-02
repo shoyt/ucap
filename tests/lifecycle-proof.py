@@ -67,6 +67,8 @@ class LifecycleProof(unittest.TestCase):
                     lambda value: value.update(qualifies=True),
                     lambda value: value.update(revision="incorrect"),
                     lambda value: value["replay"].update(primaryInputsUnchanged=1),
+                    lambda value: value["replay"].update(imageInspectionsIdentical=False),
+                    lambda value: value["replay"].update(vendorComparisonIdentical=0),
                     lambda value: value["materials"].update({verifier.MATERIALS[0]: "0"*64}),
                     lambda value: value["primary"].update({"provenance.sig": "0"*64}),
                 ):

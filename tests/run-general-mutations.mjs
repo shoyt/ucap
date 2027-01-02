@@ -203,3 +203,28 @@ console.log(
     unselected: result.unselected,
   }),
 );
+
+// Safe, bounded diagnostics for the next requirement-focused test increment.
+// Original/replacement values here are allowlisted public-source tokens, not
+// evaluated runtime values, request bodies, or failure messages.
+const remaining = Object.entries(reports).flatMap(([path, report]) =>
+  report.outcomes
+    .filter((row) => row.result !== "behavior-detected")
+    .map((row) => {
+      const entry = inventory.files[path].mutants.find((mutant) => mutant.id === row.id);
+      const site = entry.sites[0];
+      return {
+        path,
+        id: row.id,
+        result: row.result,
+        start: site.start,
+        operator: site.operator,
+        original: site.original,
+        replacement: site.replacement,
+      };
+    }),
+);
+console.log(
+  "General mutation gap priorities (not qualification):",
+  JSON.stringify(remaining.slice(0, 40)),
+);

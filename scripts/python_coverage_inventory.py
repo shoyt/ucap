@@ -122,7 +122,8 @@ def combine(root, reports):
             "Missing actual host Python entry point")
     if lifecycle:
         verifier_paths = {"scripts/verify_results.py", "scripts/verify-provenance.py",
-                          "scripts/verify-1c.py", "scripts/readiness.py"}
+                          "scripts/verify-1c.py", "scripts/readiness.py",
+                          "scripts/image_review.py", "scripts/alpine_review.py"}
         require(all(inventories["lifecycle"]["files"][path]["lines"]["covered"] > 0
                     for path in verifier_paths), "Missing actual verification lifecycle entry point")
     metrics = {"lines": {"total": 0, "covered": 0}, "branches": {"total": 0, "covered": 0}}

@@ -14,7 +14,8 @@ RAW = {"unit": "python-coverage-raw.json", "system": "python-host-coverage-syste
        "access": "python-host-coverage-access-raw.json"}
 MATERIALS = ("python-verification-lifecycle-raw.json", "python-coverage-lifecycle-union.json")
 REPLAY = {"primaryInputsUnchanged": True, "verificationIndexIdentical": True,
-          "primarySignatureVerified": True, "oneCVerified": True}
+          "primarySignatureVerified": True, "oneCVerified": True,
+          "imageInspectionsIdentical": True, "vendorComparisonIdentical": True}
 
 
 def require(condition, message):

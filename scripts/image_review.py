@@ -44,7 +44,10 @@ def database_window(folder):
                   if line.strip().startswith(field + ": ")]
         if not value.endswith(" +0000 UTC"):
             raise ValueError("Expected UTC scanner timestamp")
-        return datetime.fromisoformat(value.removesuffix(" +0000 UTC")).replace(tzinfo=timezone.utc)
+        parsed = datetime.fromisoformat(value.removesuffix(" +0000 UTC"))
+        if parsed.tzinfo is not None:
+            raise ValueError("Ambiguous scanner timestamp")
+        return parsed.replace(tzinfo=timezone.utc)
 
     updated = timestamp("UpdatedAt")
     due = timestamp("NextUpdate")
@@ -89,8 +92,9 @@ def inspect_report(report, layers, service):
     else:
         expected = {item for item in expected if not item.startswith("krb5-libs-")}
     packages = result["Packages"]
-    patched = {pkg["Name"]: package_version(pkg) for pkg in packages if pkg["Name"] in required}
-    if set(patched) != required or {f"{k}-{v}" for k, v in patched.items()} != expected:
+    selected = [pkg for pkg in packages if pkg["Name"] in required]
+    patched = {pkg["Name"]: package_version(pkg) for pkg in selected}
+    if len(selected) != len(patched) or set(patched) != required or {f"{k}-{v}" for k, v in patched.items()} != expected:
         raise ValueError("Alpine package revisions differ from reviewed pins")
     reviewed.update(patched)
     findings = result.get("Vulnerabilities", [])

@@ -117,7 +117,8 @@ class PythonInventory(unittest.TestCase):
             (root / "scripts").mkdir()
             paths = ["scripts/check-host.py", "scripts/provision-synthetic-git.py", "scripts/ucap.py",
                      "scripts/verify_results.py", "scripts/verify-provenance.py",
-                     "scripts/verify-1c.py", "scripts/readiness.py"]
+                     "scripts/verify-1c.py", "scripts/readiness.py",
+                     "scripts/image_review.py", "scripts/alpine_review.py"]
             for path in paths:
                 (root / path).write_text("if x:\n    print(1)\nelse:\n    print(2)\n")
 
@@ -137,8 +138,8 @@ class PythonInventory(unittest.TestCase):
                        "access": report([], []), "lifecycle": report([1, 4], [[1, 4]])}
             combined = combine(root, reports)
             self.assertEqual(combined["scope"], "python-unit-host-and-verification-lifecycle-source-only")
-            self.assertEqual(combined["metrics"], {"lines": {"total": 21, "covered": 21},
-                                                   "branches": {"total": 14, "covered": 14}})
+            self.assertEqual(combined["metrics"], {"lines": {"total": 27, "covered": 27},
+                                                   "branches": {"total": 18, "covered": 18}})
             self.assertFalse(combined["qualifies"])
             changed = {**reports, "lifecycle": report([], [])}
             with self.assertRaises(ValueError):

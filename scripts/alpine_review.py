@@ -12,7 +12,10 @@ def comparisons(folder):
     feed = json.loads((folder / "alpine-main.json").read_text())
     if feed["distroversion"] != "v3.25" or feed["reponame"] != "main":
         raise ValueError("Unexpected Alpine feed")
-    fixes = {item["pkg"]["name"]: item["pkg"]["secfixes"] for item in feed["packages"]}
+    packages = feed["packages"]
+    fixes = {item["pkg"]["name"]: item["pkg"]["secfixes"] for item in packages}
+    if len(fixes) != len(packages):
+        raise ValueError("Ambiguous Alpine feed source package")
     if not fixes.get("musl", {}).get("1.2.6-r9") or not fixes.get("busybox", {}).get("1.38.0-r13"):
         raise ValueError("Incomplete Alpine feed")
     rows = set()
