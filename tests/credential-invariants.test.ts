@@ -25,6 +25,7 @@ const salt = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");
 
 it("enforces ASCII login grammar and canonical case", () => {
   expect(normalizeLogin("A-1")).toBe("a-1");
+  expect(() => normalizeLogin("A".repeat(64))).not.toThrow();
   expect(normalizeLogin("A".repeat(64))).toBe("a".repeat(64));
   expect(normalizeLogin(input.username)).toBe("fixture.admin");
   for (const name of [
@@ -80,14 +81,25 @@ it("rejects missing inherited extra array and malformed verifier fields", async 
     { ...input, password: " ".repeat(15) },
     { ...input, username: "_admin" },
   ]) {
-    await expect(createVerifier(value)).rejects.toThrow("INVALID_REQUEST");
+    const outcome = await Promise.allSettled([createVerifier(value)]);
+    expect(outcome).toMatchObject([
+      { status: "rejected", reason: { statusCode: 400, code: "INVALID_REQUEST" } },
+    ]);
   }
 });
 
 it("generates fresh canonical verifiers at both password boundaries", async () => {
-  const first = await createVerifier({ ...input, password: "🔐".repeat(15) });
-  const second = await createVerifier({ ...input, password: "🔐".repeat(15) });
-  const upper = await createVerifier({ ...input, password: "🔐".repeat(128) });
+  const results = [];
+  for (const length of [15, 15, 128]) {
+    const [result] = await Promise.allSettled([
+      createVerifier({ ...input, password: "🔐".repeat(length) }),
+    ]);
+    expect(result?.status).toBe("fulfilled");
+    if (result?.status !== "fulfilled") throw Error("Expected valid verifier");
+    results.push(result.value);
+  }
+  const [first, second, upper] = results;
+  if (!first || !second || !upper) throw Error("Missing verifier");
   expect(first.name).toBe("fixture.admin");
   expect(first.salt).toHaveLength(16);
   expect(first.hash).toHaveLength(32);
@@ -135,16 +147,24 @@ it("uses the exact Argon2id parameters and clears temporary password bytes", asy
 it("denies wrong passwords unsupported profiles and absent accounts", async () => {
   const hash = await derive(input.password, salt);
   const saved = { password_hash: hash, password_salt: salt, password_profile: "argon2id-v1" };
-  await expect(matches(input.password, saved)).resolves.toBe(true);
-  await expect(matches("different synthetic password", saved)).resolves.toBe(false);
-  await expect(matches(input.password, { ...saved, password_profile: "unknown" })).resolves.toBe(
-    false,
-  );
-  await expect(matches(input.password, undefined)).resolves.toBe(false);
+  expect(await Promise.allSettled([matches(input.password, saved)])).toEqual([
+    { status: "fulfilled", value: true },
+  ]);
+  for (const [password, verifier] of [
+    ["different synthetic password", saved],
+    [input.password, { ...saved, password_profile: "unknown" }],
+    [input.password, undefined],
+  ] as const) {
+    expect(await Promise.allSettled([matches(password, verifier)])).toEqual([
+      { status: "fulfilled", value: false },
+    ]);
+  }
   // A controlled comparison outcome proves that even a dummy equality
   // cannot authenticate an absent account. Other checks use real crypto.
   vi.mocked(timingSafeEqual).mockReturnValueOnce(true);
-  await expect(matches(input.password, undefined)).resolves.toBe(false);
+  expect(await Promise.allSettled([matches(input.password, undefined)])).toEqual([
+    { status: "fulfilled", value: false },
+  ]);
 });
 
 it("passes only normalized verifier material to one-time bootstrap", async () => {
