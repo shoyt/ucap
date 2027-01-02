@@ -5,8 +5,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    # Bound the full disposable pipeline plus the actual signed-proof replay.
-    timeout-minutes: 30
+    # Bounded CI envelope: a real 30-minute run was interrupted during proof replay.
+    # Keep individual sandbox, child-process, admission and recovery deadlines unchanged.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
