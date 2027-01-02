@@ -85,10 +85,10 @@ it("denies administration before touching resources and binds scoped reads", asy
   denied.query.mockReset().mockResolvedValueOnce({ rowCount: 0 });
   await problem(denied.invoke("adminAccess"), 403, "FORBIDDEN");
   expect(denied.query).toHaveBeenCalledTimes(1);
-  expect(denied.query).toHaveBeenCalledWith(
-    "SELECT 1 WHERE access_operator($1)=$2",
-    [sessionId, userId],
-  );
+  expect(denied.query).toHaveBeenCalledWith("SELECT 1 WHERE access_operator($1)=$2", [
+    sessionId,
+    userId,
+  ]);
   const snapshot = { roles: [], teams: [], accounts: [], actorId: userId };
   const allowed = database();
   allowed.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ value: snapshot }] });
