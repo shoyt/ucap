@@ -50,3 +50,34 @@ Local tests also independently read the synthetic Git commit with Git,
 tamper with compressed objects and paths, read an independently Git-produced pack through the trusted launcher staging path, exercise both delta encodings and malformed packs, and demonstrate refusal to
 follow refs, alternate object stores or repair corrupt sources.
 The actual hosted candidate must pass before qualification. Signed CI events have a separate [integration](ci-integration.md); networked source ingestion and representative live CI remain separate feature gates.
+
+## Synthetic network fetch qualification
+
+The separate `scripts/git_fetch.py` adapter exercises real Git smart HTTP
+over verified HTTPS, not a mock response or archive download. The current
+policy only permits the fixed synthetic repository path on numeric
+loopback with a disposable fixture port, trusted fixture CA and the
+catalog's exact commit. No API caller can select a host, URL, credential,
+ref or executable. The trusted host runs Git with a fresh bare object
+store, scrubbed environment, no configured proxies or credential helpers,
+no prompts, no redirects, HTTPS-only protocol, verified TLS, object
+checks, exact commit, no tags or submodule recursion, process-group
+timeout and explicit process CPU, memory, open-file and per-file bounds.
+The resulting pack is checked by the existing bounded parser and
+authorized source identity before it can be published to a fresh store;
+failure does not replace an existing store. The evaluator receives only
+the original three selected and verified files and remains networkless.
+
+The local integration test starts an ephemeral loopback Git smart HTTP
+server with a temporary TLS certificate, performs a real Git fetch and
+launcher staging, then rejects wrong CA trust, inherited proxy/config
+injection, invalid endpoint input, unavailable source, redirect and
+replacement of the existing store. Private test key material is confined
+to a temporary fixture directory and removed after the test. The fetch
+adapter is not a general remote connector: no real provider access,
+network credentials, public webhook, or arbitrary Git URLs are enabled.
+A production fetcher must additionally use an independently qualified
+ephemeral network namespace, default-deny egress, authenticated provider
+scope, aggregate disk/transfer limits, credential revocation and a
+separately approved exact source. Current process limits are not a
+substitute for those deployment-level controls.
