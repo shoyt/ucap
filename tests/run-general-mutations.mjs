@@ -99,6 +99,10 @@ const targets = {
     ],
     suite: "tests/static.test.mjs",
   },
+  "apps/api/src/access.ts": {
+    dependencies: ["apps/api/src/problem.ts"],
+    suite: "tests/access-adapter.test.ts",
+  },
 };
 const [, , inventoryPath, output] = process.argv;
 assert.equal(process.argv.length, 4);

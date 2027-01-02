@@ -1,0 +1,176 @@
+[
+  {
+    "id": "operator-check",
+    "before": "  if (!allowed.rowCount) throw new Problem(403, \"FORBIDDEN\");\n",
+    "after": "",
+    "expectedTest": "denies administration before touching resources and binds scoped reads"
+  },
+  {
+    "id": "binding-scope",
+    "before": "[organizationId, params.assetId]",
+    "after": "[params.assetId, organizationId]",
+    "expectedTest": "denies administration before touching resources and binds scoped reads"
+  },
+  {
+    "id": "snapshot-cap",
+    "before": "    if (!result.rowCount) throw new Problem(409, \"CONSOLE_LIMIT\");\n",
+    "after": "",
+    "expectedTest": "denies administration before touching resources and binds scoped reads"
+  },
+  {
+    "id": "binding-absence",
+    "before": "    if (!result.rowCount) throw new Problem(404, \"NOT_FOUND\");\n",
+    "after": "",
+    "expectedTest": "denies administration before touching resources and binds scoped reads"
+  },
+  {
+    "id": "team-create",
+    "before": "operation === \"adminCreateTeam\" || operation === \"adminSetTeam\"",
+    "after": "operation === \"adminSetTeam\"",
+    "expectedTest": "binds exact team access and CI operations without password material"
+  },
+  {
+    "id": "team-set",
+    "before": "operation === \"adminCreateTeam\" || operation === \"adminSetTeam\"",
+    "after": "operation === \"adminCreateTeam\"",
+    "expectedTest": "binds exact team access and CI operations without password material"
+  },
+  {
+    "id": "ci-binding-asset",
+    "before": "        params.assetId,\n        data,",
+    "after": "        organizationId,\n        data,",
+    "expectedTest": "binds exact team access and CI operations without password material"
+  },
+  {
+    "id": "username-normalization",
+    "before": "    if (verifier) data.username = verifier.name;\n",
+    "after": "",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "local-salt",
+    "before": "verifier?.salt ?? null,",
+    "after": "verifier?.hash ?? null,",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "local-hash",
+    "before": "verifier?.hash ?? null,",
+    "after": "verifier?.salt ?? null,",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "local-replay-denial",
+    "before": "typeof password !== \"string\" || !(await matches(password, existing.rows[0]))",
+    "after": "typeof password !== \"string\"",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "local-replay-type",
+    "before": "typeof password !== \"string\" || !(await matches(password, existing.rows[0]))",
+    "after": "!(await matches(password, existing.rows[0]))",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "local-replay-org",
+    "before": "[organizationId, row.change.id]",
+    "after": "[userId, row.change.id]",
+    "expectedTest": "normalizes new local accounts and proves password possession on replay"
+  },
+  {
+    "id": "hash-admission",
+    "before": "local && hashing >= 1",
+    "after": "local && hashing > 1",
+    "expectedTest": "bounds concurrent local hashing and releases the admission after failure"
+  },
+  {
+    "id": "hash-release",
+    "before": "    if (local) hashing--;\n",
+    "after": "",
+    "expectedTest": "bounds concurrent local hashing and releases the admission after failure"
+  },
+  {
+    "id": "token-replay",
+    "before": "return token && !row.change.replayed ?",
+    "after": "return token ?",
+    "expectedTest": "returns a fresh service token once and binds only its native SHA-256 digest"
+  },
+  {
+    "id": "token-digest",
+    "before": "createHash(\"sha256\").update(token).digest()",
+    "after": "createHash(\"sha256\").update(\"fixture-other\").digest()",
+    "expectedTest": "returns a fresh service token once and binds only its native SHA-256 digest"
+  },
+  {
+    "id": "token-length",
+    "before": "randomBytes(32)",
+    "after": "randomBytes(31)",
+    "expectedTest": "returns a fresh service token once and binds only its native SHA-256 digest"
+  },
+  {
+    "id": "missing-change",
+    "before": "    if (!row) throw new Problem(503, \"UNAVAILABLE\");\n",
+    "after": "",
+    "expectedTest": "returns a fresh service token once and binds only its native SHA-256 digest"
+  },
+  {
+    "id": "rotation-cancel",
+    "before": "if (data.action !== \"cancel\")",
+    "after": "if (true)",
+    "expectedTest": "rejects missing and recycled rotation keys while allowing cancellation"
+  },
+  {
+    "id": "rotation-history",
+    "before": "n <= active; n++",
+    "after": "n < active; n++",
+    "expectedTest": "rejects missing and recycled rotation keys while allowing cancellation"
+  },
+  {
+    "id": "rotation-reused",
+    "before": "if ((await keys.fingerprint(n)) === fingerprint) throw Error(\"Reused key\");",
+    "after": "await keys.fingerprint(n);",
+    "expectedTest": "rejects missing and recycled rotation keys while allowing cancellation"
+  },
+  {
+    "id": "rotation-custody",
+    "before": "new MountedKeys(\"/run/keys\")",
+    "after": "new MountedKeys(\"/tmp/keys\")",
+    "expectedTest": "rejects missing and recycled rotation keys while allowing cancellation"
+  },
+  {
+    "id": "rotation-target",
+    "before": "target === active + 1",
+    "after": "target >= active + 1",
+    "expectedTest": "rejects missing and recycled rotation keys while allowing cancellation"
+  },
+  {
+    "id": "error-forbidden",
+    "before": "if (error.code === \"42501\")",
+    "after": "if (error.code === \"42502\")",
+    "expectedTest": "maps bounded database errors and preserves unexpected errors"
+  },
+  {
+    "id": "error-not-found",
+    "before": "if (error.code === \"P0002\")",
+    "after": "if (error.code === \"P0003\")",
+    "expectedTest": "maps bounded database errors and preserves unexpected errors"
+  },
+  {
+    "id": "error-dupe",
+    "before": "if (error.code === \"23505\")",
+    "after": "if (error.code === \"23506\")",
+    "expectedTest": "maps bounded database errors and preserves unexpected errors"
+  },
+  {
+    "id": "error-allowlist",
+    "before": "].includes(error.message)",
+    "after": "].length > 0",
+    "expectedTest": "maps bounded database errors and preserves unexpected errors"
+  },
+  {
+    "id": "error-sqlstate",
+    "before": "error.code === \"P0001\" &&",
+    "after": "true &&",
+    "expectedTest": "maps bounded database errors and preserves unexpected errors"
+  }
+]

@@ -250,6 +250,12 @@ def check_ci_event(folder, catalog):
         require(data[key] is True, "Missing signed CI negative control")
 
 
+def check_critical_access_adapter_mutations(folder):
+    check_critical_catalog(folder, "access-adapter", "apps/api/src/access.ts",
+                           "tests/access-adapter-mutations.json", "tests/access-adapter.test.ts",
+                           {"apps/api/src/problem.ts"})
+
+
 def check_critical_config_parser_mutations(folder):
     check_critical_catalog(folder, "config-parser", "evaluator/config.mjs",
                            "tests/config-parser-mutations.json", "tests/config-parser-critical.test.mjs", set())
@@ -1651,6 +1657,7 @@ GENERAL_TARGETS = {
     ),
     "apps/web/src/client.ts": ("tests/web-client.test.ts",),
     "packages/identity/src/credentials.ts": ("tests/credential-invariants.test.ts",),
+    "apps/api/src/access.ts": ("apps/api/src/problem.ts", "tests/access-adapter.test.ts"),
 }
 
 
@@ -1835,7 +1842,8 @@ def required_outputs(catalog):
                   "critical-mutations-profile.json", "critical-mutations-credential.json",
                   "critical-mutations-credential-input.json", "critical-mutations-recover-host.json",
                   "critical-mutations-provision.json", "critical-mutations-project-guard.json",
-                  "critical-mutations-source-admission.json", "critical-mutations-web-client.json", "critical-mutations-config-parser.json"))
+                  "critical-mutations-source-admission.json", "critical-mutations-web-client.json", "critical-mutations-config-parser.json",
+                  "critical-mutations-access-adapter.json"))
     names.extend(f"python-host-coverage-{suite}-raw.json" for suite in ("system", "access"))
     names.extend(f"shell-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"sdk-ci-coverage-{label}.json" for label in SDK_CI)
@@ -1859,6 +1867,7 @@ def main(folder):
     check_directory_coverage(folder)
     check_shell_coverage(folder)
     check_critical_config_parser_mutations(folder)
+    check_critical_access_adapter_mutations(folder)
     check_critical_web_client_mutations(folder)
     check_critical_file_mutations(folder)
     check_critical_ci_mutations(folder)

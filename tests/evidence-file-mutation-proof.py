@@ -9,10 +9,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations
+from verify_results import check_critical_file_mutations, check_critical_ci_mutations, check_critical_envelope_mutations, check_critical_request_mutations, check_critical_guidance_mutations, check_critical_profile_mutations, check_critical_credential_mutations, check_critical_credential_input_mutations, check_critical_recover_host_mutations, check_critical_provision_mutations, check_critical_project_guard_mutations, check_critical_source_admission_mutations, check_critical_web_client_mutations, check_critical_config_parser_mutations, check_critical_access_adapter_mutations
 
 
 class MutationEvidence(unittest.TestCase):
+    def test_access_adapter(self):
+        self.rejection_cases("access-adapter", "apps/api/src/access.ts",
+                             "tests/access-adapter-mutations.json", "tests/access-adapter.test.ts",
+                             ["apps/api/src/problem.ts"], check_critical_access_adapter_mutations)
+
     def test_config_parser(self):
         self.rejection_cases("config-parser", "evaluator/config.mjs",
                              "tests/config-parser-mutations.json", "tests/config-parser-critical.test.mjs",
