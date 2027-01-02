@@ -212,8 +212,8 @@ export function Editor({ edit, data, token, close, done, expired }: Props) {
           {error && <Alert severity="error">{error}</Alert>}
           {uncertain && (
             <Alert severity="warning">
-              The outcome is unknown. Retry sends the exact original request without changes.
-              Close and refresh to inspect the current record instead.
+              The outcome is unknown. Retry sends the exact original request without changes. Close
+              and refresh to inspect the current record instead.
             </Alert>
           )}
           <fieldset disabled={busy || !!uncertain}>

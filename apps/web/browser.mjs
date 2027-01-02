@@ -88,7 +88,13 @@ try {
       await dialog.waitFor({ state: "hidden" });
       await page.locator("article[aria-busy=false]").waitFor();
       assert.ok(replayed && calls === 2);
-      editorRetry[scenario] = { calls, committed, replayed, fieldsFrozen: true, tokenWithheld: true };
+      editorRetry[scenario] = {
+        calls,
+        committed,
+        replayed,
+        fieldsFrozen: true,
+        tokenWithheld: true,
+      };
     } finally {
       await page.unroute(pattern, handler);
     }
