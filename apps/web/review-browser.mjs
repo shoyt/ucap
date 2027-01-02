@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { startBrowserCoverage } from "./browser-coverage.mjs";
 
 const [, , base, out] = process.argv;
 if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(base) || !out) throw Error("Disposable host required");
@@ -14,6 +15,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  const finishCoverage = await startBrowserCoverage(page, base);
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.name));
@@ -157,6 +159,7 @@ try {
     "PASS registry opens verified findings, approval and evidence lineage without approval controls",
   );
   assert.deepEqual(errors, []);
+  await finishCoverage?.(out, "system", browser.version());
   console.log(
     "PASS review browser",
     browser.version(),

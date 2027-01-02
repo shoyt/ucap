@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { startBrowserCoverage } from "./browser-coverage.mjs";
 
 const [, , base, out] = process.argv;
 if (!/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(base) || !out) throw Error("Disposable host required");
@@ -15,6 +16,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+  const finishCoverage = await startBrowserCoverage(page, base);
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.name));
@@ -168,6 +170,7 @@ try {
     "PASS asset search, read-only controls, confirmed submission and persistent queued history",
   );
   assert.deepEqual(errors, []);
+  await finishCoverage?.(out, "access", browser.version());
   console.log(
     "PASS browser",
     browser.version(),

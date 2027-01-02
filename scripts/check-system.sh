@@ -14,6 +14,9 @@ python3 -I -B tests/host.py
 python3 -I -B - < scripts/check-host.py | tee "$UCAP_RESULTS/host.txt"
 bash scripts/check-local-env.sh | tee -a "$UCAP_RESULTS/host.txt"
 npm run build
+npm run build -w @ucap/web
+node tests/browser-coverage-check.mjs
+python3 -I -B tests/browser-coverage-proof.py
 python3 -I -B tests/runtime-coverage.py
 bash scripts/check-sdk.sh | tee "$UCAP_RESULTS/sdk.txt"
 UCAP_RUNTIME_COVERAGE=1 bash tests/system.sh | tee "$UCAP_RESULTS/system.txt"

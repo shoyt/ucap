@@ -1,6 +1,7 @@
 """Cross-check this run's synthetic artifacts. No deployment access or credentials."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -64,6 +65,44 @@ def check_browser(folder):
     require([step["step"] for step in trace["steps"]] == [
         "interrupted-read-withheld-result", "retry-verified-gate-and-approval", "escape-restored-focus"
     ], "Incomplete evidence read trace")
+
+
+def check_browser_coverage(folder):
+    first = None
+    trace = json.loads((folder / "inspection-trace.json").read_text())
+    for suite in ("system", "access"):
+        result = json.loads((folder / f"browser-coverage-{suite}.json").read_text())
+        require(set(result) == {"scope", "qualifies", "suite", "browserVersion", "bundleInventory", "scripts"}
+                and result["scope"] == "disposable-chromium-raw-v8" and result["qualifies"] is False
+                and result["suite"] == suite and result["browserVersion"] == trace["browser"],
+                "Wrong browser coverage scope")
+        inventory = result["bundleInventory"]
+        require(0 < len(inventory) <= 32 and set(inventory) == set(result["scripts"])
+                and (first is None or first == inventory), "Browser build inventory mismatch")
+        first = inventory
+        ranges = 0
+        for name, script in result["scripts"].items():
+            require(re.fullmatch(r"[a-zA-Z0-9_-]+\.js", name)
+                    and re.fullmatch(r"[0-9a-f]{64}", inventory[name])
+                    and set(script) == {"sha256", "length", "functions"}
+                    and script["sha256"] == inventory[name]
+                    and type(script["length"]) is int and 0 < script["length"] <= 8*1024*1024,
+                    "Invalid browser bundle identity")
+            executed = False
+            for function in script["functions"]:
+                require(set(function) == {"functionName", "isBlockCoverage", "ranges"}
+                        and isinstance(function["functionName"], str) and len(function["functionName"]) <= 512
+                        and type(function["isBlockCoverage"]) is bool and function["ranges"],
+                        "Invalid browser function")
+                for entry in function["ranges"]:
+                    ranges += 1
+                    require(set(entry) == {"startOffset", "endOffset", "count"}
+                            and all(type(value) is int for value in entry.values())
+                            and 0 <= entry["startOffset"] < entry["endOffset"] <= script["length"]
+                            and entry["count"] >= 0 and ranges <= 250_000,
+                            "Invalid browser range")
+                    executed = executed or entry["count"] > 0
+            require(executed, "Missing actual browser execution")
 
 
 def verify_ci_signature(scope, event, public_key):
@@ -239,6 +278,7 @@ def required_outputs(catalog):
              "system.txt", "directory.txt", "access.txt", "sdk.txt", "inspection-trace.json"]
     names.extend(("coverage-runtime-overlay.json", "coverage-runtime-overlay-istanbul.json",
                   "coverage-runtime-lines.json", "coverage-vitest-raw.json", "coverage-vitest-inventory.json"))
+    names.extend(f"browser-coverage-{suite}.json" for suite in ("system", "access"))
     names.extend(f"runtime-coverage-{suite}-{phase}.json" for suite in ("system", "access")
                  for phase in ("before-rotation", "before-restore", "final"))
     names.extend(f"{name}.json" for name in catalog)
@@ -250,6 +290,7 @@ def main(folder):
     catalog = json.loads(Path("contracts/fixtures.json").read_text())
     compare_reports(folder, catalog)
     check_browser(folder)
+    check_browser_coverage(folder)
     check_ci_event(folder, catalog)
     check_runtime_coverage(folder)
     check_runtime_overlay(folder)
