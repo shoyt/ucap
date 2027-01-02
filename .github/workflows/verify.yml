@@ -19,6 +19,7 @@ jobs:
           mkdir -p results
           python3 -I -B tests/review-manifest.py
           python3 -I -B tests/review-coverage.py
+          python3 -I -B tests/recover-host.py
           python3 -I -B scripts/review-manifest.py "$GITHUB_SHA" > results/review-manifest.json
           npm ci --ignore-scripts
           npm run check -- --max-diagnostics=100

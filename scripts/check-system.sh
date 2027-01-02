@@ -9,6 +9,7 @@ python3 -I -B tests/git-source.py 2>&1 | tee "$UCAP_RESULTS/git-source.txt"
 python3 -I -B tests/git-pack.py 2>&1 | tee "$UCAP_RESULTS/git-pack.txt"
 python3 -I -B tests/git-https.py 2>&1 | tee "$UCAP_RESULTS/git-https.txt"
 python3 -I -B tests/recovery-inventory.py
+python3 -I -B tests/recover-host.py
 python3 -I -B tests/ci-proof.py 2>&1 | tee "$UCAP_RESULTS/ci-proof.txt"
 python3 -I -B scripts/review-manifest.py "$(git rev-parse HEAD)" > "$UCAP_RESULTS/review-manifest.json"
 python3 -I -B tests/host.py

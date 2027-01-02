@@ -23,6 +23,8 @@ docker compose exec -T db psql -X -U postgres -d ucap -c \
   'SELECT ticket,occurred_at,operator_role,requested_id,succeeded,revoked_sessions FROM administrator_recoveries ORDER BY occurred_at DESC LIMIT 10'
 ```
 
+If no non-echo password input is available, the interactive recovery command refuses to proceed. Piped credential JSON is bounded and duplicate members are rejected by the one-shot verifier. The host accepts only the exact three validated verifier fields in a bounded UTF-8 JSON response; ambiguous or invalid output stops before the database transaction. This response validation does not sandbox a compromised trusted host or local verifier image.
+
 The one-shot verifier uses the bootstrap password policy and Argon2id inside a networkless container without mounted credentials. The operator pipes only validated verifier material and identifiers into PostgreSQL. A single database transaction replaces the verifier, advances the credential generation, revokes active sessions, clears the local throttle window and records the ticket. Authentication and authorization reject obsolete generations even if a prior sign-in finishes late. Existing jobs are not canceled.
 
 The API, worker and bootstrap database roles cannot invoke the recovery function. The recorded database role identifies the shared operator connection. Associate it with controlled host and ticket logs. The database owner can alter these records. External audit anchoring, separation of operator duties, production secrets and self-service recovery remain outside this test.
